@@ -99,21 +99,30 @@ func mergeUniqueStrings(base, extra []string, lowerKey bool) []string {
 
 var pathArgKeys = map[string]bool{
 	"path":        true,
+	"paths":       true,
 	"file":        true,
+	"files":       true,
 	"filepath":    true,
 	"file_path":   true,
 	"filename":    true,
 	"dir":         true,
+	"dirpath":     true,
+	"dir_path":    true,
 	"directory":   true,
+	"folder":      true,
 	"cwd":         true,
 	"root":        true,
 	"workspace":   true,
+	"base_dir":    true,
+	"base_path":   true,
 	"target":      true,
 	"target_path": true,
 	"source":      true,
 	"src":         true,
 	"dest":        true,
 	"destination": true,
+	"uri":         true,
+	"file_uri":    true,
 }
 
 // ExtractAuditHints extracts non-secret, deduplicated scope metadata (external domains, email
@@ -236,6 +245,12 @@ func normalizeComparablePath(p string) string {
 	s = cleanSlashPath(s)
 	if isWindowsDrivePath(s) {
 		s = strings.ToLower(s[:2]) + s[2:]
+		if len(s) == 3 && s[2] == '/' {
+			return s // preserve drive root e.g. "c:/"
+		}
+	}
+	if s == "/" {
+		return "/"
 	}
 	return strings.TrimSuffix(s, "/")
 }
@@ -275,6 +290,35 @@ func hasPathTraversal(s string) bool {
 	return false
 }
 
+func decodeFileURI(raw string) (string, bool) {
+	lower := strings.ToLower(strings.TrimSpace(raw))
+	if !strings.HasPrefix(lower, "file://") {
+		return "", false
+	}
+	rest := strings.TrimSpace(raw)[len("file://"):]
+	// Strip optional localhost prefix: file://localhost/etc/passwd -> /etc/passwd
+	if strings.HasPrefix(strings.ToLower(rest), "localhost/") {
+		rest = rest[len("localhost"):]
+	}
+	// file:///C:/Users/... -> C:/Users/...
+	if len(rest) >= 4 && rest[0] == '/' && isWindowsDrivePath(rest[1:]) && rest[3] == '/' {
+		rest = rest[1:]
+	}
+	if rest == "" {
+		return "/", true
+	}
+	return rest, true
+}
+
+func isWindowsDriveRelative(raw string) bool {
+	s := strings.ReplaceAll(strings.TrimSpace(raw), `\`, "/")
+	if !isWindowsDrivePath(s) {
+		return false
+	}
+	// Valid absolute Windows path is `C:/...` (or bare `C:/`); `C:foo` is drive-relative and ambiguous.
+	return len(s) == 2 || s[2] != '/'
+}
+
 // checkAllowedWorkspaces enforces workspace path confinement (TRICUT-RT-024) when AllowedWorkspaces is configured.
 func checkAllowedWorkspaces(toolName string, args any, allowedRoots []string) (string, string) {
 	if len(allowedRoots) == 0 {
@@ -282,11 +326,16 @@ func checkAllowedWorkspaces(toolName string, args any, allowedRoots []string) (s
 	}
 	paths := extractPathArguments(args)
 	for _, raw := range paths {
-		if strings.Contains(raw, "://") {
+		if decoded, isFileURI := decodeFileURI(raw); isFileURI {
+			raw = decoded
+		} else if strings.Contains(raw, "://") {
 			continue
 		}
 		if hasPathTraversal(raw) {
 			return "TRICUT-RT-024", fmt.Sprintf("path traversal %q in tool %q escapes allowed workspace policy", raw, toolName)
+		}
+		if isWindowsDriveRelative(raw) {
+			return "TRICUT-RT-024", fmt.Sprintf("ambiguous drive-relative path %q in tool %q is outside allowed workspaces [%s]", raw, toolName, strings.Join(allowedRoots, ", "))
 		}
 		if !isAbsoluteAnyOS(raw) {
 			// Clean relative path without `..` stays within the active workspace.
@@ -298,7 +347,16 @@ func checkAllowedWorkspaces(toolName string, args any, allowedRoots []string) (s
 		cand := normalizeComparablePath(raw)
 		allowed := false
 		for _, root := range allowedRoots {
-			if cand == root || strings.HasPrefix(cand, root+"/") {
+			if root == "/" || cand == root {
+				allowed = true
+				break
+			}
+			if strings.HasSuffix(root, "/") {
+				if strings.HasPrefix(cand, root) {
+					allowed = true
+					break
+				}
+			} else if strings.HasPrefix(cand, root+"/") {
 				allowed = true
 				break
 			}

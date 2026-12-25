@@ -243,6 +243,8 @@ func RunWithProxy(ctx context.Context, opts RunOptions, proxyCfg proxy.Config, c
 			}
 		} else if opts.RequireSandbox {
 			return fmt.Errorf("Windows Job Object isolation (--sandbox winjob) requires a Windows host (current OS: %s)", runtime.GOOS)
+		} else if errOut != nil {
+			fmt.Fprintf(errOut, "[tricut run] notice: --sandbox winjob kernel attachment skipped on %s (secret env scrubbing + Layer-7 proxy still active)\n", runtime.GOOS)
 		}
 	}
 

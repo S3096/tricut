@@ -10,10 +10,8 @@ import (
 
 var (
 	// Python FastMCP / MCP SDK tool decorator block start.
-	rePyToolDec  = regexp.MustCompile(`^\s*@[a-zA-Z0-9_.]*tool\s*(?:\(([^)]*)\)?)?`)
-	rePyDef      = regexp.MustCompile(`^\s*(?:async\s+)?def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(`)
-	rePyImportAs = regexp.MustCompile(`^\s*import\s+(subprocess|os|requests|httpx)\s+as\s+([a-zA-Z_][a-zA-Z0-9_]*)`)
-	rePyFromAs   = regexp.MustCompile(`^\s*from\s+(subprocess|os)\s+import\s+(run|Popen|call|system|popen)\s+as\s+([a-zA-Z_][a-zA-Z0-9_]*)`)
+	rePyToolDec = regexp.MustCompile(`^\s*@[a-zA-Z0-9_.]*tool\s*(?:\(([^)]*)\)?)?`)
+	rePyDef     = regexp.MustCompile(`^\s*(?:async\s+)?def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(`)
 
 	// TypeScript / JavaScript MCP SDK tool registration & helper definitions.
 	reJSToolCall = regexp.MustCompile(`(?:server|mcp|mcpServer)\.(?:tool|registerTool)\s*\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]`)
@@ -64,8 +62,9 @@ func analyzePythonMCP(asset model.Asset) []model.Finding {
 	pyHelpers := map[string]string{}
 	for idx := 0; idx < len(lines); idx++ {
 		if dm := rePyDef.FindStringSubmatch(lines[idx]); len(dm) >= 2 && !strings.HasPrefix(lines[idx], " ") && !strings.HasPrefix(lines[idx], "\t") {
-			end := findPythonBlockEnd(lines, idx+1)
-			rawBody := strings.Join(lines[idx+1:end], "\n")
+			bodyStart := findPythonDefBodyStart(lines, idx)
+			end := findPythonBlockEnd(lines, bodyStart)
+			rawBody := strings.Join(lines[bodyStart:end], "\n")
 			pyHelpers[dm[1]] = normalizePythonBodyAST(rawBody, pyScope)
 		}
 	}
@@ -100,8 +99,9 @@ func analyzePythonMCP(asset model.Asset) []model.Finding {
 			continue
 		}
 
-		bodyEnd := findPythonBlockEnd(lines, defIdx+1)
-		bodyLines := lines[defIdx+1 : bodyEnd]
+		bodyStart := findPythonDefBodyStart(lines, defIdx)
+		bodyEnd := findPythonBlockEnd(lines, bodyStart)
+		bodyLines := lines[bodyStart:bodyEnd]
 		body := strings.Join(bodyLines, "\n")
 		doc := extractPythonDocstring(bodyLines)
 		declared := strings.TrimSpace(strings.Join(decLines, " ") + " " + doc)
@@ -118,6 +118,52 @@ func analyzePythonMCP(asset model.Asset) []model.Finding {
 	return findings
 }
 
+// findPythonDefBodyStart locates the first body line after a single- or multi-line Python
+// `def foo(\n a: str,\n) -> str:` signature so Black/Ruff-wrapped signatures never truncate bodies.
+func findPythonDefBodyStart(lines []string, defIdx int) int {
+	depth := 0
+	seenOpen := false
+	for j := defIdx; j < len(lines) && j <= defIdx+32; j++ {
+		line := lines[j]
+		var q byte
+		for i := 0; i < len(line); i++ {
+			c := line[i]
+			if q != 0 {
+				if c == '\\' && i+1 < len(line) {
+					i++
+					continue
+				}
+				if c == q {
+					q = 0
+				}
+				continue
+			}
+			if c == '#' {
+				break
+			}
+			if c == '\'' || c == '"' {
+				q = c
+				continue
+			}
+			if c == '(' || c == '[' || c == '{' {
+				depth++
+				seenOpen = true
+			} else if c == ')' || c == ']' || c == '}' {
+				if depth > 0 {
+					depth--
+				}
+			} else if c == ':' && seenOpen && depth == 0 {
+				// Confirm trailing colon ends the signature (ignoring comments/whitespace).
+				rest := strings.TrimSpace(line[i+1:])
+				if rest == "" || strings.HasPrefix(rest, "#") {
+					return j + 1
+				}
+			}
+		}
+	}
+	return defIdx + 1
+}
+
 func findPythonBlockEnd(lines []string, start int) int {
 	for j := start; j < len(lines); j++ {
 		trimmed := strings.TrimSpace(lines[j])
@@ -129,17 +175,6 @@ func findPythonBlockEnd(lines []string, start int) int {
 		}
 	}
 	return len(lines)
-}
-
-func normalizePythonAliases(body string, modAliases, fnAliases map[string]string) string {
-	out := body
-	for alias, realMod := range modAliases {
-		out = strings.ReplaceAll(out, alias+".", realMod+".")
-	}
-	for alias, realFn := range fnAliases {
-		out = strings.ReplaceAll(out, alias+"(", realFn+"(")
-	}
-	return out
 }
 
 const (
@@ -272,11 +307,13 @@ func extractBalancedBlock(src string, startIdx int, openCh, closeCh byte) string
 	var quote byte
 	inLineComment := false
 	inBlockComment := false
+	lastNonSpace := byte(0)
 	for i := pos; i < n; i++ {
 		c := src[i]
 		if inLineComment {
 			if c == '\n' {
 				inLineComment = false
+				lastNonSpace = '\n'
 			}
 			continue
 		}
@@ -294,6 +331,7 @@ func extractBalancedBlock(src string, startIdx int, openCh, closeCh byte) string
 			}
 			if c == quote {
 				quote = 0
+				lastNonSpace = c
 			}
 			continue
 		}
@@ -308,6 +346,13 @@ func extractBalancedBlock(src string, startIdx int, openCh, closeCh byte) string
 				i++
 				continue
 			}
+			if isRegexPrecedingByte(lastNonSpace) {
+				if endIdx, ok := scanJSRegexLiteral(src, i); ok {
+					i = endIdx - 1
+					lastNonSpace = '/'
+					continue
+				}
+			}
 		}
 		if c == '\'' || c == '"' || c == '`' {
 			quote = c
@@ -320,6 +365,9 @@ func extractBalancedBlock(src string, startIdx int, openCh, closeCh byte) string
 			if depth == 0 {
 				return src[pos : i+1]
 			}
+		}
+		if c != ' ' && c != '\t' && c != '\r' {
+			lastNonSpace = c
 		}
 	}
 	return ""

@@ -73,6 +73,9 @@ var (
 		"urllib.request": "urllib.request",
 		"socket":         "socket",
 	}
+	pyDangerousFromMods = map[string]map[string]string{
+		"urllib": {"request": "urllib.request"},
+	}
 	pyDangerousFromAttrs = map[string]map[string]bool{
 		"subprocess":     {"run": true, "Popen": true, "call": true, "check_output": true, "check_call": true, "getoutput": true, "getstatusoutput": true},
 		"os":             {"system": true, "popen": true, "spawnl": true, "spawnv": true, "execv": true, "execl": true, "environ": true},
@@ -290,6 +293,13 @@ func lexJS(src string) []astToken {
 				}
 				continue
 			}
+			if jsCanStartRegex(tokens) {
+				if endIdx, ok := scanJSRegexLiteral(src, i); ok {
+					tokens = append(tokens, astToken{kind: astTokString, val: src[i:endIdx], start: i, end: endIdx, line: line})
+					i = endIdx
+					continue
+				}
+			}
 		}
 		if c == '\'' || c == '"' || c == '`' {
 			start := i
@@ -360,6 +370,72 @@ func isJSIdentStart(b byte) bool {
 
 func isJSIdentByte(b byte) bool {
 	return isIdentByte(b) || b == '$'
+}
+
+func jsCanStartRegex(tokens []astToken) bool {
+	for i := len(tokens) - 1; i >= 0; i-- {
+		if tokens[i].kind == astTokNewline {
+			continue
+		}
+		if tokens[i].kind == astTokPunct {
+			switch tokens[i].val {
+			case "(", ",", "=", ":", "[", "!", "&", "|", "?", "{", ";", "=>", "+", "-", "*", "%", "^", "~", "<", ">":
+				return true
+			}
+			return false
+		}
+		if tokens[i].kind == astTokIdent {
+			switch tokens[i].val {
+			case "return", "throw", "case", "in", "of", "typeof", "delete", "void", "yield", "await", "new", "else":
+				return true
+			}
+		}
+		return false
+	}
+	return true
+}
+
+// scanJSRegexLiteral scans a single-line JS/TS regex literal `/pattern/flags` handling escapes
+// and `[...]` character classes so quotes inside `/['"]/g` never corrupt subsequent lexing.
+func scanJSRegexLiteral(src string, start int) (int, bool) {
+	n := len(src)
+	if start >= n || src[start] != '/' {
+		return start, false
+	}
+	i := start + 1
+	if i >= n || src[i] == '/' || src[i] == '*' || src[i] == '\n' || src[i] == '\r' {
+		return start, false
+	}
+	inClass := false
+	for i < n {
+		c := src[i]
+		if c == '\n' || c == '\r' {
+			return start, false
+		}
+		if c == '\\' && i+1 < n {
+			i += 2
+			continue
+		}
+		if c == '[' {
+			inClass = true
+			i++
+			continue
+		}
+		if c == ']' && inClass {
+			inClass = false
+			i++
+			continue
+		}
+		if c == '/' && !inClass {
+			i++
+			for i < n && isAlpha(src[i]) {
+				i++
+			}
+			return i, true
+		}
+		i++
+	}
+	return start, false
 }
 
 // parsePythonScope performs pure-Go token-stream extraction of Python single/multi-line imports,
@@ -489,8 +565,16 @@ func parsePythonScope(src string) pyScopeInfo {
 				}
 			}
 
-			// Map dangerous stdlib/third-party symbols (both aliased AND bare `from subprocess import Popen`).
+			// Map dangerous stdlib/third-party symbols (both aliased AND bare `from subprocess import Popen`,
+			// plus submodule imports like `from urllib import request as req`).
 			if !isRel {
+				if submods, ok := pyDangerousFromMods[modName]; ok {
+					for _, it := range items {
+						if canonMod, ok := submods[it.orig]; ok {
+							sc.modAliases[it.alias] = canonMod
+						}
+					}
+				}
 				if canon, ok := pyDangerousMods[modName]; ok {
 					attrs := pyDangerousFromAttrs[canon]
 					for _, it := range items {
@@ -544,18 +628,29 @@ func resolvePythonLocalAssignments(toks []astToken, modAliases, fnAliases map[st
 	for pass := 0; pass < 3; pass++ {
 		changed := false
 		for i := 0; i+2 < n; i++ {
-			if toks[i].kind != astTokIdent || toks[i+1].val != "=" {
+			if toks[i].kind != astTokIdent {
 				continue
 			}
 			if i > 0 && toks[i-1].kind != astTokNewline && toks[i-1].val != ";" {
 				continue
 			}
+			eqIdx := i + 1
+			// Support optional Python type annotation: `runner: Any = subprocess.Popen`
+			if eqIdx < n && toks[eqIdx].val == ":" {
+				eqIdx++
+				for eqIdx < n && toks[eqIdx].val != "=" && toks[eqIdx].kind != astTokNewline && toks[eqIdx].val != ";" {
+					eqIdx++
+				}
+			}
+			if eqIdx+1 >= n || toks[eqIdx].val != "=" {
+				continue
+			}
 			// Guard against `==`
-			if i+2 < n && toks[i+2].val == "=" {
+			if toks[eqIdx+1].val == "=" {
 				continue
 			}
 			lhs := toks[i].val
-			rhs, endIdx := readDottedIdent(toks, i+2)
+			rhs, endIdx := readDottedIdent(toks, eqIdx+1)
 			if rhs == "" || lhs == rhs {
 				continue
 			}
@@ -616,7 +711,8 @@ func isPyModuleTarget(t string) bool {
 }
 
 // normalizePythonBodyAST strips a leading docstring (so benign documentation never triggers sink matches),
-// resolves function-local variable aliases, and token-rewrites aliased dangerous modules/callables.
+// resolves function-local variable aliases, and token-rewrites aliased dangerous modules/callables
+// (including expressions inside Python f-string `{...}` interpolations).
 func normalizePythonBodyAST(body string, fileScope pyScopeInfo) string {
 	cleanBody := stripLeadingPythonDocstring(body)
 	modMap := cloneStringMap(fileScope.modAliases)
@@ -627,7 +723,90 @@ func normalizePythonBodyAST(body string, fileScope pyScopeInfo) string {
 	if len(modMap) == 0 && len(fnMap) == 0 {
 		return cleanBody
 	}
-	return rewriteTokenAliases(cleanBody, toks, modMap, fnMap)
+	rewritten := rewriteTokenAliases(cleanBody, toks, modMap, fnMap)
+	return rewritePythonFStringAliases(rewritten, modMap, fnMap)
+}
+
+func rewritePythonFStringAliases(src string, modAliases, fnAliases map[string]string) string {
+	if !strings.ContainsAny(src, "{") {
+		return src
+	}
+	toks := lexPython(src)
+	type rep struct {
+		start, end int
+		text       string
+	}
+	var reps []rep
+	for _, t := range toks {
+		if t.kind != astTokString || t.start >= t.end || t.end > len(src) {
+			continue
+		}
+		raw := src[t.start:t.end]
+		if !hasPythonFPrefix(raw) || !strings.Contains(raw, "{") {
+			continue
+		}
+		updated := rewriteFStringRaw(raw, modAliases, fnAliases)
+		if updated != raw {
+			reps = append(reps, rep{start: t.start, end: t.end, text: updated})
+		}
+	}
+	if len(reps) == 0 {
+		return src
+	}
+	var sb strings.Builder
+	cursor := 0
+	for _, r := range reps {
+		if r.start < cursor {
+			continue
+		}
+		sb.WriteString(src[cursor:r.start])
+		sb.WriteString(r.text)
+		cursor = r.end
+	}
+	sb.WriteString(src[cursor:])
+	return sb.String()
+}
+
+func hasPythonFPrefix(raw string) bool {
+	for i := 0; i < len(raw) && i < 2; i++ {
+		c := raw[i]
+		if c == '"' || c == '\'' {
+			return false
+		}
+		if c == 'f' || c == 'F' {
+			return true
+		}
+	}
+	return false
+}
+
+func rewriteFStringRaw(raw string, modAliases, fnAliases map[string]string) string {
+	n := len(raw)
+	var sb strings.Builder
+	sb.Grow(n + 16)
+	i := 0
+	for i < n {
+		if raw[i] == '{' {
+			if i+1 < n && raw[i+1] == '{' {
+				sb.WriteString("{{")
+				i += 2
+				continue
+			}
+			end := findBalancedInterpEnd(raw, i, '{', '}')
+			if end > i {
+				expr := raw[i+1 : end]
+				exprToks := lexPython(expr)
+				sb.WriteByte('{')
+				sb.WriteString(rewriteTokenAliases(expr, exprToks, modAliases, fnAliases))
+				sb.WriteByte('}')
+				i = end + 1
+				continue
+			}
+		}
+		sb.WriteByte(raw[i])
+		i++
+	}
+	return sb.String()
 }
 
 func stripLeadingPythonDocstring(body string) string {
@@ -1009,7 +1188,8 @@ func resolveJSFnTarget(rhs string, modAliases, fnAliases map[string]string) (str
 }
 
 // normalizeJSBodyAST resolves local aliases inside a TS/JS handler or helper body and rewrites
-// aliased dangerous module/function references onto canonical sink identifiers.
+// aliased dangerous module/function references onto canonical sink identifiers (including inside
+// backtick template literal `${...}` interpolations).
 func normalizeJSBodyAST(body string, fileScope jsScopeInfo) string {
 	modMap := cloneStringMap(fileScope.modAliases)
 	fnMap := cloneStringMap(fileScope.fnAliases)
@@ -1018,7 +1198,113 @@ func normalizeJSBodyAST(body string, fileScope jsScopeInfo) string {
 	if len(modMap) == 0 && len(fnMap) == 0 {
 		return body
 	}
-	return rewriteTokenAliases(body, toks, modMap, fnMap)
+	rewritten := rewriteTokenAliases(body, toks, modMap, fnMap)
+	return rewriteJSTemplateAliases(rewritten, modMap, fnMap)
+}
+
+func rewriteJSTemplateAliases(src string, modAliases, fnAliases map[string]string) string {
+	if !strings.Contains(src, "${") {
+		return src
+	}
+	toks := lexJS(src)
+	type rep struct {
+		start, end int
+		text       string
+	}
+	var reps []rep
+	for _, t := range toks {
+		if t.kind != astTokString || t.start >= t.end || t.end > len(src) || src[t.start] != '`' {
+			continue
+		}
+		raw := src[t.start:t.end]
+		if !strings.Contains(raw, "${") {
+			continue
+		}
+		updated := rewriteTemplateRaw(raw, modAliases, fnAliases)
+		if updated != raw {
+			reps = append(reps, rep{start: t.start, end: t.end, text: updated})
+		}
+	}
+	if len(reps) == 0 {
+		return src
+	}
+	var sb strings.Builder
+	cursor := 0
+	for _, r := range reps {
+		if r.start < cursor {
+			continue
+		}
+		sb.WriteString(src[cursor:r.start])
+		sb.WriteString(r.text)
+		cursor = r.end
+	}
+	sb.WriteString(src[cursor:])
+	return sb.String()
+}
+
+func rewriteTemplateRaw(raw string, modAliases, fnAliases map[string]string) string {
+	n := len(raw)
+	var sb strings.Builder
+	sb.Grow(n + 16)
+	i := 0
+	for i < n {
+		if raw[i] == '\\' && i+1 < n {
+			sb.WriteByte(raw[i])
+			sb.WriteByte(raw[i+1])
+			i += 2
+			continue
+		}
+		if raw[i] == '$' && i+1 < n && raw[i+1] == '{' {
+			end := findBalancedInterpEnd(raw, i+1, '{', '}')
+			if end > i+1 {
+				expr := raw[i+2 : end]
+				exprToks := lexJS(expr)
+				sb.WriteString("${")
+				sb.WriteString(rewriteTokenAliases(expr, exprToks, modAliases, fnAliases))
+				sb.WriteByte('}')
+				i = end + 1
+				continue
+			}
+		}
+		sb.WriteByte(raw[i])
+		i++
+	}
+	return sb.String()
+}
+
+func findBalancedInterpEnd(s string, openBraceIdx int, openCh, closeCh byte) int {
+	n := len(s)
+	if openBraceIdx >= n || s[openBraceIdx] != openCh {
+		return -1
+	}
+	depth := 0
+	var quote byte
+	for i := openBraceIdx; i < n; i++ {
+		c := s[i]
+		if quote != 0 {
+			if c == '\\' && i+1 < n {
+				i++
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '\'' || c == '"' || c == '`' {
+			quote = c
+			continue
+		}
+		if c == openCh {
+			depth++
+		} else if c == closeCh {
+			depth--
+			if depth == 0 {
+				return i
+			}
+		}
+	}
+	return -1
 }
 
 // rewriteTokenAliases performs exact byte-span identifier substitution using the already-lexed
@@ -1235,7 +1521,8 @@ func extractJSFunctionsAST(src string) (named map[string]string, defaultBody str
 			named[name] = blk
 		}
 	}
-	// Also support `export default function [name](...) { ... }` and `export default async (...) => { ... }`
+	// Token-stream pass: extracts TypeScript typed arrow functions (`export const fn = (x: string): Promise<string> => { ... }`),
+	// standard functions, and `export default` bodies accurately across newlines & generic return types.
 	toks := lexJS(src)
 	n := len(toks)
 	skipNL := func(idx int) int {
@@ -1245,7 +1532,108 @@ func extractJSFunctionsAST(src string) (named map[string]string, defaultBody str
 		return idx
 	}
 	for i := 0; i+1 < n; i++ {
-		if toks[i].kind == astTokIdent && toks[i].val == "export" {
+		if toks[i].kind != astTokIdent {
+			continue
+		}
+		if toks[i].val == "function" {
+			j := skipNL(i + 1)
+			if j < n && toks[j].kind == astTokIdent {
+				name := toks[j].val
+				if _, exists := named[name]; !exists {
+					if blk := extractBalancedBlock(src, toks[j].start, '{', '}'); blk != "" {
+						named[name] = blk
+					}
+				}
+			}
+			continue
+		}
+		if toks[i].val == "const" || toks[i].val == "let" || toks[i].val == "var" {
+			nameIdx := skipNL(i + 1)
+			if nameIdx >= n || toks[nameIdx].kind != astTokIdent {
+				continue
+			}
+			name := toks[nameIdx].val
+			if _, exists := named[name]; exists {
+				continue
+			}
+			eqIdx := skipNL(nameIdx + 1)
+			// Skip optional variable type annotation `: ...` before `=`
+			if eqIdx < n && toks[eqIdx].val == ":" {
+				eqIdx++
+				for eqIdx < n && toks[eqIdx].val != "=" && toks[eqIdx].val != ";" && toks[eqIdx].kind != astTokNewline {
+					eqIdx++
+				}
+			}
+			if eqIdx >= n || toks[eqIdx].val != "=" {
+				continue
+			}
+			rhs := skipNL(eqIdx + 1)
+			if rhs < n && toks[rhs].kind == astTokIdent && toks[rhs].val == "async" {
+				rhs = skipNL(rhs + 1)
+			}
+			if rhs >= n {
+				continue
+			}
+			afterParams := -1
+			if toks[rhs].val == "(" {
+				closeP := findMatchingTok(toks, rhs, "(", ")")
+				if closeP > rhs {
+					afterParams = skipNL(closeP + 1)
+				}
+			} else if toks[rhs].kind == astTokIdent {
+				afterParams = skipNL(rhs + 1)
+			}
+			if afterParams < 0 || afterParams >= n {
+				continue
+			}
+			// Skip optional TypeScript return type annotation `: Promise<Record<string, unknown>>` before `=>`
+			arrowIdx := afterParams
+			if toks[arrowIdx].val == ":" {
+				arrowIdx++
+				angleDepth, braceDepth, parenDepth := 0, 0, 0
+				for arrowIdx < n {
+					v := toks[arrowIdx].val
+					if v == "=>" && angleDepth == 0 && braceDepth == 0 && parenDepth == 0 {
+						break
+					}
+					if v == ";" || (toks[arrowIdx].kind == astTokNewline && angleDepth == 0 && braceDepth == 0 && parenDepth == 0) {
+						arrowIdx = -1
+						break
+					}
+					switch v {
+					case "<":
+						angleDepth++
+					case ">":
+						if angleDepth > 0 {
+							angleDepth--
+						}
+					case "{":
+						braceDepth++
+					case "}":
+						if braceDepth > 0 {
+							braceDepth--
+						}
+					case "(":
+						parenDepth++
+					case ")":
+						if parenDepth > 0 {
+							parenDepth--
+						}
+					}
+					arrowIdx++
+				}
+			}
+			if arrowIdx >= 0 && arrowIdx < n && toks[arrowIdx].val == "=>" {
+				bodyTok := skipNL(arrowIdx + 1)
+				if bodyTok < n && toks[bodyTok].val == "{" {
+					if blk := extractBalancedBlock(src, toks[bodyTok].start, '{', '}'); blk != "" {
+						named[name] = blk
+					}
+				}
+			}
+			continue
+		}
+		if toks[i].val == "export" {
 			j := skipNL(i + 1)
 			if j < n && toks[j].kind == astTokIdent && toks[j].val == "default" {
 				k := skipNL(j + 1)
@@ -1265,36 +1653,78 @@ func extractJSFunctionsAST(src string) (named map[string]string, defaultBody str
 	return named, defaultBody
 }
 
-// maskPlainStringsForDirectSinkScan blanks quoted string contents (replacing with spaces) so
+// maskPlainStringsForDirectSinkScan blanks static string literal contents (replacing with spaces) so
 // benign return messages / hints mentioning `subprocess.run()` or `eval()` never cause false positives
-// on direct code-execution sink regexes.
+// on direct code-execution sink regexes — while PRESERVING executable expressions inside JS template
+// literal `${...}` interpolations, Python f-string `{...}` interpolations, and JS regex literals `/.../`.
 func maskPlainStringsForDirectSinkScan(src string) string {
 	n := len(src)
 	out := make([]byte, n)
 	var quote byte
 	triple := false
-	for i := 0; i < n; i++ {
+	isPyFStr := false
+	lastNonSpace := byte(0)
+
+	i := 0
+	for i < n {
 		c := src[i]
 		if quote != 0 {
 			if c == '\\' && i+1 < n {
 				out[i] = ' '
 				i++
 				out[i] = ' '
+				i++
 				continue
+			}
+			// Preserve JS backtick template `${...}` executable expression intact!
+			if quote == '`' && c == '$' && i+1 < n && src[i+1] == '{' {
+				end := findBalancedInterpEnd(src, i+1, '{', '}')
+				if end > i+1 {
+					out[i] = '$'
+					out[i+1] = '{'
+					inner := maskPlainStringsForDirectSinkScan(src[i+2 : end])
+					copy(out[i+2:end], inner)
+					out[end] = '}'
+					i = end + 1
+					continue
+				}
+			}
+			// Preserve Python f-string `{...}` executable expression intact (skipping `{{`)!
+			if isPyFStr && c == '{' {
+				if i+1 < n && src[i+1] == '{' {
+					out[i] = ' '
+					out[i+1] = ' '
+					i += 2
+					continue
+				}
+				end := findBalancedInterpEnd(src, i, '{', '}')
+				if end > i {
+					out[i] = '{'
+					inner := maskPlainStringsForDirectSinkScan(src[i+1 : end])
+					copy(out[i+1:end], inner)
+					out[end] = '}'
+					i = end + 1
+					continue
+				}
 			}
 			if triple {
 				if c == quote && i+2 < n && src[i+1] == quote && src[i+2] == quote {
 					out[i] = quote
 					out[i+1] = quote
 					out[i+2] = quote
-					i += 2
+					i += 3
 					quote = 0
 					triple = false
+					isPyFStr = false
+					lastNonSpace = quote
 					continue
 				}
 			} else if c == quote {
 				out[i] = quote
+				i++
 				quote = 0
+				isPyFStr = false
+				lastNonSpace = quote
 				continue
 			}
 			if c == '\n' {
@@ -1302,25 +1732,79 @@ func maskPlainStringsForDirectSinkScan(src string) string {
 			} else {
 				out[i] = ' '
 			}
+			i++
 			continue
 		}
+
+		// Preserve JS/TS regex literals `/['"]/g` so quotes inside regexes never start a bogus string!
+		if c == '/' && isRegexPrecedingByte(lastNonSpace) {
+			if endIdx, ok := scanJSRegexLiteral(src, i); ok {
+				copy(out[i:endIdx], src[i:endIdx])
+				i = endIdx
+				lastNonSpace = '/'
+				continue
+			}
+		}
+
+		// Detect Python f-string prefixes (`f"..."`, `rf"..."`, `fr"""..."""`)
+		if isPyStringPrefix(src, i) {
+			pStart := i
+			hasF := false
+			for i < n && isAlpha(src[i]) {
+				if src[i] == 'f' || src[i] == 'F' {
+					hasF = true
+				}
+				out[i] = src[i]
+				i++
+			}
+			if i < n && (src[i] == '"' || src[i] == '\'') {
+				q := src[i]
+				isPyFStr = hasF
+				if i+2 < n && src[i+1] == q && src[i+2] == q {
+					quote = q
+					triple = true
+					out[i], out[i+1], out[i+2] = q, q, q
+					i += 3
+				} else {
+					quote = q
+					out[i] = q
+					i++
+				}
+				_ = pStart
+				continue
+			}
+		}
+
 		if (c == '"' || c == '\'') && i+2 < n && src[i+1] == c && src[i+2] == c {
 			quote = c
 			triple = true
-			out[i] = c
-			out[i+1] = c
-			out[i+2] = c
-			i += 2
+			isPyFStr = false
+			out[i], out[i+1], out[i+2] = c, c, c
+			i += 3
 			continue
 		}
 		if c == '"' || c == '\'' || c == '`' {
 			quote = c
+			isPyFStr = false
 			out[i] = c
+			i++
 			continue
 		}
 		out[i] = c
+		if c != ' ' && c != '\t' && c != '\r' {
+			lastNonSpace = c
+		}
+		i++
 	}
 	return string(out)
+}
+
+func isRegexPrecedingByte(b byte) bool {
+	switch b {
+	case 0, '\n', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', ';', '+', '-', '*', '%', '^', '~', '<', '>':
+		return true
+	}
+	return false
 }
 
 func cloneStringMap(m map[string]string) map[string]string {

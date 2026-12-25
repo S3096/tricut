@@ -99,6 +99,7 @@ func StripCommentsPreservingStrings(src string) string {
 	triple := false
 	inLine := false
 	inBlock := false
+	lastNonSpace := byte(0)
 
 	for i := 0; i < n; i++ {
 		c := src[i]
@@ -106,6 +107,7 @@ func StripCommentsPreservingStrings(src string) string {
 			if c == '\n' {
 				inLine = false
 				sb.WriteByte(c)
+				lastNonSpace = '\n'
 			}
 			continue
 		}
@@ -133,9 +135,11 @@ func StripCommentsPreservingStrings(src string) string {
 					i += 2
 					quote = 0
 					triple = false
+					lastNonSpace = c
 				}
 			} else if c == quote {
 				quote = 0
+				lastNonSpace = c
 			}
 			continue
 		}
@@ -154,7 +158,7 @@ func StripCommentsPreservingStrings(src string) string {
 			sb.WriteByte(c)
 			continue
 		}
-		// // or /* comment
+		// //, /* comment, or JS/TS regex literal `/['"]/g`
 		if c == '/' && i+1 < n {
 			if src[i+1] == '/' {
 				inLine = true
@@ -165,6 +169,14 @@ func StripCommentsPreservingStrings(src string) string {
 				inBlock = true
 				i++
 				continue
+			}
+			if isRegexPrecedingByte(lastNonSpace) {
+				if endIdx, ok := scanJSRegexLiteral(src, i); ok {
+					sb.WriteString(src[i:endIdx])
+					i = endIdx - 1
+					lastNonSpace = '/'
+					continue
+				}
 			}
 		}
 		// # comment (preserve Rust #[...] and #![...] attributes and C/shell shebangs only if needed)
@@ -177,6 +189,9 @@ func StripCommentsPreservingStrings(src string) string {
 			continue
 		}
 		sb.WriteByte(c)
+		if c != ' ' && c != '\t' && c != '\r' {
+			lastNonSpace = c
+		}
 	}
 	return sb.String()
 }

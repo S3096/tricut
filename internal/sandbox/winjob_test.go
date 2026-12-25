@@ -70,6 +70,10 @@ func TestSanitizeSandboxEnvStripsHostSecrets(t *testing.T) {
 		"OPENAI_API_KEY=sk-proj-secret",
 		"CUSTOM_DB_PASSWORD=supersecret",
 		"INTERNAL_SERVICE_API_KEY=secret123",
+		"DATABASE_URL=postgres://user:pass@host/db",
+		"PGPASSWORD=dbsecret",
+		"NPM_CONFIG__AUTHTOKEN=npm_secret",
+		"TRICUT_SANDBOX=old_value",
 		"SAFE_APP_MODE=development",
 	}
 	clean := SanitizeSandboxEnv(base, "/workspace/demo")
@@ -80,7 +84,10 @@ func TestSanitizeSandboxEnvStripsHostSecrets(t *testing.T) {
 			t.Fatalf("expected safe env var %q preserved, got:\n%s", mustKeep, joined)
 		}
 	}
-	for _, mustDrop := range []string{"AWS_SECRET_ACCESS_KEY", "GITHUB_TOKEN", "OPENAI_API_KEY", "CUSTOM_DB_PASSWORD", "INTERNAL_SERVICE_API_KEY"} {
+	if strings.Count(joined, "\nTRICUT_SANDBOX=") != 1 {
+		t.Fatalf("expected deduplicated TRICUT_SANDBOX env var, got:\n%s", joined)
+	}
+	for _, mustDrop := range []string{"AWS_SECRET_ACCESS_KEY", "GITHUB_TOKEN", "OPENAI_API_KEY", "CUSTOM_DB_PASSWORD", "INTERNAL_SERVICE_API_KEY", "DATABASE_URL", "PGPASSWORD", "NPM_CONFIG__AUTHTOKEN"} {
 		if strings.Contains(joined, mustDrop) {
 			t.Fatalf("expected sensitive env var %q scrubbed, got:\n%s", mustDrop, joined)
 		}

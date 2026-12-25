@@ -53,10 +53,15 @@ func Simulate(pol LeastPrivilegePolicy, calls []SimulatedCall) SimulationReport 
 
 	for _, c := range calls {
 		ruleID, reason := eng.CheckToolCall(c.Tool, c.Arguments)
+		if ruleID == "" {
+			ruleID, reason = eng.CheckOutboundScope(c.Tool, c.Arguments)
+		}
 		if ruleID != "" {
 			matches := "runtime_policy_engine"
 			if ruleID == "TRICUT-RT-024" {
 				matches = "allowlist_gate"
+			} else if ruleID == "TRICUT-RT-022" {
+				matches = "outbound_scope_gate"
 			}
 			act := "BLOCK"
 			if strings.EqualFold(pol.EnforcementMode, "approve") && ruleID != "TRICUT-RT-003" {

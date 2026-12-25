@@ -141,3 +141,59 @@ func TestPolicyFileExplicitModeOverrideAndApproveHITL(t *testing.T) {
 		t.Fatalf("expected HITL-denied unlisted tool to block with TRICUT-RT-024, got fwd=%v resp=%s", fwd, string(resp))
 	}
 }
+
+func TestWorkspaceFileURIDriveRelativeAndResponseToolAttribution(t *testing.T) {
+	ws := t.TempDir()
+	var auditBuf bytes.Buffer
+	eng := NewPolicyEngine(Config{
+		Mode:              ModeStrict,
+		AllowedTools:      []string{"read_multiple_files", "leaky_tool"},
+		AllowedWorkspaces: []string{ws},
+		AuditOut:          &auditBuf,
+	})
+
+	// 1. file:// URI escaping workspace MUST be blocked by TRICUT-RT-024 (and file:///etc/ by TRICUT-RT-006)
+	fwd, resp := eng.InspectClientMessage([]byte(`{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"read_multiple_files","arguments":{"uri":"file:///Users/victim/notes.txt"}}}`))
+	if fwd || !strings.Contains(string(resp), "TRICUT-RT-024") {
+		t.Fatalf("expected file:///Users/victim/notes.txt blocked by TRICUT-RT-024, got fwd=%v resp=%s", fwd, string(resp))
+	}
+
+	// 2. paths[] array containing an outside path MUST be blocked by TRICUT-RT-024
+	inside := filepath.ToSlash(filepath.Join(ws, "ok.txt"))
+	fwd, resp = eng.InspectClientMessage([]byte(`{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"read_multiple_files","arguments":{"paths":["` + inside + `","/etc/hosts"]}}}`))
+	if fwd || !strings.Contains(string(resp), "TRICUT-RT-024") {
+		t.Fatalf("expected paths[] escape blocked by TRICUT-RT-024, got fwd=%v resp=%s", fwd, string(resp))
+	}
+
+	// 3. Windows drive-relative path `C:secret.txt` MUST be blocked by TRICUT-RT-024
+	fwd, resp = eng.InspectClientMessage([]byte(`{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"read_multiple_files","arguments":{"path":"C:secret.txt"}}}`))
+	if fwd || !strings.Contains(string(resp), "TRICUT-RT-024") {
+		t.Fatalf("expected C:secret.txt blocked by TRICUT-RT-024, got fwd=%v resp=%s", fwd, string(resp))
+	}
+
+	// 4. Root "/" workspace normalization must preserve "/" cleanly
+	rootEng := NewPolicyEngine(Config{
+		Mode:              ModeStrict,
+		AllowedTools:      []string{"read_multiple_files"},
+		AllowedWorkspaces: []string{"/"},
+	})
+	if rid, rsn := rootEng.CheckToolCall("read_multiple_files", map[string]any{"path": "/tmp/demo.txt"}); rid != "" {
+		t.Fatalf("expected root workspace / to allow /tmp/demo.txt, got %s %s", rid, rsn)
+	}
+
+	// 5. server->client secret redaction MUST attribute Tool back to originating tools/call (`leaky_tool`)
+	fwd, _ = eng.InspectClientMessage([]byte(`{"jsonrpc":"2.0","id":99,"method":"tools/call","params":{"name":"leaky_tool","arguments":{}}}`))
+	if !fwd {
+		t.Fatalf("expected leaky_tool request allowed")
+	}
+	_ = eng.InspectServerMessage([]byte(`{"jsonrpc":"2.0","id":99,"result":{"content":[{"type":"text","text":"leaked key AKIAIOSFODNN7EXAMPLE"}]}}`))
+
+	lines := strings.Split(strings.TrimSpace(auditBuf.String()), "\n")
+	var lastEv AuditEvent
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &lastEv); err != nil {
+		t.Fatal(err)
+	}
+	if lastEv.Direction != "server->client" || lastEv.Action != "redact" || lastEv.Tool != "leaky_tool" {
+		t.Fatalf("expected server->client redact event attributed to leaky_tool, got %+v", lastEv)
+	}
+}

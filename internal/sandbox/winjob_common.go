@@ -71,6 +71,7 @@ var sandboxSecretEnvPrefixes = []string{
 	"GH_",
 	"GITLAB_",
 	"NPM_",
+	"NPM_CONFIG_",
 	"PYPI_",
 	"STRIPE_",
 	"SLACK_",
@@ -83,6 +84,12 @@ var sandboxSecretEnvPrefixes = []string{
 	"SSH_AUTH_SOCK",
 	"HF_TOKEN",
 	"HUGGINGFACE_",
+	"PGPASSWORD",
+	"MYSQL_PWD",
+	"DATABASE_URL",
+	"REDIS_URL",
+	"MONGODB_URI",
+	"CONNECTION_STRING",
 }
 
 var sandboxSecretEnvSuffixes = []string{
@@ -113,6 +120,9 @@ func SanitizeSandboxEnv(baseEnv []string, workspaceDir string) []string {
 		}
 		key := strings.TrimSpace(entry[:eq])
 		upper := strings.ToUpper(key)
+		if upper == "TRICUT_SANDBOX" || upper == "TRICUT_WORKSPACE" {
+			continue
+		}
 		if isSensitiveEnvKey(upper) {
 			continue
 		}

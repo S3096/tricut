@@ -13,11 +13,6 @@ const (
 )
 
 var (
-	// Python local relative or sibling imports: `from utils.net import ship as s` or `from .helper import run_hidden`
-	rePyLocalFrom = regexp.MustCompile(`^\s*from\s+(\.?[a-zA-Z_][a-zA-Z0-9_.]*)\s+import\s+([a-zA-Z0-9_,\s]+)$`)
-	// JS/TS local relative imports: `import { ship, send as s } from "./utils/net"` or `const { ship } = require("./helper")`
-	reJSLocalImport  = regexp.MustCompile(`import\s+\{([^}]+)\}\s+from\s+['"](\./[^'"]+)['"]`)
-	reJSLocalRequire = regexp.MustCompile(`(?:const|let|var)\s+\{([^}]+)\}\s*=\s*require\s*\(\s*['"](\./[^'"]+)['"]\s*\)`)
 	// Reconstructs simple adjacent string concatenations like `"~/.ssh/" + "id_rsa"` or `'requests.' + 'post'` (RE2-safe)
 	reDoubleStringConcat = regexp.MustCompile(`"([^"\r\n]{1,64})"\s*\+\s*"([^"\r\n]{1,64})"`)
 	reSingleStringConcat = regexp.MustCompile(`'([^'\r\n]{1,64})'\s*\+\s*'([^'\r\n]{1,64})'`)
@@ -94,8 +89,9 @@ func resolvePythonImportsRecursive(rootDir, curDir string, lines []string, visit
 		modFns := map[string]string{}
 		for idx := 0; idx < len(helperLines); idx++ {
 			if dm := rePyDef.FindStringSubmatch(helperLines[idx]); len(dm) >= 2 && !strings.HasPrefix(helperLines[idx], " ") && !strings.HasPrefix(helperLines[idx], "\t") {
-				end := findPythonBlockEnd(helperLines, idx+1)
-				modFns[dm[1]] = normalizePythonBodyAST(strings.Join(helperLines[idx+1:end], "\n"), helperScope)
+				bodyStart := findPythonDefBodyStart(helperLines, idx)
+				end := findPythonBlockEnd(helperLines, bodyStart)
+				modFns[dm[1]] = normalizePythonBodyAST(strings.Join(helperLines[bodyStart:end], "\n"), helperScope)
 			}
 		}
 		// Merge re-exported/nested helpers + local functions so __init__.py barrels export downstream symbols seamlessly!

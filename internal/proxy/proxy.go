@@ -300,23 +300,7 @@ func (p *PolicyEngine) InspectClientMessage(raw []byte) (forward bool, blockResp
 		ruleID, reason = p.checkCrossCallTaint(params.Name, argStr)
 	}
 	if ruleID == "" {
-		p.recordClientTaint(params.Name, argStr)
-		if !p.cfg.DisableIFC {
-			p.mu.Lock()
-			if isUntrustedInputCall(params.Name, argStr) {
-				p.ifc.markUntrusted()
-			}
-			if isPrivateDataCall(params.Name, argStr) {
-				p.ifc.elevateConf(ConfInternal)
-			}
-			if msg.ID != nil {
-				if len(p.pendingCalls) > 256 {
-					p.pendingCalls = make(map[string]string)
-				}
-				p.pendingCalls[fmt.Sprint(msg.ID)] = params.Name
-			}
-			p.mu.Unlock()
-		}
+		p.recordForwardedCallState(msg.ID, params.Name, argStr)
 		obsDomains, obsRecipients, obsPaths := ExtractAuditHints(params.Arguments, argStr)
 		p.log(AuditEvent{
 			Direction:          "client->server",
@@ -331,6 +315,7 @@ func (p *PolicyEngine) InspectClientMessage(raw []byte) (forward bool, blockResp
 	}
 
 	if p.cfg.Mode == ModeAudit {
+		p.recordForwardedCallState(msg.ID, params.Name, argStr)
 		p.mu.Lock()
 		p.stats.AuditedViolations++
 		p.mu.Unlock()
@@ -348,6 +333,7 @@ func (p *PolicyEngine) InspectClientMessage(raw []byte) (forward bool, blockResp
 	if p.cfg.Mode == ModeApprove {
 		decision := p.resolveApproval(params.Name, ruleID, reason, params.Arguments)
 		if decision == DecisionAllowOnce || decision == DecisionAllowSession {
+			p.recordForwardedCallState(msg.ID, params.Name, argStr)
 			p.log(AuditEvent{
 				Direction: "client->server",
 				Method:    msg.Method,
@@ -546,6 +532,38 @@ func (p *PolicyEngine) CheckToolCall(toolName string, args any) (string, string)
 	return p.checkToolCall(toolName, args)
 }
 
+// CheckOutboundScope evaluates IFC egress-domain and email-recipient allowlist pinning (`TRICUT-RT-022`)
+// for dry-run policy simulation (`tricut policy-gen --simulate` / `--simulate-audit`).
+func (p *PolicyEngine) CheckOutboundScope(toolName string, args any) (string, string) {
+	if p.cfg.DisableIFC {
+		return "", ""
+	}
+	argBytes, _ := json.Marshal(args)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.ifc.checkOutbound(toolName, string(argBytes))
+}
+
+func (p *PolicyEngine) recordForwardedCallState(msgID any, toolName, argStr string) {
+	p.recordClientTaint(toolName, argStr)
+	p.mu.Lock()
+	if !p.cfg.DisableIFC {
+		if isUntrustedInputCall(toolName, argStr) {
+			p.ifc.markUntrusted()
+		}
+		if isPrivateDataCall(toolName, argStr) {
+			p.ifc.elevateConf(ConfInternal)
+		}
+	}
+	if msgID != nil {
+		if len(p.pendingCalls) > 256 {
+			p.pendingCalls = make(map[string]string)
+		}
+		p.pendingCalls[fmt.Sprint(msgID)] = toolName
+	}
+	p.mu.Unlock()
+}
+
 // InspectServerMessage evaluates a JSON-RPC message traveling from MCP Server -> MCP Client.
 // For `tools/list` responses, poisoned or cross-tool-shadowing tool descriptions are stripped
 // in strict mode (or logged in audit mode) before entering the AI Agent's context window.
@@ -603,16 +621,18 @@ func (p *PolicyEngine) InspectServerMessage(raw []byte) []byte {
 			}
 		}
 
-		// Attribute response to originating tool call & fingerprint sensitive content for IFC smuggling defense (TRICUT-RT-022).
+		// Attribute response to originating tool call unconditionally (used by both IFC and response-side audit events!).
+		originTool := ""
+		if idVal, hasID := envelope["id"]; hasID && idVal != nil {
+			p.mu.Lock()
+			idKey := fmt.Sprint(idVal)
+			originTool = p.pendingCalls[idKey]
+			delete(p.pendingCalls, idKey)
+			p.mu.Unlock()
+		}
+
+		// Fingerprint sensitive content for IFC smuggling defense (TRICUT-RT-022).
 		if !p.cfg.DisableIFC {
-			originTool := ""
-			if idVal, hasID := envelope["id"]; hasID && idVal != nil {
-				p.mu.Lock()
-				idKey := fmt.Sprint(idVal)
-				originTool = p.pendingCalls[idKey]
-				delete(p.pendingCalls, idKey)
-				p.mu.Unlock()
-			}
 			var rawText strings.Builder
 			flattenJSONStrings(result, &rawText, 32768)
 			p.mu.Lock()
@@ -678,6 +698,7 @@ func (p *PolicyEngine) InspectServerMessage(raw []byte) []byte {
 			p.log(AuditEvent{
 				Direction: "server->client",
 				Method:    "tools/call",
+				Tool:      originTool,
 				Action:    "audit",
 				RuleID:    ruleID,
 				Reason:    reason,
@@ -690,6 +711,7 @@ func (p *PolicyEngine) InspectServerMessage(raw []byte) []byte {
 		p.log(AuditEvent{
 			Direction: "server->client",
 			Method:    "tools/call",
+			Tool:      originTool,
 			Action:    "redact",
 			RuleID:    ruleID,
 			Reason:    reason,

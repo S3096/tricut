@@ -64,10 +64,10 @@ func Synthesize(res model.ScanResult, repoDir string, auditLogPath string) (Leas
 	}
 
 	allowedSet := map[string]bool{}
-	deniedSet := map[string]bool{
-		"run_shell": true,
-		"exec":      true,
-		"bash":      true,
+	deniedByLower := map[string]string{
+		"run_shell": "run_shell",
+		"exec":      "exec",
+		"bash":      "bash",
 	}
 	pinnedMCPs := map[string]bool{}
 	var rationale, rationaleZH []string
@@ -136,7 +136,9 @@ func Synthesize(res model.ScanResult, repoDir string, auditLogPath string) (Leas
 			switch action {
 			case "block", "sanitize", "redact", "audit":
 				taintedByLower[lower] = tool
-				deniedSet[tool] = true
+				if _, exists := deniedByLower[lower]; !exists {
+					deniedByLower[lower] = tool
+				}
 				stats.ViolationEvents++
 			default:
 				if strings.TrimSpace(ev.RuleID) != "" {
@@ -157,7 +159,7 @@ func Synthesize(res model.ScanResult, repoDir string, auditLogPath string) (Leas
 			if action != "allow" && action != "allow_session" {
 				continue
 			}
-			if strings.TrimSpace(ev.RuleID) != "" || taintedByLower[lower] != "" || deniedSet[lower] || deniedSet[tool] {
+			if strings.TrimSpace(ev.RuleID) != "" || taintedByLower[lower] != "" || deniedByLower[lower] != "" {
 				continue
 			}
 			if _, ok := cleanToolByLower[lower]; !ok {
@@ -184,6 +186,10 @@ func Synthesize(res model.ScanResult, repoDir string, auditLogPath string) (Leas
 		auditStats = stats
 	}
 
+	deniedSet := map[string]bool{}
+	for _, orig := range deniedByLower {
+		deniedSet[orig] = true
+	}
 	excludedSet := map[string]bool{}
 	for _, orig := range taintedByLower {
 		excludedSet[orig] = true

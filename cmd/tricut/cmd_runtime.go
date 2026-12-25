@@ -319,6 +319,20 @@ func newRunCmd() *cobra.Command {
 					return err
 				}
 			}
+			var loadedPolicy *proxy.RuntimePolicyFile
+			if strings.TrimSpace(policyFile) != "" {
+				pf, perr := proxy.LoadPolicyFile(policyFile)
+				if perr != nil {
+					return perr
+				}
+				loadedPolicy = &pf
+				if !cmd.Flags().Changed("sandbox") && strings.TrimSpace(pf.SandboxTarget) != "" {
+					sandboxTarget = pf.SandboxTarget
+				}
+				if !cmd.Flags().Changed("allow-network") {
+					allowNetwork = pf.AllowNetwork
+				}
+			}
 			runOpts := sandbox.RunOptions{
 				Target:         sandbox.Target(strings.ToLower(strings.TrimSpace(sandboxTarget))),
 				WorkspaceDir:   repoDir,
@@ -370,12 +384,8 @@ func newRunCmd() *cobra.Command {
 					Format: proxy.WebhookFormat(strings.ToLower(strings.TrimSpace(webhookFormat))),
 				},
 			}
-			if strings.TrimSpace(policyFile) != "" {
-				pf, perr := proxy.LoadPolicyFile(policyFile)
-				if perr != nil {
-					return perr
-				}
-				proxy.ApplyPolicyFile(&cfg, pf, cmd.Flags().Changed("policy"))
+			if loadedPolicy != nil {
+				proxy.ApplyPolicyFile(&cfg, *loadedPolicy, cmd.Flags().Changed("policy"))
 				if cfg.Mode == proxy.ModeApprove && strings.TrimSpace(cfg.ApprovalFile) == "" {
 					cfg.ApprovalFile = ".tricut-approvals.json"
 				}

@@ -81,7 +81,8 @@ func generateSeatbelt(ws, cmdStr string, allowNet bool, mcpNote string, chains i
 		netRule = "(allow network-outbound (remote tcp \"*:443\"))\n(allow network-outbound (remote unix-socket))"
 		netComment = "Outbound network restricted strictly to HTTPS (443) + local unix sockets"
 	}
-	escapedWS := strings.ReplaceAll(strings.ReplaceAll(ws, `\`, `\\`), `"`, `\"`)
+	cleanWS := strings.NewReplacer("\r", "", "\n", "").Replace(ws)
+	escapedWS := strings.ReplaceAll(strings.ReplaceAll(cleanWS, `\`, `\\`), `"`, `\"`)
 	profile := fmt.Sprintf(`;; ============================================================================
 ;; Tricut Least-Privilege macOS Seatbelt Profile (sandbox-exec)
 ;; Workspace    : %s
@@ -232,8 +233,10 @@ func generateWinJob(ws, cmdStr string, allowNet bool, mcpNote string, chains int
 	if allowNet {
 		netNote = "Network allowed for MCP runtime; Layer-7 IFC/DLP/allowlist enforced by `tricut proxy`"
 	}
-	escapedWS := strings.ReplaceAll(ws, `'`, `''`)
-	escapedCmd := strings.ReplaceAll(cmdStr, `'`, `''`)
+	cleanWS := strings.NewReplacer("\r", "", "\n", "").Replace(ws)
+	cleanCmd := strings.NewReplacer("\r", "", "\n", "").Replace(cmdStr)
+	escapedWS := strings.ReplaceAll(cleanWS, `'`, `''`)
+	escapedCmd := strings.ReplaceAll(cleanCmd, `'`, `''`)
 	script := fmt.Sprintf(`# ============================================================================
 # Tricut Least-Privilege Windows Job Object Sandbox Wrapper (PowerShell)
 # Workspace    : %s
