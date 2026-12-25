@@ -13,7 +13,7 @@
     "url": "https://github.com/S3096/tricut/issues"
   },
   "bin": {
-    "tricut": "./bin/tricut.js"
+    "tricut": "bin/tricut.js"
   },
   "files": [
     "bin/tricut.js",
