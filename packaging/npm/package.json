@@ -1,8 +1,17 @@
 {
   "name": "tricut",
   "version": "1.0.0",
+  "type": "module",
   "description": "Zero-dependency AI Agent, MCP, LLM Gateway & A2A Security Auditor with Lethal Trifecta Min-Cut Hardening",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/S3096/tricut#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/S3096/tricut.git"
+  },
+  "bugs": {
+    "url": "https://github.com/S3096/tricut/issues"
+  },
   "bin": {
     "tricut": "./bin/tricut.js"
   },

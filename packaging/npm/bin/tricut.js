@@ -33,7 +33,7 @@ async function ensureBinary() {
   }
   const baseUrl =
     process.env.TRICUT_DOWNLOAD_BASE ||
-    `https://github.com/tricut-dev/tricut/releases/download/v${VERSION}`;
+    `https://github.com/S3096/tricut/releases/download/v${VERSION}`;
   const ext = goos === "windows" ? "zip" : "tar.gz";
   const archiveName = `tricut_${VERSION}_${goos}_${goarch}.${ext}`;
   const archiveUrl = `${baseUrl}/${archiveName}`;
@@ -42,18 +42,18 @@ async function ensureBinary() {
   console.error(`[tricut] Downloading v${VERSION} (${goos}/${goarch})...`);
   const [archRes, sumRes] = await Promise.all([fetch(archiveUrl), fetch(checksumUrl)]);
   if (!archRes.ok) throw new Error(`Download failed (${archRes.status}): ${archiveUrl}`);
+  if (!sumRes.ok) throw new Error(`Checksum download failed (${sumRes.status}): ${checksumUrl}`);
   const buf = Buffer.from(await archRes.arrayBuffer());
 
-  if (sumRes.ok) {
-    const sums = await sumRes.text();
-    const expectedLine = sums.split(/\r?\n/).find((l) => l.trim().endsWith(archiveName));
-    if (expectedLine) {
-      const expectedHex = expectedLine.trim().split(/\s+/)[0].toLowerCase();
-      const actualHex = crypto.createHash("sha256").update(buf).digest("hex").toLowerCase();
-      if (actualHex !== expectedHex) {
-        throw new Error(`SHA-256 mismatch for ${archiveName}: expected ${expectedHex}, got ${actualHex}`);
-      }
-    }
+  const sums = await sumRes.text();
+  const expectedLine = sums.split(/\r?\n/).find((l) => l.trim().endsWith(` ${archiveName}`));
+  if (!expectedLine) {
+    throw new Error(`Checksum entry missing for ${archiveName}`);
+  }
+  const expectedHex = expectedLine.trim().split(/\s+/)[0].toLowerCase();
+  const actualHex = crypto.createHash("sha256").update(buf).digest("hex").toLowerCase();
+  if (actualHex !== expectedHex) {
+    throw new Error(`SHA-256 mismatch for ${archiveName}: expected ${expectedHex}, got ${actualHex}`);
   }
 
   const outDir = path.dirname(binPath);

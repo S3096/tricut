@@ -70,7 +70,10 @@ brew install S3096/tap/tricut
 # 2. One-line SHA-256 verified binary installer (macOS & Linux)
 curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh | sh
 
-# 3. Go install (Go 1.24+) or prebuilt zips (Windows / macOS / Linux)
+# 3. Docker (multi-arch scratch image, 0 OS CVEs)
+docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo
+
+# 4. Go install (Go 1.24+) or prebuilt zips (Windows / macOS / Linux)
 go install github.com/S3096/tricut/cmd/tricut@latest
 # Releases: https://github.com/S3096/tricut/releases/tag/v1.0.0
 ```

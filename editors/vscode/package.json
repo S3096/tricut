@@ -5,7 +5,15 @@
   "version": "1.0.0",
   "publisher": "S3096",
   "license": "Apache-2.0",
-  "icon": "media/tricut-icon.svg",
+  "homepage": "https://github.com/S3096/tricut#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/S3096/tricut.git"
+  },
+  "bugs": {
+    "url": "https://github.com/S3096/tricut/issues"
+  },
+  "icon": "media/tricut-icon.png",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -83,7 +91,7 @@
       },
       {
         "command": "tricut.runRedTeam",
-        "title": "Tricut: Run 56-Scenario In-Memory Red-Team Arena"
+        "title": "Tricut: Run 80-Scenario In-Memory Red-Team Arena"
       },
       {
         "command": "tricut.probeMCP",

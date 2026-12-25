@@ -13,7 +13,9 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 FROM scratch
 LABEL org.opencontainers.image.title="tricut" \
       org.opencontainers.image.description="Zero-dependency AI Agent, MCP, LLM Gateway & A2A Security Auditor" \
-      org.opencontainers.image.licenses="Apache-2.0"
+      org.opencontainers.image.source="https://github.com/S3096/tricut" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      io.modelcontextprotocol.server.name="io.github.S3096/tricut"
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /out/tricut /tricut
 USER 65532:65532

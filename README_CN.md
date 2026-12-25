@@ -70,7 +70,10 @@ brew install S3096/tap/tricut
 # 2. SHA-256 校验一键安装脚本（macOS & Linux）
 curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh | sh
 
-# 3. Go 安装（需要 Go 1.24+）或直接下载全平台预编译包
+# 3. Docker 极简镜像（多架构 scratch，零系统 CVE）
+docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo
+
+# 4. Go 安装（需要 Go 1.24+）或直接下载全平台预编译包
 go install github.com/S3096/tricut/cmd/tricut@latest
 # 预编译包：https://github.com/S3096/tricut/releases/tag/v1.0.0
 ```
