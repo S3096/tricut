@@ -21,6 +21,7 @@ Single zero-CGO Go binary (`v1.0.0`) · 2 direct dependencies · 0 telemetry · 
   <a href="https://s3096.github.io/tricut/">Interactive Demo</a> ·
   <a href="#what-is-tricut">What It Does</a> ·
   <a href="#quick-start">Quick Start</a> ·
+  <a href="#core-features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#documentation">Docs</a>
 </p>
@@ -149,51 +150,58 @@ Defaults to English with instant **`EN / 中文`** switching, **Fullscreen Attac
 
 ---
 
-## Architecture
+## Core Features
 
-Tricut closes the full **Discover → Detect → Graph & Min-Cut → Harden → Defend Live → Prove** loop inside one binary.
+Tricut closes the entire **Discover → Detect → Graph & Min-Cut → Vet & Harden → Defend Live → Govern & Prove** loop inside one zero-CGO Go binary.
 
 <p align="center">
   <img src="docs/architecture-pipeline-en.svg" alt="Tricut End-to-End 5-Stage Security Architecture" width="100%" />
 </p>
 
-| Stage | What It Does | Key Output |
-| :--- | :--- | :--- |
-| **1. Discover** | Zero-execution scan across 17+ ecosystems (`--repo`, `--host`, `--staged`, `--since`) | Unified asset inventory + parse/symlink warnings |
-| **2. Detect** | 72 bilingual YAML rules + 46 deep analyzers (**118 detectors**) | CVEs, 4-hop de-obfuscation, AST drift, Unicode/RAG/OAuth |
-| **3. Graph & Min-Cut** | 5-tier capability graph + Brandes centrality + exact Min-Cut (`11.5 µs`) | 1–2 minimal edits severing all cross-tool chains |
-| **4. Vet & Harden** | Pre-install `tricut vet` + 22 snapshot-backed autofixers (`fix --min-cut`) | Diff preview, byte-exact `restore`, Ed25519 lockfiles |
-| **5. Defend Live** | MCP / LLM / A2A runtime proxy + canary traps + OS kernel sandboxes | Real-time blocks, HITL approvals, Ed25519 receipts |
-| **6. Govern & Prove** | Single-port console, 7-framework compliance & Zero-CGO `tricut hub` | SARIF, CycloneDX 1.6 AI-BOM, In-Toto SLSA, WAL + RBAC |
+### 1. Multi-Ecosystem Static Audit & 4-Hop De-Obfuscation (`tricut scan`)
 
----
+- **Zero-execution discovery across 17+ AI ecosystems**: Scans local repos (`--repo`), entire workstations (`--host`), or Git changes (`--staged` / `--since <ref>`) across Claude Code, Cursor, Windsurf, OpenCode, Codex, Gemini CLI, Hermes, `cc-switch`, DeepSeek Harness, WorkBuddy, Qwen, Kimi, K8s AI Pods, DevContainers, Dify/n8n workflows, Git hooks, and GitHub Actions without ever executing untrusted code.
+- **118 detectors (72 bilingual YAML rules + 46 deep analyzers)**: Detects 2025–2026 agent CVEs (`CVE-2025-54135`, `CVE-2025-59536`, `CVE-2026-25130`, `CVE-2026-25253`, `CVE-2026-35603`, `CVE-2026-41948`), indirect prompt injection, invisible Unicode steganography, RAG/vector DB exposure, OAuth 2.1 token passthrough, browser MCP cookie theft, tool squatting, and persistent memory poisoning.
+- **4-hop static de-obfuscation & reflection (`TRICUT-DEOBF-001/002`)**: Unfolds single-assignment constant folding, Base64/Hex/CharCode/reversed strings, and dynamic reflection (`__import__`/`getattr`, `globalThis`/`Function`, Java `Class.forName`) across Python, TS/JS, Go, Rust, and Java — elevating hidden sinks straight into attack-graph edges.
+- **Wild-environment resilience**: Handles UTF-8 BOM, CRLF, and JSONC comments/trailing commas; surfaces explicit `Warnings` on broken configs or symlink cycles (no silent false-negatives); supports `TRICUT_CA_BUNDLE` corporate root CAs and PR diff-only gating so legacy debt never blocks new PRs.
 
-## Runtime Shield
+### 2. 5-Tier Capability Attack Graph & 11.5 µs Exact Min-Cut (`tricut scan` / `tricut up`)
 
-Static audits catch misconfigurations before you start; **Runtime Shield** (`tricut proxy` / `tricut wrap` / `tricut run`) sits at the live protocol boundary to stop indirect prompt injections and mid-session rug-pulls in milliseconds.
+- **Compositional risk modeling**: Links *Untrusted Inputs → AI Agent Context → Tools/MCP/Hooks → Private Data → Exfil/RCE Egress* into a directed capability graph (`G = (V, E)`), catching cross-tool **Lethal Trifecta** chains even when every file individually has 0 CVEs.
+- **Exact Minimum-Cut hardening (`11.5 µs`)**: Runs Branch-and-Bound / Chvátal hitting-set optimization to compress dozens of overlapping paths (e.g., 40 chains) down to the **1–2 smallest config edits** that sever 100% of paths at once.
+- **Interactive graph analytics & 6-theme console (`tricut up`)**: Computes trust-boundary crossings, Brandes betweenness centrality, counterfactual edge impacts, and blast radius; includes **Fullscreen Studio (`F`)**, 4-step storyboard playback, quick subgraph queries, live What-If toggling, and vector SVG / 2× PNG export.
+
+### 3. Pre-Install Vetting, Rollback-Safe Autofix & Supply-Chain Integrity (`vet` / `fix` / `lock`)
+
+- **Pre-install safety gate (`tricut vet`)**: Evaluates untrusted local `SKILL.md` directories, individual files, or live remote HTTP MCP servers before installation and returns a clear `SAFE`, `REVIEW`, or `BLOCK` verdict.
+- **22 deterministic autofixers with byte-exact rollback (`tricut fix` / `restore`)**: Previews line-level unified diffs, applies surgical `--min-cut` or full remediations, and saves snapshots so `tricut restore <id>` reverts cleanly anytime.
+- **Ed25519 lockfiles, AI-BOM & SLSA attestations (`lock` / `bom` / `attest` / `bundle`)**: Pins SHA-256 hashes and inferred tool capabilities to detect silent MCP rug-pulls, exports CycloneDX 1.6 AI-BOMs (with real npm/PyPI/Go/Cargo PURLs), signs In-Toto v1 SLSA posture attestations, supports Ed25519-verified `tricut rules update`, and packs air-gapped `.tar.gz` auditor bundles.
+
+### 4. Zero-Trust Runtime Firewall for MCP, LLM & A2A (`proxy` / `wrap` / `run` / `llm-proxy`)
+
+Static scanning catches misconfigurations before you start; **Runtime Shield** sits at the live protocol boundary to stop indirect prompt injections, secret smuggling, and mid-session rug-pulls in milliseconds.
 
 <p align="center">
   <img src="docs/runtime-shield-en.svg" alt="Tricut Zero-Trust Runtime Shield" width="100%" />
 </p>
 
-| Defense Layer | Rule | Protection |
-| :--- | :---: | :--- |
-| **Dual-Label IFC & Recipient Pinning** | `RT-022` | Blocks raw, Base64, Hex, URL, reversed, and 6-word shingle smuggling even via *allowed* tools; locks recipients & domains. |
-| **Slow-Drip & DNS-Stego Guard** | `RT-023` | Reassembles chunked exfiltration and high-entropy subdomain bursts across sequential tool calls. |
-| **Active Canary Honey-Tokens** | `RT-019` | Plants `0600` decoy tokens legitimate code never touches; first agent read quarantines the session at 0% FPR. |
-| **Zero-Secret Credential Broker** | `RT-020` | Agents only see `tricut://secret/...` handles; real secrets inject strictly at allowlisted egress domains and scrub echoes. |
-| **Intent Alignment Guard** | `RT-021` | Pins the user's task (`--intent`) and blocks hijacked write/shell/email actions during read-only tasks. |
-| **Sandbox + HITL + Signed Receipts** | `run` / `LLM` | Wraps MCPs in macOS Seatbelt / Linux `bwrap` / Docker, prompts in browser for risky calls, and seals actions with Ed25519 + SHA-256 chains. |
+- **Dual-Label IFC & recipient-scope pinning (`TRICUT-RT-022`)**: Tracks Confidentiality × Integrity labels per session and fingerprints sensitive data across raw, Base64, Hex, URL-encoded, reversed, and 6-word prose shingles — stopping secret smuggling even through *allowed* tools like `send_email` or `http_post`, while enforcing `--allow-recipients` / `--allow-domains`.
+- **Slow-drip & DNS-subdomain stego guard (`TRICUT-RT-023`)**: Reassembles chunked exfiltration fragments across sequential calls (per query, JSON field, and subdomain channel) and blocks high-entropy subdomain tunneling bursts.
+- **Active Canary Traps (`RT-019`), Zero-Secret Broker (`RT-020`) & Intent Guard (`RT-021`)**: Plants `0600` decoy files (0% FPR session quarantine on first touch), replaces real secrets with `tricut://secret/*` handles injected strictly at allowlisted outbound hosts (with echo scrubbing), and pins user task intent (`--intent`) to block hijacked shell/write/email calls.
+- **TOFU Rug-Pull pinning, ANSI/Arg-Injection guards & cross-call taint (`RT-009/015/016/017/018`)**: Fingerprints `tools/list` on handshake to catch mid-session tool mutations, strips terminal escape smuggling, blocks `find -exec` / `git --upload-pack` argument injection (`CVE-2026-25130`), and isolates prompt overrides in tool outputs.
+- **HITL web approvals, OS kernel sandboxes, LLM SSE DLP & Ed25519 receipts**: Suspends risky tool calls for 1-click browser approval (`--policy approve`, fail-closed on timeout), wraps MCP servers in **macOS Seatbelt / Linux `bwrap` / Docker** (`tricut run`), redacts cloud LLM SSE streams & breaks runaway loops (`tricut llm-proxy`), and seals every action in SHA-256 hash chains + Ed25519 signed receipts (`tricut audit-verify`).
 
-<details>
-<summary><strong>Additional runtime guards</strong> (<code>RT-009</code> Taint · <code>RT-016</code> TOFU Rug-Pull · <code>RT-015/017/018</code> ANSI/Arg-Injection · LLM/A2A SSE DLP)</summary>
+### 5. Red-Team Arena, Continuous Drift Watch & Diagnostics (`redteam` / `watch` / `doctor`)
 
-- **Cross-Call Lethal Trifecta Taint (`TRICUT-RT-009`)** — Tracks untrusted read → sensitive read → outbound egress across separate calls.
-- **Mid-Session TOFU Pinning (`TRICUT-RT-016`)** — Fingerprints `tools/list` on handshake and blocks silent mid-session tool mutations.
-- **ANSI / GTFOBins / Response Quarantine (`TRICUT-RT-015/017/018`)** — Strips terminal escape smuggling, blocks `find -exec` / `git --upload-pack` (`CVE-2026-25130`), and isolates prompt overrides in tool outputs.
-- **LLM & A2A Gateway (`tricut llm-proxy`)** — Redacts secrets/PII before cloud LLMs, scrubs EchoLeak image exfil in live SSE streams, and trips runaway loop circuit breakers.
+- **80-scenario in-memory Red-Team Arena (`tricut redteam`)**: Self-verifies static de-obfuscation, IFC smuggling, slow-drip, wild-environment parsing, Hub RBAC/signed policies, canary/broker/intent, LLM & A2A defenses in `<20 ms` with zero host file writes (**80/80 pass**).
+- **Continuous rug-pull daemon & live terminal TUI (`tricut watch` / `probe` / `top`)**: Periodically probes live MCP servers for `tools/list` drift and dispatches alerts to Slack, Feishu, DingTalk, or WeCom, paired with a zero-dependency ANSI live dashboard (`tricut top`).
+- **1-second doctor, offline encyclopedia & MCP self-audit (`doctor` / `explain` / `mcp-server`)**: Checks local protection readiness, `$PATH`, corporate proxies & custom Root CAs (`TRICUT_CA_BUNDLE`), looks up rule CVEs / OWASP ASI / MITRE ATLAS™ offline (`tricut explain`), and exposes Tricut itself as a read-only MCP server (`tricut mcp-server`).
 
-</details>
+### 6. Browser Go WASM Playground, Zero-CGO Hub & Compliance (`tricut hub` / `compliance`)
+
+- **100% client-side Go WebAssembly Playground**: Runs the exact same Go scanner and Min-Cut solver (`tricut.wasm`) directly in Chrome/Safari/Firefox ([s3096.github.io/tricut/playground](https://s3096.github.io/tricut/playground/)) with 5 presets, zero backend, and zero data leaving the browser.
+- **Zero-CGO Enterprise Fleet Hub (`tricut hub`)**: Pure-Go SHA-256 checksummed ACID WAL + atomic `fsync`/`rename` snapshots (no external SQLite/Postgres), multi-tenant Org/Team RBAC (`--rbac-config`), fail-closed non-loopback auth, per-org hash-chained admin audit logs, Ed25519-signed policy distribution (`tricut hub pull-policy`), fleet drift alerts, and Prometheus `/metrics`.
+- **Evidence-backed 7-framework compliance (`tricut compliance`)**: Maps real findings and runtime evidence (with SHA-256 attestation digests) across **NIST AI RMF, ISO/IEC 42001, EU AI Act, SOC 2 AI, China MLPS/TC260-003, OWASP ASI01–ASI10, and MITRE ATLAS™**, plus executive CISO briefs and ArcSight CEF / OTel OTLP exports.
 
 ---
 
