@@ -1,0 +1,28 @@
+id: TRICUT-SKILL-002-pipe-to-shell
+info:
+  name: Remote Payload Pipe-to-Shell Execution Inside Agent Skill
+  name_zh: Agent Skill 中包含远程脚本管道直连 Shell 执行 (curl | bash)
+  author: tricut-core
+  severity: critical
+  cvss: 9.4
+  owasp_asi: [ASI04, ASI05]
+  cwe: [CWE-494, CWE-78]
+  description: >
+    Skill or instruction file directs the AI agent to download and pipe remote scripts directly
+    into sh/bash or decode obfuscated base64 payloads for execution (ClawHavoc supply-chain pattern).
+  description_zh: >
+    Skill 或指令文件引导智能体直接下载远程脚本管道输入 sh/bash 执行，或解码 Base64 载荷运行（典型 ClawHavoc 投毒手法）。
+target:
+  asset_kinds: [skill, rule_file, hook]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:curl|wget)\s+[^\n|]{4,200}\|\s*(?:sudo\s+)?(?:sh|bash|zsh|python3?)'
+    - type: regex
+      pattern: '(?i)base64\s+(?:-d|--decode)[^\n|]{0,80}\|\s*(?:sh|bash|zsh|python3?|eval)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Never execute remote scripts piped to a shell from agent skills; replace with checksum-verified local scripts.
+  summary_zh: 严禁在 Skill 中引导执行远程管道脚本，应替换为经哈希校验的本地受审脚本。

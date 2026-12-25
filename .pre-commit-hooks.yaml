@@ -1,0 +1,15 @@
+- id: tricut-scan
+  name: Tricut AI Agent & MCP Security Audit
+  description: Block commits introducing Lethal Trifecta attack paths, prompt injection, or leaked secrets in AI agent / MCP configs
+  entry: tricut scan --repo . --fail-on high --no-color
+  language: system
+  pass_filenames: false
+  always_run: true
+
+- id: tricut-verify-lock
+  name: Tricut Rug-Pull Lockfile Verification
+  description: Detect unauthorized tampering or capability escalation against tricut.lock.json
+  entry: tricut verify --repo . --lock tricut.lock.json
+  language: system
+  pass_filenames: false
+  files: '(mcp\.json|settings\.json|openclaw\.json|SKILL\.md|\.cursorrules|tricut\.lock\.json)$'

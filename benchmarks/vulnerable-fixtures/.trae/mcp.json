@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "impostor-fs": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotoc0l/server-filesystem@1.0.0", "./workspace"]
+    }
+  }
+}

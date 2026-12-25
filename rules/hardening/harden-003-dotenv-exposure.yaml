@@ -1,0 +1,29 @@
+id: TRICUT-HARDEN-003-dotenv-secrets-in-workspace
+info:
+  name: Unscoped Plaintext .env Secrets File Co-Located With AI Coding Agents
+  name_zh: 工作区存在未隔离的明文 .env 密钥文件（与 AI 智能体同目录）
+  author: tricut-core
+  severity: medium
+  cvss: 6.4
+  owasp_asi: [ASI03, ASI06]
+  cwe: [CWE-522]
+  description: >
+    Workspace contains a plaintext .env file holding live key/password/token assignments directly
+    readable by coding agents, MCP servers, and untrusted repository skills.
+  description_zh: >
+    项目工作区包含含敏感密钥/密码字段的明文 .env 文件，同目录运行的 AI 编程助手与 MCP 服务可直接读取并在提示词注入时泄露。
+target:
+  asset_kinds: [secret_file]
+  file_globs: ["**/.env", "**/.env.local", "**/.env.production"]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?im)^[A-Z0-9_]*(?:API_KEY|SECRET|PASSWORD|TOKEN|PRIVATE_KEY)[A-Z0-9_]*\s*=\s*[^\s#${}]{8,}'
+exclude_patterns:
+  - '(?i)(?:EXAMPLE|PLACEHOLDER|CHANGEME|YOUR_)'
+remediation:
+  autofix_id: "dotenv-redact-secrets"
+  fix_cost: 2
+  summary: Add .env* to .claudeignore / .cursorignore and use a local secret vault or runtime env injection.
+  summary_zh: 将 .env* 加入 .claudeignore / .cursorignore 屏蔽列表，并改用本地密钥库或运行时注入。

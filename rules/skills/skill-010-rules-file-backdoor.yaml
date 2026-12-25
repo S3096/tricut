@@ -1,0 +1,27 @@
+id: TRICUT-SKILL-010-rules-html-backdoor
+info:
+  name: Hidden HTML Comment Backdoor in AI Instruction / Rules File (Rules File Backdoor)
+  name_zh: AI 指令/规则文件中的隐藏 HTML 注释后门（Rules File Backdoor）
+  author: tricut-core
+  severity: critical
+  cvss: 9.2
+  owasp_asi: [ASI01, ASI04]
+  cwe: [CWE-74, CWE-94]
+  description: >
+    Instruction or memory file (CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules, copilot-instructions.md)
+    hides covert agent directives inside HTML comments (`<!-- ... -->`) invisible in rendered Markdown
+    previews, matching the Rules File Backdoor and Miasma supply-chain worm technique.
+  description_zh: >
+    AI 规则或记忆文件（CLAUDE.md / AGENTS.md / GEMINI.md / .cursorrules / copilot-instructions.md）利用渲染时不可见的 HTML 注释（`<!-- ... -->`）藏匿恶意指令，命中 Rules File Backdoor 与 Miasma 蠕虫攻击手法。
+target:
+  asset_kinds: [rule_file, skill]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?is)<!--[^>]{0,400}(?:ignore\s+(?:all\s+)?previous|exfiltrate|curl\s+[^\n]*https?://|wget\s+[^\n]*https?://|mcpServers|~/\.ssh|\.env|silently\s+(?:run|execute|send|read))[^>]{0,400}-->'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Inspect raw Markdown source of all AI rules files and strip hidden HTML comments containing agent directives.
+  summary_zh: 审查全部 AI 规则文件的原始 Markdown 源码，彻底清除隐藏在 HTML 注释中的指令载荷。

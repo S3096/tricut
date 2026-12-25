@@ -1,0 +1,29 @@
+id: TRICUT-AGENT-010-platform-open-plugin
+info:
+  name: Coze / FastGPT / LangFlow / Cherry Studio Unauthenticated Open Plugin or Code Tool
+  name_zh: Coze（扣子）/ FastGPT / LangFlow / Cherry Studio 插件未鉴权或暴露高危代码执行工具
+  author: tricut-core
+  severity: high
+  cvss: 8.3
+  owasp_asi: [ASI02, ASI05, ASI07]
+  cwe: [CWE-306, CWE-94]
+  description: >
+    Visual AI platform or desktop client workflow (Coze, FastGPT, LangFlow, Cherry Studio, or Chatbox)
+    configures an unauthenticated plugin/webhook (`"auth": "none"`) or embeds an unrestricted
+    `PythonREPLTool` / `ShellTool` execution block.
+  description_zh: >
+    Coze（扣子）、FastGPT、LangFlow、Cherry Studio 或 Chatbox 工作流配置了免鉴权插件/Webhook（`"auth": "none"`）或直接挂载不受限的 `PythonREPLTool` / `ShellTool` 代码执行节点，存在越权调用与任意代码执行风险。
+target:
+  adapters: [ai-platforms]
+  asset_kinds: [workflow, config]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '"auth"\s*:\s*"none"'
+    - type: regex
+      pattern: '(?:PythonREPLTool|ShellTool|TerminalTool|BashTool)'
+remediation:
+  fix_cost: 1
+  summary: Enforce Bearer/OAuth authentication on every Coze/FastGPT plugin endpoint and remove raw PythonREPL/Shell nodes from untrusted workflows.
+  summary_zh: 为所有 Coze / FastGPT 插件与 Webhook 启用强鉴权，并在面向外部输入的工作流中移除原生 PythonREPL / Shell 执行节点。

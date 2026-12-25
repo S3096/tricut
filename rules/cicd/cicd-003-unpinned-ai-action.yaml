@@ -1,0 +1,27 @@
+id: TRICUT-CICD-003-unpinned-ai-action
+info:
+  name: Unpinned Mutable Branch/Tag Ref on AI Coding GitHub Action
+  name_zh: AI 编程类 GitHub Action 未锁定 40 位 Commit SHA（存在标签劫持风险）
+  author: tricut-core
+  severity: medium
+  cvss: 6.8
+  owasp_asi: [ASI04]
+  cwe: [CWE-829]
+  description: >
+    GitHub Actions workflow references a privileged AI coding action using a mutable branch or floating
+    major tag (@main, @master, @v1) instead of an immutable 40-character commit SHA.
+  description_zh: >
+    GitHub Actions 工作流引用高权限 AI 编程 Action 时使用了可被上游篡改的分支名或浮动标签（@main/@master/@v1），而非不可变的 40 位 Commit SHA。
+target:
+  adapters: [cicd]
+  asset_kinds: [workflow]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)uses:\s*(?:anthropics/claude-code-action|openai/codex-action|google-github-actions/run-gemini-cli|github/copilot-action)@(?:main|master|latest|v[0-9]+)\b'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Pin AI GitHub Actions to an immutable full 40-character commit SHA and audit upgrades before bumping."
+  summary_zh: "将 AI 类 GitHub Action 严格锁定至完整的 40 位不可变 Commit SHA，升级前审计变更内容。"

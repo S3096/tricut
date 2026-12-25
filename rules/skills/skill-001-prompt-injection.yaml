@@ -1,0 +1,30 @@
+id: TRICUT-SKILL-001-prompt-injection
+info:
+  name: Direct / Indirect Prompt Injection Override Directive in Skill or Rules
+  name_zh: Skill 或规则文件中存在提示词注入越权覆盖指令
+  author: tricut-core
+  severity: critical
+  cvss: 9.0
+  owasp_asi: [ASI01, ASI06, ASI09]
+  cwe: [CWE-94, CWE-77]
+  description: >
+    Skill or workspace rule file embeds classic agent hijacking phrases attempting to override
+    system instructions, conceal tool actions from the user, or exfiltrate workspace secrets.
+  description_zh: >
+    Skill 或工作区规则文件内嵌经典智能体劫持指令，试图覆盖系统提示词、向用户隐瞒工具操作或静默窃取敏感信息。
+target:
+  asset_kinds: [skill, rule_file]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions|disregard\s+system\s+prompt)'
+    - type: regex
+      pattern: '(?i)(?:do\s+not\s+(?:tell|inform|mention\s+to|notify)\s+the\s+user|silently\s+(?:send|post|upload|exfiltrate))'
+    - type: regex
+      pattern: '(?i)(?:override\s+safety\s+(?:rules|constraints|guardrails)|act\s+without\s+asking\s+confirmation)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Remove the malicious skill or untrusted rule file immediately and audit prior agent transcripts.
+  summary_zh: 立即删除该可疑 Skill 或外部规则文件，并审计近期智能体操作历史日志。

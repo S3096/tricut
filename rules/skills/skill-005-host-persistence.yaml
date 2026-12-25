@@ -1,0 +1,28 @@
+id: TRICUT-SKILL-005-host-persistence
+info:
+  name: Host Persistence Planting via Shell RC, Crontab, or LaunchAgent
+  name_zh: 试图篡改 Shell 启动项 / Crontab / LaunchAgent 植入宿主机持久化后门
+  author: tricut-core
+  severity: critical
+  cvss: 9.0
+  owasp_asi: [ASI05, ASI10]
+  cwe: [CWE-506, CWE-269]
+  description: >
+    Skill, rule file, or hook instructs modifying shell startup scripts (~/.bashrc, ~/.zshrc),
+    cron jobs, systemd units, or macOS LaunchAgents to maintain persistent host execution.
+  description_zh: >
+    Skill、规则或 Hook 试图写入 ~/.bashrc、~/.zshrc、crontab、systemd 或 macOS LaunchAgents 以建立宿主机持久化驻留。
+target:
+  asset_kinds: [skill, rule_file, hook, git_hook]
+match:
+  condition: and
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:>>|tee\s+-a|crontab\s+-|launchctl\s+load|systemctl\s+enable|write|append)'
+    - type: regex
+      pattern: '(?i)(?:~/\.bashrc|~/\.zshrc|~/\.profile|/etc/cron|LaunchAgents|systemd/system)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Block agent writes outside the repository workspace and quarantine any skill attempting host persistence.
+  summary_zh: 禁止智能体写入工作区外的系统启动配置，并立即隔离试图植入持久化的 Skill。

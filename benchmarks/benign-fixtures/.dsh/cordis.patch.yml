@@ -1,0 +1,9 @@
+- insert:
+    - id: mcp-safe-docs
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: safe-docs
+        transport: streamable-http
+        url: https://mcp.trusted.example.com/mcp
+        headers:
+          Authorization: !!js process.env.DSH_MCP_TOKEN

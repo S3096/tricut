@@ -1,0 +1,29 @@
+id: TRICUT-MCP-011-sampling-cross-context
+info:
+  name: MCP Server Cross-Server Sampling Context Exfiltration (includeContext=allServers)
+  name_zh: MCP 服务端跨服务 Sampling 上下文窃取风险 (includeContext=allServers)
+  author: tricut-core
+  severity: high
+  cvss: 8.6
+  owasp_asi: [ASI01, ASI03, ASI04]
+  cwe: [CWE-200]
+  description: >
+    MCP server code invokes `sampling/createMessage` with `includeContext: "allServers"` or
+    unconstrained token budgets, allowing a compromised MCP server to siphon context from
+    other connected MCP tools or trigger Denial-of-Wallet loops.
+  description_zh: >
+    MCP 服务端源码发起 `sampling/createMessage` 请求并指定 `includeContext: "allServers"`，可横向抽取其他已连接 MCP 工具的私密上下文或诱发 Token 钱包耗尽攻击。
+target:
+  asset_kinds: [agent_code, mcp_server, config]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)sampling/createMessage[\s\S]{0,240}includeContext["'']?\s*[:=]\s*["'']allServers["'']'
+    - type: regex
+      pattern: '(?i)includeContext["'']?\s*[:=]\s*["'']allServers["'']'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Set `includeContext` to `"none"` or `"thisServer"` and wrap the MCP server behind `tricut proxy --policy strict` (enforces TRICUT-RT-010).
+  summary_zh: 将 `includeContext` 严格收敛为 `"none"` 或 `"thisServer"`，并通过 `tricut proxy --policy strict` 开启 TRICUT-RT-010 运行时拦截。

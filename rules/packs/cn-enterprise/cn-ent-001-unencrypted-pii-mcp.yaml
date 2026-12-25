@@ -1,0 +1,29 @@
+id: TRICUT-PACK-CN-001-unencrypted-pii-mcp
+info:
+  name: Enterprise PII / Database MCP Configured Without TLS or Read-Only Scope
+  name_zh: 企业敏感数据库 / 个人信息（PII）MCP 未启用 TLS 加密或未限定只读权限
+  author: tricut-community
+  severity: high
+  cvss: 8.1
+  owasp_asi: [ASI02, ASI03]
+  cwe: [CWE-319, CWE-250]
+  description: >
+    An enterprise database MCP connection string disables SSL/TLS (`sslmode=disable`, `useSSL=false`)
+    or binds root/admin database accounts directly to an AI agent runtime, risking plaintext PII
+    exposure and destructive DDL/DML writes under TC260-003 & MLPS 2.0.
+  description_zh: >
+    企业数据库 MCP 连接串关闭了 SSL/TLS（如 `sslmode=disable`、`useSSL=false`）或直接使用 root/admin 高权账号挂载给 AI 智能体，在等保 2.0 与 TC260-003 要求下存在明文 PII 泄露与误删库风险。
+target:
+  adapters: [claudecode, cursor, windsurf, cn-agents, ide-extras, ai-platforms]
+  asset_kinds: [mcp_server, config]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:sslmode=disable|useSSL=false|encrypt=false)'
+    - type: regex
+      pattern: '(?i)(?:postgres(?:ql)?|mysql)://(?:root|admin|sa):'
+remediation:
+  fix_cost: 1
+  summary: "Enforce TLS (`sslmode=require`) and bind a dedicated read-only least-privilege DB role."
+  summary_zh: "强制开启 TLS（`sslmode=require`）并为 AI Agent 分配专用只读最小权限数据库账号。"

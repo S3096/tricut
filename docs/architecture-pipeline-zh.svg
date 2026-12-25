@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 440" width="1160" height="440" role="img" aria-label="Tricut v1.0.0 全栈五阶段 AI 智能体与 MCP 安全架构图">
+  <defs>
+    <linearGradient id="apz-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#080B13"/>
+      <stop offset="50%" stop-color="#0D1220"/>
+      <stop offset="100%" stop-color="#09141A"/>
+    </linearGradient>
+    <linearGradient id="apz-border" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.72">
+        <animate attributeName="stop-color" values="#3B82F6;#A855F7;#10B981;#06B6D4;#3B82F6" dur="10s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="50%" stop-color="#A855F7" stop-opacity="0.72">
+        <animate attributeName="stop-color" values="#A855F7;#10B981;#06B6D4;#3B82F6;#A855F7" dur="10s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.78">
+        <animate attributeName="stop-color" values="#10B981;#3B82F6;#A855F7;#06B6D4;#10B981" dur="10s" repeatCount="indefinite"/>
+      </stop>
+    </linearGradient>
+    <pattern id="apz-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94A3B8" fill-opacity="0.10"/>
+    </pattern>
+    <radialGradient id="apz-orb1" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="apz-orb2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#A855F7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="apz-orb3" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="apz-card" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#141C2E" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0D1322" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="apz-green-card" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B251F" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0B1E28" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="apz-e1" gradientUnits="userSpaceOnUse" x1="364" y1="158" x2="404" y2="158">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="apz-e2" gradientUnits="userSpaceOnUse" x1="756" y1="158" x2="796" y2="158">
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="1156" height="436" rx="22" fill="url(#apz-bg)" stroke="url(#apz-border)" stroke-width="2"/>
+  <rect x="4" y="4" width="1152" height="432" rx="20" fill="url(#apz-grid)"/>
+  <circle cx="200" cy="140" r="200" fill="url(#apz-orb1)"/>
+  <circle cx="580" cy="150" r="210" fill="url(#apz-orb2)"/>
+  <circle cx="960" cy="290" r="220" fill="url(#apz-orb3)"/>
+
+  <!-- Header -->
+  <text x="32" y="40" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Inter, sans-serif" font-size="16" font-weight="800">TRICUT v1.0.0 — 全栈五阶段 AI 智能体与 MCP 安全防御闭环架构</text>
+  <text x="32" y="60" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Inter, sans-serif" font-size="12">零执行静态攻击图审计 · 100% 纯前端 Go WebAssembly 引擎 · 零信任运行时护盾与密码学可信存证</text>
+  <rect x="912" y="22" width="220" height="26" rx="13" fill="rgba(52,211,153,0.14)" stroke="#34D399" stroke-opacity="0.65" stroke-width="1"/>
+  <text x="1022" y="39" text-anchor="middle" fill="#6EE7B7" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">13 MB 单二进制 · 2 依赖 · 0 CDN</text>
+
+  <!-- STAGE 1 -->
+  <rect x="28" y="84" width="336" height="154" rx="16" fill="url(#apz-card)" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.4"/>
+  <rect x="44" y="98" width="76" height="20" rx="10" fill="rgba(56,189,248,0.16)"/>
+  <text x="82" y="112" text-anchor="middle" fill="#7DD3FC" font-family="-apple-system, PingFang SC, sans-serif" font-size="10.5" font-weight="700">阶段 1</text>
+  <text x="130" y="113" fill="#F1F5F9" font-family="-apple-system, PingFang SC, sans-serif" font-size="13.5" font-weight="700">17+ 生态并发发现 &amp; Git 增量</text>
+  <text x="44" y="138" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 全球主流：Claude / Cursor / Windsurf / VS Code / K8s</text>
+  <text x="44" y="158" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="10.8">• 2026 爆款：OpenCode, Goose, Aider, cc-switch, Hermes</text>
+  <text x="44" y="178" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 国产生态：DeepSeek !!js / WorkBuddy / Qwen / Kimi</text>
+  <rect x="44" y="194" width="304" height="28" rx="8" fill="rgba(15,23,42,0.85)" stroke="rgba(56,189,248,0.3)" stroke-width="1"/>
+  <text x="196" y="212" text-anchor="middle" fill="#7DD3FC" font-family="ui-monospace, Menlo, monospace" font-size="9.5">--repo · --host · --staged · --since · 纯内存 WASM</text>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="364" y1="158" x2="404" y2="158" stroke="#A855F7" stroke-opacity="0.22" stroke-width="8"/>
+  <line x1="364" y1="158" x2="404" y2="158" stroke="url(#apz-e1)" stroke-width="2.4" stroke-dasharray="6 4">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.4s" repeatCount="indefinite"/>
+  </line>
+  <polygon points="404,158 395,153 395,163" fill="#A855F7"/>
+
+  <!-- STAGE 2 -->
+  <rect x="404" y="84" width="352" height="154" rx="16" fill="url(#apz-card)" stroke="#A855F7" stroke-opacity="0.6" stroke-width="1.4"/>
+  <rect x="420" y="98" width="76" height="20" rx="10" fill="rgba(168,85,247,0.18)"/>
+  <text x="458" y="112" text-anchor="middle" fill="#D8B4FE" font-family="-apple-system, PingFang SC, sans-serif" font-size="10.5" font-weight="700">阶段 2</text>
+  <text x="506" y="113" fill="#F1F5F9" font-family="-apple-system, PingFang SC, sans-serif" font-size="13.5" font-weight="700">116 项并发深度检测（0 误报）</text>
+  <text x="420" y="138" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 72 条严格双语 YAML 规则（支持 Ed25519 验签热更新）</text>
+  <text x="420" y="158" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 44 项深度引擎：2026 CVE / 五语言 AST 漂移 / RAG</text>
+  <text x="420" y="178" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• Unicode 隐写 / 工具仿冒 / 长期记忆投毒 / OAuth 2.1</text>
+  <rect x="420" y="194" width="320" height="28" rx="8" fill="rgba(15,23,42,0.85)" stroke="rgba(168,85,247,0.32)" stroke-width="1"/>
+  <text x="580" y="212" text-anchor="middle" fill="#D8B4FE" font-family="ui-monospace, PingFang SC, monospace" font-size="10.5">69.5µs 规则 · 37.6ms 千文件 · 七大合规标准自动映射</text>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="756" y1="158" x2="796" y2="158" stroke="#34D399" stroke-opacity="0.22" stroke-width="8"/>
+  <line x1="756" y1="158" x2="796" y2="158" stroke="url(#apz-e2)" stroke-width="2.4" stroke-dasharray="6 4">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.4s" repeatCount="indefinite"/>
+  </line>
+  <polygon points="796,158 787,153 787,163" fill="#34D399"/>
+
+  <!-- STAGE 3 -->
+  <rect x="796" y="84" width="336" height="154" rx="16" fill="url(#apz-card)" stroke="#34D399" stroke-opacity="0.62" stroke-width="1.4"/>
+  <rect x="812" y="98" width="76" height="20" rx="10" fill="rgba(52,211,153,0.16)"/>
+  <text x="850" y="112" text-anchor="middle" fill="#6EE7B7" font-family="-apple-system, PingFang SC, sans-serif" font-size="10.5" font-weight="700">阶段 3</text>
+  <text x="898" y="113" fill="#F1F5F9" font-family="-apple-system, PingFang SC, sans-serif" font-size="13.5" font-weight="700">五层能力攻击图 &amp; 精确最小割</text>
+  <text x="812" y="138" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 精准揪出跨工具组合「致命三要素」窃密与 RCE 链路</text>
+  <text x="812" y="158" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• Brandes 介数中心性 / 爆炸半径 / 信任越界边量化</text>
+  <text x="812" y="178" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 分支定界精确最小割 / Chvátal 加权集合覆盖求解</text>
+  <rect x="812" y="194" width="304" height="28" rx="8" fill="rgba(6,44,34,0.8)" stroke="rgba(52,211,153,0.4)" stroke-width="1"/>
+  <text x="964" y="212" text-anchor="middle" fill="#6EE7B7" font-family="ui-monospace, PingFang SC, monospace" font-size="10.5">11.5µs 求解 · 20:1 降噪（仅改 2 处斩断 40 条链）</text>
+
+  <!-- Vertical flow connectors -->
+  <path d="M 580 238 L 580 258 L 296 258 L 296 278" fill="none" stroke="#60A5FA" stroke-opacity="0.65" stroke-width="2" stroke-dasharray="5 4"/>
+  <polygon points="296,280 291,271 301,271" fill="#60A5FA"/>
+  <path d="M 580 238 L 580 258 L 864 258 L 864 278" fill="none" stroke="#34D399" stroke-opacity="0.75" stroke-width="2" stroke-dasharray="5 4"/>
+  <polygon points="864,280 859,271 869,271" fill="#34D399"/>
+
+  <!-- STAGE 4 LEFT -->
+  <rect x="28" y="280" width="536" height="134" rx="16" fill="url(#apz-card)" stroke="#60A5FA" stroke-opacity="0.58" stroke-width="1.4"/>
+  <rect x="44" y="294" width="106" height="20" rx="10" fill="rgba(96,165,250,0.16)"/>
+  <text x="97" y="308" text-anchor="middle" fill="#93C5FD" font-family="-apple-system, PingFang SC, sans-serif" font-size="10.5" font-weight="700">阶段 4 · 控制台</text>
+  <text x="160" y="309" fill="#F1F5F9" font-family="-apple-system, PingFang SC, sans-serif" font-size="13.5" font-weight="700">可视化控制台、Go WASM 与企业治理</text>
+  <text x="44" y="334" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 统一控制中心（tricut up）· 6 套精选主题 · 攻击图沉浸全屏模式</text>
+  <text x="44" y="354" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 100% 纯前端 Go WebAssembly 实时体验靶场（零后端、数据绝不出浏览器）</text>
+  <text x="44" y="374" fill="#CBD5E1" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 标准导出：SARIF 2.1 / CycloneDX 1.6 AI-BOM / In-Toto SLSA / Prometheus</text>
+  <text x="44" y="396" fill="#93C5FD" font-family="ui-monospace, Menlo, monospace" font-size="10.5">tricut up --demo  ·  tricut bundle  ·  tricut attest  ·  tricut hub  ·  VS Code 扩展</text>
+
+  <!-- STAGE 5 RIGHT -->
+  <rect x="596" y="280" width="536" height="134" rx="16" fill="url(#apz-green-card)" stroke="#34D399" stroke-opacity="0.68" stroke-width="1.4"/>
+  <rect x="612" y="294" width="112" height="20" rx="10" fill="rgba(52,211,153,0.18)"/>
+  <text x="668" y="308" text-anchor="middle" fill="#6EE7B7" font-family="-apple-system, PingFang SC, sans-serif" font-size="10.5" font-weight="700">阶段 5 · 拦截</text>
+  <text x="734" y="309" fill="#F1F5F9" font-family="-apple-system, PingFang SC, sans-serif" font-size="13.5" font-weight="700">主动防御闭环与密码学可信回执</text>
+  <text x="612" y="334" fill="#D1FAE5" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 安装前准入（tricut vet）+ 22 项快照可回滚自动修复（fix --min-cut）</text>
+  <text x="612" y="354" fill="#D1FAE5" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 实时护盾：主动蜜罐（RT-019）· 零密钥代理（RT-020）· 意图对齐（RT-021）</text>
+  <text x="612" y="374" fill="#D1FAE5" font-family="-apple-system, PingFang SC, sans-serif" font-size="11.5">• 内核沙箱 Seatbelt/bwrap/Docker · LLM/A2A 流式脱敏 · 64/64 红队靶场</text>
+  <text x="612" y="396" fill="#6EE7B7" font-family="ui-monospace, Menlo, monospace" font-size="10.5">tricut proxy  ·  tricut canary  ·  tricut run --sandbox  ·  Ed25519 签名回执</text>
+</svg>

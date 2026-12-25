@@ -1,0 +1,33 @@
+id: TRICUT-K8S-002-agent-pod-escape
+info:
+  name: Kubernetes AI Agent Pod Escape (Privileged, HostPID/HostPath, or Auto-Mounted SA Token)
+  name_zh: Kubernetes AI 智能体 Pod 逃逸风险（特权模式、宿主机命名空间/挂载或自动挂载 ServiceAccount Token）
+  author: tricut-core
+  severity: critical
+  cvss: 9.3
+  owasp_asi: [ASI03, ASI05]
+  cwe: [CWE-250, CWE-284]
+  description: >
+    A Kubernetes manifest deploying an AI agent, MCP server, or vector store enables
+    privileged: true, hostPID/hostIPC/hostNetwork, sensitive hostPath mounts (/, /etc, docker.sock),
+    or automountServiceAccountToken: true, allowing prompt-injected tool calls to steal Kubernetes
+    API bearer tokens or escape directly onto the worker node.
+  description_zh: >
+    部署 AI 智能体、MCP 服务或向量数据库的 Kubernetes 清单开启了 privileged: true、
+    hostPID/hostIPC/hostNetwork、敏感宿主机 hostPath 挂载（/、/etc、docker.sock）或
+    automountServiceAccountToken: true，提示词注入即可窃取 K8s API 凭证或逃逸宿主机节点。
+target:
+  adapters: [k8s-agent]
+  asset_kinds: [container]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:automountServiceAccountToken\s*:\s*true|privileged\s*:\s*true|hostPID\s*:\s*true|hostIPC\s*:\s*true|hostNetwork\s*:\s*true)'
+    - type: regex
+      pattern: '(?i)hostPath:\s*\n\s*path:\s*["'']?(?:/(?:\s|$|["''])|/etc\b|/var/run/docker\.sock|/root/\.ssh)'
+remediation:
+  autofix_id: k8s-disable-automount-sa
+  fix_cost: 1
+  summary: "Set automountServiceAccountToken: false, privileged: false, and disable hostPID/hostNetwork/hostPath mounts in the Kubernetes Pod spec."
+  summary_zh: "在 Kubernetes Pod 规格中设置 automountServiceAccountToken: false、privileged: false，并移除 hostPID/hostNetwork 与敏感 hostPath 宿主机挂载。"

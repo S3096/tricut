@@ -1,0 +1,43 @@
+name: "Good First Issue: Contribute a Detection Rule (5-Min PR)"
+description: Claim or propose a new bilingual YAML security rule for AI Agents, MCP servers, or Chinese AI ecosystems.
+title: "[Rule Proposal] TRICUT-<CAT>-<NNN>: "
+labels: ["good first issue", "rule-contribution", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Welcome to **Tricut**! Contributing a detection rule takes ~5 minutes and requires **zero Go code**:
+        1. Scaffold a bilingual YAML template: `./bin/tricut rules new TRICUT-MCP-011 --severity high --owasp ASI04`
+        2. Add a positive & negative test snippet under `benchmarks/`
+        3. Verify locally: `./bin/tricut rules validate --strict ./rules && go test -race ./benchmarks`
+  - type: input
+    id: ecosystem
+    attributes:
+      label: Target Ecosystem / Agent
+      placeholder: "e.g. DeepSeek Harness, WorkBuddy, Qwen Code, Kimi CLI, Claude Code, Cursor, MCP"
+    validations:
+      required: true
+  - type: dropdown
+    id: owasp
+    attributes:
+      label: OWASP Agentic Top 10 Mapping
+      options:
+        - ASI01 - Agent Goal Hijack
+        - ASI02 - Tool Misuse & Exploitation
+        - ASI03 - Identity & Privilege Abuse
+        - ASI04 - Agentic Supply Chain Vulnerabilities
+        - ASI05 - Unexpected Code Execution (RCE)
+        - ASI06 - Memory & Context Poisoning
+        - ASI07 - Insecure Inter-Agent Communication
+        - ASI08 - Cascading Failures
+        - ASI09 - Human-Agent Trust Exploitation
+        - ASI10 - Rogue Agents
+    validations:
+      required: true
+  - type: textarea
+    id: pattern
+    attributes:
+      label: Vulnerable Config / Payload Example & Safe Counter-Example
+      placeholder: Paste a minimal vulnerable snippet and a benign snippet to guarantee 0% FPR.
+    validations:
+      required: true

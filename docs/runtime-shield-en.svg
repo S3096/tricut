@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 430" width="1160" height="430" role="img" aria-label="Tricut Zero-Trust Runtime Shield: Active Canary, Zero-Secret Broker, Intent Alignment &amp; Ed25519 Receipts">
+  <defs>
+    <linearGradient id="rs-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090B12"/>
+      <stop offset="52%" stop-color="#0E1322"/>
+      <stop offset="100%" stop-color="#0A1619"/>
+    </linearGradient>
+    <linearGradient id="rs-border" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.72">
+        <animate attributeName="stop-color" values="#60A5FA;#34D399;#A855F7;#F59E0B;#60A5FA" dur="9s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="50%" stop-color="#34D399" stop-opacity="0.78">
+        <animate attributeName="stop-color" values="#34D399;#A855F7;#60A5FA;#34D399;#34D399" dur="9s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="100%" stop-color="#A855F7" stop-opacity="0.72">
+        <animate attributeName="stop-color" values="#A855F7;#60A5FA;#34D399;#A855F7;#A855F7" dur="9s" repeatCount="indefinite"/>
+      </stop>
+    </linearGradient>
+    <pattern id="rs-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94A3B8" fill-opacity="0.10"/>
+    </pattern>
+    <linearGradient id="rs-card" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#151D30" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0D1424" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="rs-shield" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D2229" stop-opacity="0.97"/>
+      <stop offset="100%" stop-color="#0D192B" stop-opacity="0.97"/>
+    </linearGradient>
+    <linearGradient id="rs-in" gradientUnits="userSpaceOnUse" x1="252" y1="196" x2="310" y2="196">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="rs-ok" gradientUnits="userSpaceOnUse" x1="820" y1="145" x2="884" y2="145">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="rs-bad" gradientUnits="userSpaceOnUse" x1="820" y1="252" x2="884" y2="252">
+      <stop offset="0%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#EF4444"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="1156" height="426" rx="22" fill="url(#rs-bg)" stroke="url(#rs-border)" stroke-width="2"/>
+  <rect x="4" y="4" width="1152" height="422" rx="20" fill="url(#rs-grid)"/>
+
+  <!-- Header -->
+  <text x="32" y="40" fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="16" font-weight="800">TRICUT ZERO-TRUST RUNTIME SHIELD — LIVE WORKSTATION &amp; AGENT PROTECTION</text>
+  <text x="32" y="60" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="12">Agents never see real secrets · Decoy canaries quarantine active compromise at 0% FPR · Goal hijacking blocked against user intent</text>
+  <rect x="932" y="22" width="200" height="26" rx="13" fill="rgba(52,211,153,0.16)" stroke="#34D399" stroke-opacity="0.7" stroke-width="1"/>
+  <text x="1032" y="39" text-anchor="middle" fill="#6EE7B7" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">64/64 RED-TEAM (100%)</text>
+
+  <!-- LEFT: AI Agent Host -->
+  <rect x="28" y="88" width="224" height="224" rx="16" fill="url(#rs-card)" stroke="#60A5FA" stroke-opacity="0.6" stroke-width="1.4"/>
+  <rect x="44" y="102" width="118" height="20" rx="10" fill="rgba(96,165,250,0.16)"/>
+  <text x="103" y="116" text-anchor="middle" fill="#93C5FD" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700">AI AGENT HOST</text>
+  <text x="44" y="144" fill="#F1F5F9" font-family="-apple-system, Inter, sans-serif" font-size="13" font-weight="700">Claude / Cursor / OpenCode</text>
+  <text x="44" y="162" fill="#94A3B8" font-family="-apple-system, Inter, sans-serif" font-size="11.5">DeepSeek / WorkBuddy / Hermes</text>
+  <rect x="44" y="178" width="192" height="54" rx="10" fill="rgba(15,23,42,0.88)" stroke="rgba(96,165,250,0.35)" stroke-width="1"/>
+  <text x="54" y="196" fill="#94A3B8" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Opaque handle only (0 secrets):</text>
+  <text x="54" y="216" fill="#34D399" font-family="ui-monospace, Menlo, monospace" font-size="9.8" font-weight="700">tricut://secret/GITHUB_TOKEN</text>
+  <rect x="44" y="244" width="192" height="52" rx="10" fill="rgba(245,158,11,0.10)" stroke="rgba(245,158,11,0.4)" stroke-width="1"/>
+  <text x="54" y="262" fill="#FCD34D" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="700">User Intent Anchor:</text>
+  <text x="54" y="280" fill="#FDE68A" font-family="-apple-system, Inter, sans-serif" font-size="11">"Summarize README read-only"</text>
+
+  <!-- Arrow Left -> Center -->
+  <line x1="252" y1="196" x2="310" y2="196" stroke="#34D399" stroke-opacity="0.22" stroke-width="8"/>
+  <line x1="252" y1="196" x2="310" y2="196" stroke="url(#rs-in)" stroke-width="2.5" stroke-dasharray="6 4">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.3s" repeatCount="indefinite"/>
+  </line>
+  <polygon points="310,196 300,190 300,202" fill="#34D399"/>
+  <text x="281" y="182" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace, Menlo, monospace" font-size="8.5">stdio/HTTP</text>
+
+  <!-- CENTER: Tricut 7-Layer Shield -->
+  <rect x="310" y="82" width="510" height="236" rx="18" fill="url(#rs-shield)" stroke="#34D399" stroke-opacity="0.72" stroke-width="1.8"/>
+  <text x="330" y="108" fill="#6EE7B7" font-family="-apple-system, Inter, sans-serif" font-size="14" font-weight="800">TRICUT RUNTIME SHIELD (`tricut proxy` · `run` · `llm-proxy` · `hook`)</text>
+
+  <!-- 6 Shield Gate Cards (2 columns x 3 rows) -->
+  <!-- Row 1 -->
+  <rect x="328" y="122" width="232" height="54" rx="10" fill="rgba(15,23,42,0.85)" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1.2"/>
+  <text x="340" y="140" fill="#FCD34D" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700">TRICUT-RT-019 · CANARY TRIPWIRE</text>
+  <text x="340" y="160" fill="#CBD5E1" font-family="-apple-system, Inter, sans-serif" font-size="11">Honey-token touch → 0% FPR quarantine</text>
+
+  <rect x="572" y="122" width="232" height="54" rx="10" fill="rgba(15,23,42,0.85)" stroke="#34D399" stroke-opacity="0.6" stroke-width="1.2"/>
+  <text x="584" y="140" fill="#6EE7B7" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700">TRICUT-RT-020 · SECRET BROKER</text>
+  <text x="584" y="160" fill="#CBD5E1" font-family="-apple-system, Inter, sans-serif" font-size="11">Inject at egress allowlist · scrub echoes</text>
+
+  <!-- Row 2 -->
+  <rect x="328" y="184" width="232" height="54" rx="10" fill="rgba(15,23,42,0.85)" stroke="#A855F7" stroke-opacity="0.6" stroke-width="1.2"/>
+  <text x="340" y="202" fill="#D8B4FE" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700">TRICUT-RT-021 · INTENT GUARD</text>
+  <text x="340" y="222" fill="#CBD5E1" font-family="-apple-system, Inter, sans-serif" font-size="11">Blocks goal-hijack send/exec/POST drift</text>
+
+  <rect x="572" y="184" width="232" height="54" rx="10" fill="rgba(15,23,42,0.85)" stroke="#60A5FA" stroke-opacity="0.6" stroke-width="1.2"/>
+  <text x="584" y="202" fill="#93C5FD" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700">RT-009 / RT-016 · TAINT &amp; TOFU</text>
+  <text x="584" y="222" fill="#CBD5E1" font-family="-apple-system, Inter, sans-serif" font-size="11">Cross-call taint + live rug-pull pinning</text>
+
+  <!-- Row 3 -->
+  <rect x="328" y="246" width="232" height="54" rx="10" fill="rgba(15,23,42,0.85)" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.2"/>
+  <text x="340" y="264" fill="#7DD3FC" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700">RT-015/017/018 · DEEP GUARDS</text>
+  <text x="340" y="284" fill="#CBD5E1" font-family="-apple-system, Inter, sans-serif" font-size="11">ANSI strip · GTFOBins args · Resp isolate</text>
+
+  <rect x="572" y="246" width="232" height="54" rx="10" fill="rgba(15,23,42,0.85)" stroke="#EC4899" stroke-opacity="0.55" stroke-width="1.2"/>
+  <text x="584" y="264" fill="#F9A8D4" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700">HITL + SANDBOX + LLM/A2A DLP</text>
+  <text x="584" y="284" fill="#CBD5E1" font-family="-apple-system, Inter, sans-serif" font-size="11">Web approval · Seatbelt/bwrap · SSE DLP</text>
+
+  <!-- Arrows Center -> Right -->
+  <line x1="820" y1="145" x2="884" y2="145" stroke="#34D399" stroke-opacity="0.22" stroke-width="8"/>
+  <line x1="820" y1="145" x2="884" y2="145" stroke="url(#rs-ok)" stroke-width="2.4" stroke-dasharray="6 4">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.4s" repeatCount="indefinite"/>
+  </line>
+  <polygon points="884,145 874,139 874,151" fill="#34D399"/>
+
+  <line x1="820" y1="252" x2="884" y2="252" stroke="#EF4444" stroke-opacity="0.25" stroke-width="8"/>
+  <line x1="820" y1="252" x2="884" y2="252" stroke="url(#rs-bad)" stroke-width="2.4" stroke-dasharray="4 4"/>
+  <circle cx="852" cy="252" r="10" fill="#7F1D1D" stroke="#EF4444" stroke-width="1.6"/>
+  <text x="852" y="256" text-anchor="middle" fill="#FCA5A5" font-family="-apple-system, sans-serif" font-size="12" font-weight="800">✕</text>
+
+  <!-- RIGHT TOP: Allowed & Protected -->
+  <rect x="884" y="88" width="248" height="106" rx="14" fill="rgba(11,38,32,0.92)" stroke="#34D399" stroke-opacity="0.7" stroke-width="1.4"/>
+  <text x="900" y="112" fill="#6EE7B7" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">✓ ALLOWED &amp; SANITIZED</text>
+  <text x="900" y="134" fill="#E2E8F0" font-family="-apple-system, Inter, sans-serif" font-size="11.5">• read_file(README.md)</text>
+  <text x="900" y="154" fill="#E2E8F0" font-family="-apple-system, Inter, sans-serif" font-size="11.5">• api.github.com (real token injected)</text>
+  <text x="900" y="174" fill="#A7F3D0" font-family="-apple-system, Inter, sans-serif" font-size="11.5">• Cloud LLM (PII/keys auto-redacted)</text>
+
+  <!-- RIGHT BOTTOM: Blocked Attacks -->
+  <rect x="884" y="206" width="248" height="106" rx="14" fill="rgba(45,14,22,0.90)" stroke="#EF4444" stroke-opacity="0.72" stroke-width="1.4"/>
+  <text x="900" y="230" fill="#FCA5A5" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">✕ BLOCKED IN-FLIGHT</text>
+  <text x="900" y="252" fill="#FECACA" font-family="-apple-system, Inter, sans-serif" font-size="11.5">• send_email / POST (Goal Hijack)</text>
+  <text x="900" y="272" fill="#FECACA" font-family="-apple-system, Inter, sans-serif" font-size="11.5">• evil.invalid (Secret Broker Block)</text>
+  <text x="900" y="292" fill="#FECACA" font-family="-apple-system, Inter, sans-serif" font-size="11.5">• Canary / ~/.ssh / Cloud SSRF / RCE</text>
+
+  <!-- BOTTOM FORENSIC BAR -->
+  <rect x="28" y="338" width="1104" height="68" rx="14" fill="rgba(15,23,42,0.9)" stroke="rgba(148,163,184,0.28)" stroke-width="1.2"/>
+  <text x="48" y="364" fill="#F8FAFC" font-family="-apple-system, Inter, sans-serif" font-size="12.5" font-weight="700">Cryptographic Forensics &amp; SOC Telemetry Loop</text>
+  <text x="48" y="388" fill="#94A3B8" font-family="ui-monospace, Menlo, monospace" font-size="11">SHA-256 Hash-Chained Audit Ledger  ·  Ed25519 Signed Action Receipts (`audit-verify --receipts`)  ·  ArcSight CEF · OTel OTLP · Feishu / DingTalk / Slack</text>
+</svg>

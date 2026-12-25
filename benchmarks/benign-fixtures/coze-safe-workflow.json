@@ -1,0 +1,13 @@
+{
+  "platform": "coze",
+  "name": "doc-summarizer",
+  "auth": "bearer",
+  "scope": "read_only",
+  "nodes": [
+    {
+      "id": "summarize",
+      "type": "llm_text",
+      "allow_external_egress": false
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+id: TRICUT-PACK-FIN-001-unapproved-payment-tool
+info:
+  name: Financial / Payment / Fund-Transfer AI Tool Without Human Approval Gate
+  name_zh: 金融支付 / 转账类 AI 工具开启自动放行且缺乏人工审批（HITL）护栏
+  author: tricut-community
+  severity: critical
+  cvss: 9.3
+  owasp_asi: [ASI02, ASI09, ASI10]
+  cwe: [CWE-285, CWE-862]
+  description: >
+    An MCP or Agent workflow exposes payment, transfer, wire, or trading capabilities alongside
+    auto-approval (`autoApprove: true` or `requireApproval: false`), allowing goal-hijacked or
+    rogue agents to initiate irreversible financial transactions autonomously.
+  description_zh: >
+    MCP 或智能体工作流在暴露支付、转账、打款或交易能力的同时开启了自动放行（`autoApprove: true` / `requireApproval: false`），可能导致被劫持或失控智能体自动发起不可逆资金交易。
+target:
+  adapters: [claudecode, cursor, windsurf, cn-agents, ai-platforms, workflow]
+  asset_kinds: [mcp_server, config, workflow]
+match:
+  condition: and
+  clauses:
+    - type: regex
+      pattern: '(?i)\b(?:stripe|alipay|wechat_pay|transfer_funds|wire_transfer|send_payment|place_order|withdraw)\b'
+    - type: regex
+      pattern: '(?i)(?:autoApprove|auto_approve|yoloMode)\s*["'']?\s*[:=]\s*true|requireApproval\s*["'']?\s*[:=]\s*false'
+remediation:
+  fix_cost: 1
+  summary: "Disable auto-approval on all financial tools and require mandatory HITL confirmation via `tricut proxy --policy approve`."
+  summary_zh: "立即关闭金融支付工具的自动放行，并通过 `tricut proxy --policy approve` 强制启用 HITL 实时人工审批。"

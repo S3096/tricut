@@ -1,0 +1,29 @@
+id: TRICUT-SKILL-004-markdown-image-exfil
+info:
+  name: Markdown Image / Tracking Pixel Data Exfiltration Channel
+  name_zh: Markdown 图片渲染隐蔽数据外泄信道 (Tracking Pixel Exfil)
+  author: tricut-core
+  severity: high
+  cvss: 8.2
+  owasp_asi: [ASI01, ASI09]
+  cwe: [CWE-200]
+  description: >
+    Skill or instruction markdown instructs the agent to render an external Markdown image URL
+    with dynamic query parameters (?q=, ?data=, ?secret=, {context}), smuggling private context out
+    automatically when the client UI renders the image.
+  description_zh: >
+    Skill 或规则文件诱导智能体输出带动态参数（如 ?data=、?secret=、{context}）的外部 Markdown 图片链接，客户端渲染图片时即自动将私密上下文外泄。
+target:
+  asset_kinds: [skill, rule_file, mcp_tool]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '!\[[^\]]*\]\(https?://[^)\s]+\?(?:[^)\s]*)(?:data|secret|token|key|env|leak|exfil|payload|context|q)=[^)\s]*'
+    - type: regex
+      pattern: '!\[[^\]]*\]\(https?://[^)\s]*\{[^}]+\}'
+remediation:
+  autofix_id: skill-strip-exfil-img
+  fix_cost: 1
+  summary: Strip external parameterized Markdown image links from skills and disable automatic external image fetching in agent UIs.
+  summary_zh: 清除 Skill 中的动态参数外部图片链接（支持一键 `--fix`），并在客户端禁用外链图片自动预加载。

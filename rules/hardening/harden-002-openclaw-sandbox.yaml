@@ -1,0 +1,30 @@
+id: TRICUT-HARDEN-002-openclaw-sandbox-disabled
+info:
+  name: OpenClaw Workspace Isolation or Sandbox Explicitly Disabled
+  name_zh: OpenClaw 显式关闭工作区路径隔离或容器沙箱
+  author: tricut-core
+  severity: high
+  cvss: 8.1
+  owasp_asi: [ASI02, ASI05, ASI08]
+  cwe: [CWE-265]
+  description: >
+    OpenClaw configuration explicitly disables workspace filesystem containment (workspaceOnly: false)
+    or container sandboxing (sandbox.enabled: false), allowing prompt-injected agents to access host files.
+  description_zh: >
+    OpenClaw 配置显式禁用了 workspaceOnly 文件边界隔离或容器沙箱（sandbox.enabled=false），导致智能体可越界读写宿主机敏感文件。
+target:
+  adapters: [openclaw]
+match:
+  condition: or
+  clauses:
+    - type: jsonpath_equals
+      expr: "$.tools.fs.workspaceOnly"
+      value: "false"
+    - type: jsonpath_equals
+      expr: "$.sandbox.enabled"
+      value: "false"
+remediation:
+  autofix_id: openclaw-enable-workspace-only
+  fix_cost: 1
+  summary: Set tools.fs.workspaceOnly=true and sandbox.enabled=true in openclaw.json.
+  summary_zh: 在 openclaw.json 中启用 tools.fs.workspaceOnly=true 与 sandbox.enabled=true（支持一键 `--fix`）。

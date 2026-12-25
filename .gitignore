@@ -1,0 +1,19 @@
+# Binaries
+/bin/
+/tricut
+/tricut.exe
+*.test
+*.out
+coverage.html
+
+# Generated reports & local lock snapshots
+report.html
+tricut-report.html
+*.sarif
+.tricut/
+
+# OS & IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp

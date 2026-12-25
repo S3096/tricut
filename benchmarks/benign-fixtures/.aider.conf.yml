@@ -1,0 +1,3 @@
+yes-always: false
+auto-commits: false
+model: claude-3-7-sonnet

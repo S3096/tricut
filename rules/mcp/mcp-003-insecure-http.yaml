@@ -1,0 +1,29 @@
+id: TRICUT-MCP-003-insecure-http-transport
+info:
+  name: Remote Unencrypted HTTP MCP Server Endpoint
+  name_zh: 远程 MCP 服务采用明文未加密 HTTP 传输
+  author: tricut-core
+  severity: high
+  cvss: 7.4
+  owasp_asi: [ASI04, ASI07]
+  cwe: [CWE-319]
+  description: >
+    Remote MCP server uses plaintext HTTP instead of HTTPS, enabling man-in-the-middle tool
+    poisoning, Rug-Pull schema injection, and credential interception.
+  description_zh: >
+    远程 MCP 服务端点使用明文 HTTP 而非 HTTPS，存在中间人篡改工具描述（Tool Poisoning）与凭证窃听风险。
+target:
+  asset_kinds: [mcp_server]
+match:
+  condition: or
+  clauses:
+    - type: jsonpath_regex
+      expr: "$.url"
+      pattern: '^http://[a-zA-Z0-9.-]+'
+exclude_patterns:
+  - 'http://(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?'
+remediation:
+  autofix_id: "mcp-upgrade-http-to-https"
+  fix_cost: 1
+  summary: Migrate remote MCP servers to HTTPS with TLS verification and pin schemas via `tricut lock`.
+  summary_zh: 将远程 MCP 服务升级为带 TLS 校验的 HTTPS 协议，并使用 `tricut lock` 锁定工具 Schema。

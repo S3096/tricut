@@ -1,0 +1,31 @@
+id: TRICUT-AGENT-001-unsandboxed-code-tool
+info:
+  name: Unsandboxed Code / Shell Execution Tool in AI Agent Framework (LangChain / CrewAI / AutoGen)
+  name_zh: AI 框架启用无沙箱代码/Shell 执行工具 (LangChain / CrewAI / AutoGen)
+  author: tricut-core
+  severity: critical
+  cvss: 9.2
+  owasp_asi: [ASI02, ASI05]
+  cwe: [CWE-94, CWE-265]
+  description: >
+    Agent framework source code enables PythonREPLTool, ShellTool, allow_dangerous_code=True,
+    or allow_code_execution=True directly on the host runtime without container/microVM sandboxing.
+  description_zh: >
+    AI 智能体代码直接启用了 PythonREPLTool、ShellTool、allow_dangerous_code=True 或 allow_code_execution=True 且未配置容器/微虚拟机沙箱隔离，面临直接 RCE 风险。
+target:
+  adapters: [agentcode]
+  asset_kinds: [workflow]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?:PythonREPLTool|ShellTool|BashProcess|TerminalTool)\s*\('
+    - type: regex
+      pattern: '(?:allow_dangerous_code\s*=\s*True|allow_code_execution\s*=\s*True|allow_dangerous_deserialization\s*=\s*True)'
+exclude_patterns:
+  - '(?i)(?:code_execution_mode\s*=\s*["'']safe["'']|use_docker\s*=\s*True|E2B|Sandbox)'
+remediation:
+  autofix_id: ""
+  fix_cost: 2
+  summary: Route all agent code execution through an isolated Docker/gVisor/microVM sandbox (e.g., code_execution_mode="safe" or use_docker=True).
+  summary_zh: 将所有代码执行工具路由至隔离容器或微虚拟机沙箱（如配置 code_execution_mode="safe" 或 use_docker=True）。

@@ -1,0 +1,28 @@
+id: TRICUT-AGENT-011-opencode-unsafe-perm
+info:
+  name: "OpenCode Grants Unprompted Auto-Allow for Bash / Shell / WebFetch"
+  name_zh: "OpenCode 配置对 Bash / Shell / WebFetch 开启免审批自动放行"
+  author: tricut-core
+  severity: high
+  cvss: 8.5
+  owasp_asi: [ASI02, ASI05]
+  cwe: [CWE-250, CWE-862]
+  description: >
+    An opencode.json configuration sets permission.bash or permission.webfetch to "allow",
+    bypassing human confirmation before arbitrary shell execution or outbound network egress.
+  description_zh: >
+    opencode.json 将 permission.bash 或 permission.webfetch 设为 "allow"，绕过人工确认即可执行任意本地 Shell 命令或对外发起请求。
+target:
+  adapters: [nextgen-agents]
+  asset_kinds: [config]
+  path_globs: ["**/opencode.json", "**/.opencode.json", "**/.opencode/*"]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)"(?:bash|shell|webfetch)"\s*:\s*"allow"'
+remediation:
+  autofix_id: nextgen-agent-restrict-auto
+  fix_cost: 1
+  summary: "Set OpenCode bash/shell/webfetch permissions to \"ask\" or \"deny\"."
+  summary_zh: "将 OpenCode 的 bash/shell/webfetch 权限收紧为 \"ask\" 或 \"deny\"。"

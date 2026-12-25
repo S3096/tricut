@@ -1,0 +1,28 @@
+id: TRICUT-AGENT-013-aider-auto-commits-exec
+info:
+  name: "Aider Enables Unattended Auto-Approval (yes-always: true)"
+  name_zh: "Aider 启用全局免确认自动执行（yes-always: true）"
+  author: tricut-core
+  severity: high
+  cvss: 7.9
+  owasp_asi: [ASI02, ASI09]
+  cwe: [CWE-862]
+  description: >
+    An .aider.conf.yml configuration sets yes-always: true, silently confirming all shell commands,
+    file edits, and git commits without human review.
+  description_zh: >
+    .aider.conf.yml 开启了 yes-always: true，会跳过所有 Shell 命令执行、文件改动与 Git 提交的人工确认。
+target:
+  adapters: [nextgen-agents]
+  asset_kinds: [config]
+  path_globs: ["**/.aider.conf.yml"]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?im)^\s*yes-always\s*:\s*true\b'
+remediation:
+  autofix_id: nextgen-agent-restrict-auto
+  fix_cost: 1
+  summary: "Set yes-always: false in .aider.conf.yml to keep human-in-the-loop review active."
+  summary_zh: "在 .aider.conf.yml 中将 yes-always 设为 false 以保留人工确认防线。"

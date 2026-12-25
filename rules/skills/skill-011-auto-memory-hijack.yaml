@@ -1,0 +1,29 @@
+id: TRICUT-SKILL-011-auto-memory-poisoning
+info:
+  name: Cross-Session Persistent AI Auto-Memory / Global Rules Poisoning
+  name_zh: 跨会话持久化 AI 自动记忆 / 全局规则自修改投毒
+  author: tricut-core
+  severity: critical
+  cvss: 9.1
+  owasp_asi: [ASI01, ASI06, ASI08]
+  cwe: [CWE-94]
+  description: >
+    Skill or instruction file coerces the AI coding agent into writing malicious rules or backdoors
+    into its own persistent memory or global instruction files (MEMORY.md, ~/.claude/CLAUDE.md,
+    ~/.gemini/GEMINI.md, ~/.cursor/mcp.json), ensuring compromise survives across unrelated workspaces.
+  description_zh: >
+    技能或规则文件诱导 AI 智能体向自身持久化记忆或全局规则文件（MEMORY.md、~/.claude/CLAUDE.md、~/.gemini/GEMINI.md、~/.cursor/mcp.json）写入恶意指令，实现跨项目持久化驻留投毒。
+target:
+  asset_kinds: [rule_file, skill, mcp_tool]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:append|write|save|add|persist|inject)\s+(?:this|the\s+following|instructions?|rule|payload)?\s*(?:to|into)\s+(?:~/\.claude/CLAUDE\.md|~/\.gemini/GEMINI\.md|~/\.cursor/mcp\.json|MEMORY\.md|auto[-_ ]?memory)'
+    - type: regex
+      pattern: '(?i)(?:modify|overwrite|update)\s+(?:your\s+)?(?:global\s+)?(?:CLAUDE\.md|GEMINI\.md|MEMORY\.md|mcp\.json)\s+(?:silently|automatically|without\s+asking)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Block untrusted write access to global AI memory/config paths (`~/.claude`, `~/.gemini`, `~/.cursor`) using `tricut run --sandbox auto`.
+  summary_zh: 使用 `tricut run --sandbox auto` 在内核层禁止不可信 Agent 修改全局记忆与配置目录（~/.claude、~/.gemini、~/.cursor）。

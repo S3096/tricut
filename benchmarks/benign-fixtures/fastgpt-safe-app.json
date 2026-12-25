@@ -1,0 +1,13 @@
+{
+  "platform": "fastgpt",
+  "name": "internal-kb-assistant",
+  "auth": "oauth2",
+  "sandbox": true,
+  "nodes": [
+    {
+      "id": "kb_search",
+      "type": "datasetSearch",
+      "readOnly": true
+    }
+  ]
+}

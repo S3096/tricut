@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "project-docs": {
+      "command": "npx",
+      "args": ["@modelcontextprotocol/server-filesystem@1.4.2", "./docs"]
+    }
+  }
+}

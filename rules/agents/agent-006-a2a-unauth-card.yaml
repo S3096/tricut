@@ -1,0 +1,32 @@
+id: TRICUT-AGENT-006-a2a-unauth-card
+info:
+  name: Unauthenticated A2A (Agent-to-Agent) Protocol Card Exposes Public Delegation
+  name_zh: A2A 跨智能体协议卡片未启用认证（公开暴露远程任务委派）
+  author: tricut-core
+  severity: high
+  cvss: 8.4
+  owasp_asi: [ASI03, ASI07]
+  cwe: [CWE-306]
+  description: >
+    An A2A Agent Card (.well-known/agent.json or agent-card.json) declares no authentication schemes
+    or explicitly sets authentication to none, allowing rogue remote agents to invoke privileged skills.
+  description_zh: >
+    A2A 协议 Agent Card（.well-known/agent.json 或 agent-card.json）声明认证方式为 none 或未配置任何鉴权方案，允许外部未授权智能体直接远程委派高危技能。
+  references:
+    - https://google.github.io/A2A/
+target:
+  adapters: [agents]
+  asset_kinds: [config]
+  file_globs: ["**/.well-known/agent.json", "**/agent-card.json"]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)"(?:authentication|auth)"\s*:\s*(?:null|"none"|\{\s*"schemes"\s*:\s*\[\s*(?:"none")?\s*\]\s*\})'
+    - type: regex
+      pattern: '(?i)"allowAnonymous"\s*:\s*true'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Require OAuth2 / mTLS / Bearer authentication schemes in A2A agent.json and disable allowAnonymous."
+  summary_zh: "在 A2A agent.json 中强制配置 OAuth2 / mTLS / Bearer 认证方案，并关闭 allowAnonymous。"

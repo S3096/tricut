@@ -1,0 +1,4 @@
+# Default maintainers for automated PR review routing
+* @S3096
+/rules/ @S3096
+/.github/ @S3096

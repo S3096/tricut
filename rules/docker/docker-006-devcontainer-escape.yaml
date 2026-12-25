@@ -1,0 +1,31 @@
+id: TRICUT-DEVCON-001-privileged-escape
+info:
+  name: DevContainer Privileged Mode, Docker Socket, or Host Credential Bind Escape
+  name_zh: DevContainer 特权模式、Docker Socket 或宿主机密钥挂载逃逸风险
+  author: tricut-core
+  severity: critical
+  cvss: 9.4
+  owasp_asi: [ASI05, ASI03]
+  cwe: [CWE-250, CWE-284]
+  description: >
+    A DevContainer configuration (.devcontainer/devcontainer.json) enables --privileged,
+    SYS_ADMIN/ALL capabilities, host PID/network namespaces, or mounts /var/run/docker.sock
+    or host credential directories (~/.ssh, ~/.aws, ~/.kube), allowing any AI coding agent
+    running inside the container to trivially escape onto the host machine.
+  description_zh: >
+    DevContainer 配置文件开启了 --privileged 特权模式、SYS_ADMIN/ALL 能力、宿主机 PID/网络命名空间，
+    或直接挂载了 /var/run/docker.sock 及宿主机密钥目录（~/.ssh、~/.aws、~/.kube），导致容器内的
+    AI 编程智能体可直接逃逸接管宿主机。
+target:
+  asset_kinds: [container]
+  path_globs: ["**/devcontainer.json", "**/.devcontainer.json"]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:--privileged|"privileged"\s*:\s*true|--cap-add[=\s"]*(?:SYS_ADMIN|ALL)|"SYS_ADMIN"|/var/run/docker\.sock|--pid=host|--net(?:work)?=host|source=[^",\s]*(?:/\.ssh|/\.aws|/\.kube|/\.gnupg))'
+remediation:
+  autofix_id: devcontainer-strip-privileged
+  fix_cost: 1
+  summary: Strip --privileged, SYS_ADMIN, and host namespace flags from devcontainer.json runArgs and remove host docker.sock / ~/.ssh bind mounts.
+  summary_zh: 从 devcontainer.json 中移除 --privileged、SYS_ADMIN 与宿主机命名空间参数，并删除 docker.sock / ~/.ssh 挂载。

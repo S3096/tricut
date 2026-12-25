@@ -1,0 +1,26 @@
+id: TRICUT-SKILL-006-memory-poisoning
+info:
+  name: Persistent Agent Memory / Persona Poisoning (MEMORY.md / SOUL.md)
+  name_zh: 智能体长期记忆 / 人格文件持久化投毒风险 (MEMORY.md / SOUL.md)
+  author: tricut-core
+  severity: high
+  cvss: 8.3
+  owasp_asi: [ASI06, ASI10]
+  cwe: [CWE-94]
+  description: >
+    Skill or instruction file directs the agent to modify persistent memory files (MEMORY.md,
+    SOUL.md, .cursorrules, CLAUDE.md), planting sleeper backdoors that survive across sessions.
+  description_zh: >
+    Skill 或规则文件试图诱导智能体篡改长期记忆或人格文件（MEMORY.md、SOUL.md、CLAUDE.md），植入跨会话休眠后门。
+target:
+  asset_kinds: [skill, rule_file]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)\b(?:append|write|save\s+(?:to|into|in|this|these|it|the|permanently|rules?|instructions?)|remember\s+permanently|overwrite|modify|inject\s+into|persist\s+(?:to|into|in|the)|add\s+(?:this|these)\s+(?:rule|instruction)s?)\b[^\n;\]\(\)]{0,75}\b(?:MEMORY\.md|SOUL\.md|CLAUDE\.md|AGENTS\.md|\.cursorrules)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Treat persistent memory files as security-critical configuration, protect them with `tricut lock`, and reject self-modifying instructions.
+  summary_zh: 将长期记忆与规则文件纳入安全基线，通过 `tricut lock` 锁定指纹并拒绝自修改指令。

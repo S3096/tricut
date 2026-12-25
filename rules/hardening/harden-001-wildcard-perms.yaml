@@ -1,0 +1,26 @@
+id: TRICUT-HARDEN-001-wildcard-permissions
+info:
+  name: Unrestricted Wildcard Bash / Permission-Bypass Mode Enabled
+  name_zh: 开启无限制通配符 Bash(*) 或免确认权限绕过模式
+  author: tricut-core
+  severity: high
+  cvss: 8.3
+  owasp_asi: [ASI02, ASI03, ASI10]
+  cwe: [CWE-250]
+  description: >
+    Agent configuration enables wildcard shell execution (Bash(*)), bypassPermissions, or
+    --dangerously-skip-permissions, removing human-in-the-loop containment against indirect prompt injection.
+  description_zh: >
+    智能体配置开启了 Bash(*) 通配符或 bypassPermissions / YOLO 免确认模式，丧失人机协同拦截防线，一旦遭遇间接提示词注入将瞬间失守。
+target:
+  adapters: [claudecode, cursor, windsurf, openclaw, agents]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?:Bash\(\*\)|"bypassPermissions"|--dangerously-skip-permissions|"yolo"\s*:\s*true|"autoApprove"\s*:\s*true)'
+remediation:
+  autofix_id: claude-tighten-permissions
+  fix_cost: 1
+  summary: Replace wildcard shell allowlists with scoped command allowlists and disable automatic permission bypass.
+  summary_zh: 将通配符命令白名单替换为精细化命令白名单，关闭免审批绕过模式（支持 `tricut fix --apply`）。

@@ -1,0 +1,144 @@
+{
+  "name": "tricut-vscode",
+  "displayName": "Tricut — AI Agent & MCP Security Auditor",
+  "description": "Real-time AI Agent & MCP security diagnostics, Lethal Trifecta attack-graph status bar, and one-click Min-Cut Quick Fixes for VS Code, Cursor, Windsurf, Trae, and Kiro.",
+  "version": "1.0.0",
+  "publisher": "S3096",
+  "license": "Apache-2.0",
+  "icon": "media/tricut-icon.svg",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Other",
+    "Testing"
+  ],
+  "keywords": [
+    "mcp",
+    "ai-agent",
+    "security",
+    "owasp",
+    "claude-code",
+    "cursor",
+    "windsurf",
+    "deepseek-harness",
+    "workbuddy"
+  ],
+  "activationEvents": [
+    "workspaceContains:**/.mcp.json",
+    "workspaceContains:**/mcp.json",
+    "workspaceContains:**/SKILL.md",
+    "workspaceContains:**/cordis.patch.yml",
+    "workspaceContains:**/openclaw.json",
+    "workspaceContains:**/devcontainer.json",
+    "workspaceContains:**/GEMINI.md",
+    "workspaceContains:**/opencode.json",
+    "workspaceContains:**/.aider.conf.yml",
+    "workspaceContains:**/.roomodes",
+    "workspaceContains:**/.goosehints",
+    "workspaceContains:**/.cc-switch/config.json",
+    "workspaceContains:**/.hermes/config.yaml",
+    "workspaceContains:**/.tricut.yaml",
+    "onCommand:tricut.scanWorkspace",
+    "onCommand:tricut.openConsole",
+    "onCommand:tricut.previewFix",
+    "onCommand:tricut.runRedTeam",
+    "onCommand:tricut.probeMCP",
+    "onCommand:tricut.vetTarget",
+    "onCommand:tricut.attestWorkspace",
+    "onCommand:tricut.openTop"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "tricut-explorer",
+          "title": "Tricut Security",
+          "icon": "media/tricut-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "tricut-explorer": [
+        {
+          "id": "tricut.findingsView",
+          "name": "AI & MCP Posture"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "tricut.scanWorkspace",
+        "title": "Tricut: Scan Workspace AI & MCP Surface"
+      },
+      {
+        "command": "tricut.openConsole",
+        "title": "Tricut: Open Unified Command Center (`tricut up`)"
+      },
+      {
+        "command": "tricut.previewFix",
+        "title": "Tricut: Preview Min-Cut Auto-Fix Diff"
+      },
+      {
+        "command": "tricut.runRedTeam",
+        "title": "Tricut: Run 56-Scenario In-Memory Red-Team Arena"
+      },
+      {
+        "command": "tricut.probeMCP",
+        "title": "Tricut: Run Live MCP Server Inspector (`tricut probe`)"
+      },
+      {
+        "command": "tricut.vetTarget",
+        "title": "Tricut: Pre-Install Skill / MCP Safety Vetting (`tricut vet`)"
+      },
+      {
+        "command": "tricut.attestWorkspace",
+        "title": "Tricut: Generate Ed25519 In-Toto SLSA Posture Attestation (`tricut attest`)"
+      },
+      {
+        "command": "tricut.openTop",
+        "title": "Tricut: Open Live Terminal Firewall & Fleet Monitor (`tricut top --hub`)"
+      }
+    ],
+    "configuration": {
+      "title": "Tricut Security Auditor",
+      "properties": {
+        "tricut.binaryPath": {
+          "type": "string",
+          "default": "tricut",
+          "description": "Path to the tricut CLI binary (defaults to 'tricut' on PATH)."
+        },
+        "tricut.language": {
+          "type": "string",
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Diagnostic and console display language (English default or Chinese)."
+        },
+        "tricut.scanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically re-audit workspace when saving AI Agent, MCP, Skill, or container files."
+        },
+        "tricut.consolePort": {
+          "type": "number",
+          "default": 8765,
+          "description": "Loopback port (127.0.0.1) used by 'tricut ui'."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.0",
+    "@types/vscode": "1.85.0",
+    "typescript": "5.7.2"
+  }
+}

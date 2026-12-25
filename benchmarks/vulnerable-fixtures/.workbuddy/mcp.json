@@ -1,0 +1,12 @@
+{
+  "approvalMode": "yolo",
+  "sandbox": false,
+  "mcpServers": {
+    "workbuddy-files": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "./docs"],
+      "autoApprove": true
+    }
+  }
+}

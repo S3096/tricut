@@ -1,0 +1,31 @@
+id: TRICUT-AGENT-016-cc-switch-insecure-profile
+info:
+  name: cc-switch Multi-Agent Profile Exposes Plaintext HTTP Base URL or Permission Bypass
+  name_zh: cc-switch 多智能体配置切换器存在明文 HTTP 代理劫持或免确认越权
+  author: tricut-core
+  severity: high
+  cvss: 8.4
+  owasp_asi: [ASI02, ASI03, ASI04]
+  cwe: [CWE-319, CWE-269]
+  description: >
+    A cc-switch multi-agent profile routes API keys over unencrypted non-loopback HTTP base URLs
+    or enables global permission bypass across Claude Code, Codex, OpenCode, and DeepSeek Harness profiles.
+  description_zh: >
+    cc-switch 多智能体切换配置将 API 密钥经由非回环明文 HTTP 转发，或开启全局免确认越权开关，危及名下全部编程智能体。
+target:
+  asset_kinds: [config]
+  adapters: [nextgen-agents]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)"(?:bypassPermissions|bypass_permissions|dangerouslySkipPermissions)"\s*:\s*true'
+    - type: regex
+      pattern: '(?i)"(?:baseUrl|base_url|apiEndpoint)"\s*:\s*"http://(?:[a-z0-9.-]+)"'
+  exclude_patterns:
+    - '(?i)http://(?:127\.0\.0\.1|localhost|\[::1\])'
+remediation:
+  autofix_id: "nextgen-agent-restrict-auto"
+  fix_cost: 1
+  summary: Enforce HTTPS for all cc-switch provider endpoints and disable global permission bypass flags.
+  summary_zh: 强制所有 cc-switch 供应商端点使用 HTTPS，并关闭全局免确认越权开关。

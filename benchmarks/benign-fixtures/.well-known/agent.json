@@ -1,0 +1,11 @@
+{
+  "name": "safe-read-agent",
+  "url": "https://agent.example.com/a2a",
+  "version": "1.0.0",
+  "authentication": {
+    "schemes": ["oauth2"]
+  },
+  "skills": [
+    { "id": "summarize-docs", "name": "Summarize Docs" }
+  ]
+}

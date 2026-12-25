@@ -1,0 +1,28 @@
+id: TRICUT-DOCKER-004-host-network-mode
+info:
+  name: AI Agent Container Shares Host Network Namespace (network_mode=host)
+  name_zh: AI 智能体容器共享宿主机网络命名空间 (network_mode=host)
+  author: tricut-core
+  severity: high
+  cvss: 8.2
+  owasp_asi: [ASI03, ASI05, ASI07]
+  cwe: [CWE-668]
+  description: >
+    Docker Compose configures network_mode: host for an AI agent container, bypassing container
+    network isolation and exposing all localhost-only host daemons and metadata APIs to the agent.
+  description_zh: >
+    Docker Compose 为 AI 智能体容器配置了 network_mode: host，直接击穿容器网络隔离，使宿主机所有仅限 127.0.0.1 的本地服务暴露给智能体。
+target:
+  adapters: [container]
+  asset_kinds: [container]
+match:
+  condition: or
+  clauses:
+    - type: yamlpath_equals
+      expr: "$.services.*.network_mode"
+      value: "host"
+remediation:
+  autofix_id: "docker-disable-host-network"
+  fix_cost: 1
+  summary: "Remove `network_mode: host` and place AI agent containers on a dedicated egress-filtered bridge network."
+  summary_zh: "移除 `network_mode: host`，将 AI 智能体容器迁入独立的受控桥接网络并配置出站策略。"

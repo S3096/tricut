@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hardened-mcp-agent
+  namespace: ai-sandbox
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hardened-mcp-agent
+  template:
+    metadata:
+      labels:
+        app: hardened-mcp-agent
+    spec:
+      automountServiceAccountToken: false
+      hostPID: false
+      hostNetwork: false
+      containers:
+        - name: mcp-server
+          image: ghcr.io/acme/mcp-agent@sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+          securityContext:
+            privileged: false
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false

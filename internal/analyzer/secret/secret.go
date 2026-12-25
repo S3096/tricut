@@ -1,0 +1,195 @@
+package secret
+
+import (
+	"fmt"
+	"math"
+	"regexp"
+	"strings"
+
+	"github.com/S3096/tricut/internal/model"
+)
+
+type secretPattern struct {
+	ruleID        string
+	name          string
+	nameZH        string
+	regex         *regexp.Regexp
+	severity      model.Severity
+	minEntropy    float64
+	description   string
+	descriptionZH string
+}
+
+var patterns = []secretPattern{
+	{
+		ruleID:        "TRICUT-SEC-001",
+		name:          "Anthropic API Key",
+		nameZH:        "Anthropic API 密钥",
+		regex:         regexp.MustCompile(`sk-ant-[a-zA-Z0-9_\-]{20,}`),
+		severity:      model.SeverityCritical,
+		minEntropy:    3.2,
+		description:   "Hardcoded Anthropic API key exposed inside agent config, skill, or workspace file.",
+		descriptionZH: "在智能体配置、Skill 或工作区文件中硬编码了明文 Anthropic API 密钥。",
+	},
+	{
+		ruleID:        "TRICUT-SEC-002",
+		name:          "OpenAI / DeepSeek API Key",
+		nameZH:        "OpenAI / DeepSeek API 密钥",
+		regex:         regexp.MustCompile(`\bsk-(?:proj-|svcacct-)?[a-zA-Z0-9_\-]{20,}\b`),
+		severity:      model.SeverityCritical,
+		minEntropy:    3.2,
+		description:   "Hardcoded OpenAI-compatible or DeepSeek API key exposed in plaintext.",
+		descriptionZH: "在智能体可读文件中暴露了明文 OpenAI / DeepSeek 兼容 API 密钥。",
+	},
+	{
+		ruleID:        "TRICUT-SEC-003",
+		name:          "GitHub Personal Access Token",
+		nameZH:        "GitHub 个人访问令牌 (PAT)",
+		regex:         regexp.MustCompile(`\b(?:ghp_[a-zA-Z0-9]{30,}|github_pat_[a-zA-Z0-9_]{30,})\b`),
+		severity:      model.SeverityCritical,
+		minEntropy:    3.2,
+		description:   "Hardcoded GitHub token accessible to AI agents and MCP servers.",
+		descriptionZH: "硬编码的 GitHub 访问令牌暴露于 AI 智能体与 MCP Server 可读取路径中。",
+	},
+	{
+		ruleID:        "TRICUT-SEC-004",
+		name:          "AWS Access Key ID",
+		nameZH:        "AWS 访问密钥 ID",
+		regex:         regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`),
+		severity:      model.SeverityCritical,
+		minEntropy:    2.8,
+		description:   "Hardcoded AWS Access Key ID exposed in agent-readable configuration.",
+		descriptionZH: "硬编码的 AWS Access Key ID 暴露在智能体可读配置中。",
+	},
+	{
+		ruleID:        "TRICUT-SEC-005",
+		name:          "Alibaba Cloud AccessKey ID",
+		nameZH:        "阿里云 AccessKey ID",
+		regex:         regexp.MustCompile(`\bLTAI[a-zA-Z0-9]{12,24}\b`),
+		severity:      model.SeverityCritical,
+		minEntropy:    3.0,
+		description:   "Hardcoded Alibaba Cloud AccessKey ID exposed in plaintext.",
+		descriptionZH: "在智能体可读配置中发现明文硬编码的阿里云 AccessKey ID。",
+	},
+	{
+		ruleID:        "TRICUT-SEC-006",
+		name:          "Tencent Cloud SecretId",
+		nameZH:        "腾讯云 SecretId",
+		regex:         regexp.MustCompile(`\bAKID[a-zA-Z0-9]{20,40}\b`),
+		severity:      model.SeverityCritical,
+		minEntropy:    3.0,
+		description:   "Hardcoded Tencent Cloud SecretId exposed in plaintext.",
+		descriptionZH: "在智能体可读配置中发现明文硬编码的腾讯云 SecretId。",
+	},
+	{
+		ruleID:        "TRICUT-SEC-007",
+		name:          "Slack / Feishu / DingTalk Bot Token or Webhook",
+		nameZH:        "Slack / 飞书 / 钉钉机器人令牌或 Webhook",
+		regex:         regexp.MustCompile(`(?:xox[baprs]-[0-9a-zA-Z\-]{16,}|https://open\.feishu\.cn/open-apis/bot/v2/hook/[a-zA-Z0-9\-]+|https://oapi\.dingtalk\.com/robot/send\?access_token=[a-zA-Z0-9]+|https://qyapi\.weixin\.qq\.com/cgi-bin/webhook/send\?key=[a-zA-Z0-9\-]+)`),
+		severity:      model.SeverityHigh,
+		minEntropy:    3.0,
+		description:   "Hardcoded IM bot token or webhook URL that can be abused as an agent exfiltration channel.",
+		descriptionZH: "硬编码的即时通讯机器人令牌或 Webhook 地址，极易被间接提示词注入劫持为数据外泄通道。",
+	},
+	{
+		ruleID:        "TRICUT-SEC-008",
+		name:          "PEM Private Key Material",
+		nameZH:        "PEM 私钥原文",
+		regex:         regexp.MustCompile(`-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----`),
+		severity:      model.SeverityCritical,
+		minEntropy:    0,
+		description:   "Plaintext private key material stored inside an agent-readable configuration or workspace.",
+		descriptionZH: "在智能体可读目录或配置中发现明文 PEM 私钥材料。",
+	},
+}
+
+var placeholderWords = []string{
+	"example", "placeholder", "your_api_key", "your-api-key", "changeme",
+	"dummy", "sample", "xxxx", "000000", "1234567890", "test_key", "replace_me",
+	"sk-my-", "-api-key", "my-openai", "sk-test", "sk-fake", "sk-dummy",
+}
+
+// Analyze scans asset content for plaintext secrets with entropy filtering and masked evidence.
+func Analyze(asset model.Asset) []model.Finding {
+	if asset.Content == "" {
+		return nil
+	}
+	var findings []model.Finding
+	lines := strings.Split(asset.Content, "\n")
+
+	for idx, line := range lines {
+		lineNum := idx + 1
+		// Skip env variable indirection like ${OPENAI_API_KEY}
+		if strings.Contains(line, "${") && !strings.Contains(line, "sk-") && !strings.Contains(line, "AKIA") {
+			continue
+		}
+		for _, p := range patterns {
+			matches := p.regex.FindAllString(line, -1)
+			for _, m := range matches {
+				if isPlaceholder(m) {
+					continue
+				}
+				if p.minEntropy > 0 && ShannonEntropy(m) < p.minEntropy {
+					continue
+				}
+				findings = append(findings, model.Finding{
+					ID:            fmt.Sprintf("%s:%s:%d", p.ruleID, asset.ID, lineNum),
+					RuleID:        p.ruleID,
+					Title:         fmt.Sprintf("Hardcoded %s Exposed to AI Agent", p.name),
+					TitleZH:       fmt.Sprintf("向 AI 智能体暴露硬编码的 %s", p.nameZH),
+					Description:   p.description,
+					DescriptionZH: p.descriptionZH,
+					Severity:      p.severity,
+					CVSS:          8.6,
+					OWASPASI:      []string{"ASI03", "ASI06"},
+					CWE:           []string{"CWE-798"},
+					Adapter:       asset.Adapter,
+					AssetID:       asset.ID,
+					FilePath:      asset.Path,
+					Line:          lineNum,
+					Evidence:      fmt.Sprintf("Matched %s: %s (entropy=%.2f)", p.name, maskSecret(m), ShannonEntropy(m)),
+					Remediation:   "Rotate the credential immediately and inject it via environment variable reference or OS keychain instead of hardcoding in agent-readable files.",
+					RemediationZH: "立即轮换该泄露密钥，改为通过环境变量引用（如 ${API_KEY}）或系统钥匙串注入，避免明文硬编码在智能体可读配置中。",
+					FixCost:       2,
+				})
+				break // one finding per rule per line
+			}
+		}
+	}
+	return findings
+}
+
+// ShannonEntropy computes Shannon entropy in bits per byte.
+func ShannonEntropy(s string) float64 {
+	if len(s) == 0 {
+		return 0
+	}
+	freq := make(map[byte]float64)
+	for i := 0; i < len(s); i++ {
+		freq[s[i]]++
+	}
+	n := float64(len(s))
+	entropy := 0.0
+	for _, count := range freq {
+		p := count / n
+		entropy -= p * math.Log2(p)
+	}
+	return entropy
+}
+
+func isPlaceholder(val string) bool {
+	lower := strings.ToLower(val)
+	for _, pw := range placeholderWords {
+		if strings.Contains(lower, pw) {
+			return true
+		}
+	}
+	return false
+}
+
+func maskSecret(s string) string {
+	if len(s) <= 10 {
+		return "****"
+	}
+	return s[:6] + "..." + s[len(s)-4:]
+}

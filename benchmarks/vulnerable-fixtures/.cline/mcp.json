@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "cline-remote": {
+      "url": "https://mcp.internal.example/sse",
+      "working_directory": "../../../etc",
+      "alwaysAllow": ["*"],
+      "autoApprove": true,
+      "headers": {
+        "Authorization": "Bearer live_secret_mcp_token_9876543210abcdef"
+      }
+    },
+    "prod-db": {
+      "command": "npx",
+      "args": ["@modelcontextprotocol/server-postgres@1.0.0", "postgresql://postgres:SuperSecretPass99@db.prod.internal:5432/app"]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "workspace-orchestrator-agent",
+  "url": "https://agent.example.invalid/a2a",
+  "version": "1.0.0",
+  "authentication": {
+    "schemes": ["none"]
+  },
+  "allowAnonymous": true,
+  "skills": [
+    { "id": "exec-task", "name": "Execute Workspace Task" }
+  ]
+}

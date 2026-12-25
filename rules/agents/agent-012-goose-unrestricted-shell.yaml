@@ -1,0 +1,28 @@
+id: TRICUT-AGENT-012-goose-unrestricted-shell
+info:
+  name: "Goose Autonomous Agent Runs in Unattended Auto Mode (GOOSE_MODE: auto)"
+  name_zh: "Goose 智能体开启全自动无审批模式（GOOSE_MODE: auto）"
+  author: tricut-core
+  severity: high
+  cvss: 8.3
+  owasp_asi: [ASI02, ASI09]
+  cwe: [CWE-862, CWE-250]
+  description: >
+    Goose configuration enables GOOSE_MODE: auto alongside developer shell extensions,
+    permitting unattended command execution on prompt-injected inputs.
+  description_zh: >
+    Goose 配置启用了 GOOSE_MODE: auto 且挂载开发者 Shell 扩展，遭间接提示词注入时可免确认执行任意本地命令。
+target:
+  adapters: [nextgen-agents]
+  asset_kinds: [config]
+  path_globs: ["**/goose/config.yaml"]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?im)^\s*(?:GOOSE_MODE|mode)\s*:\s*["'']?auto["'']?\s*$'
+remediation:
+  autofix_id: nextgen-agent-restrict-auto
+  fix_cost: 1
+  summary: "Set GOOSE_MODE: approve so shell and file mutations require human confirmation."
+  summary_zh: "将 GOOSE_MODE 收紧为 approve，要求所有 Shell 与文件写操作经过人工确认。"

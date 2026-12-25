@@ -1,0 +1,29 @@
+id: TRICUT-AGENT-009-autogen-unsafe-code-exec
+info:
+  name: AutoGen Multi-Agent Unsandboxed Host Code Execution (use_docker=False)
+  name_zh: AutoGen 多智能体关闭 Docker 沙箱直接宿主机执行代码（use_docker=False）
+  author: tricut-core
+  severity: critical
+  cvss: 9.4
+  owasp_asi: [ASI05, ASI08]
+  cwe: [CWE-94, CWE-250]
+  description: >
+    AutoGen agent configuration sets `use_docker: False` inside `code_execution_config`,
+    allowing LLM-generated Python or shell code from untrusted prompts or peer agents to
+    execute directly on the host OS without container isolation.
+  description_zh: >
+    AutoGen 智能体在 `code_execution_config` 中将 `use_docker` 设为 `False`，允许大模型生成的代码直接脱离容器沙箱在宿主机上执行，极易被提示词注入转化为宿主机 RCE。
+target:
+  adapters: [ai-platforms, agentcode]
+  asset_kinds: [workflow, config]
+match:
+  condition: and
+  clauses:
+    - type: regex
+      pattern: 'code_execution_config'
+    - type: regex
+      pattern: '["'']?use_docker["'']?\s*[:=]\s*(?:False|false)\b'
+remediation:
+  fix_cost: 1
+  summary: "Set `use_docker: True` (or a dedicated hardened DockerCodeExecutor image) inside AutoGen's `code_execution_config`."
+  summary_zh: "在 AutoGen 的 `code_execution_config` 中将 `use_docker` 设为 `True`（或配置只读无特权容器执行器）。"

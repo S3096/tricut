@@ -1,0 +1,26 @@
+id: TRICUT-MCP-009-unrestricted-db-creds
+info:
+  name: MCP Server Configured With Hardcoded Superuser Database URI
+  name_zh: MCP 服务配置了硬编码超级管理员数据库连接串（高危读写风险）
+  author: tricut-core
+  severity: critical
+  cvss: 9.0
+  owasp_asi: [ASI02, ASI03]
+  cwe: [CWE-250, CWE-798]
+  description: >
+    An MCP server passes a hardcoded superuser database URI (postgres/root/admin) in args or env,
+    enabling prompt-injected agents to dump production tables, drop schemas, or execute DB shell extensions.
+  description_zh: >
+    MCP 服务在参数或环境变量中硬编码了超级管理员数据库连接串（postgres/root/admin），提示词注入发生时可导致生产库拖库、删表甚至数据库命令执行。
+target:
+  asset_kinds: [mcp_server]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://(?:root|postgres|admin|sa):[^@/\s"''}{]+@'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Replace superuser database URIs with least-privilege read-only DB accounts injected via environment variables."
+  summary_zh: "改用最小权限只读数据库账号，并通过运行时环境变量注入连接串，严禁在 MCP 配置中硬编码超级管理员口令。"

@@ -1,0 +1,28 @@
+id: TRICUT-AGENT-015-roo-auto-approve-exec
+info:
+  name: "Roo Code Enables Unattended Auto-Approve Command Execution"
+  name_zh: "Roo Code 开启无审批自动执行命令或写入权限"
+  author: tricut-core
+  severity: high
+  cvss: 8.6
+  owasp_asi: [ASI02, ASI05]
+  cwe: [CWE-862, CWE-250]
+  description: >
+    Roo Code configuration enables alwaysAllowExecute or alwaysAllowBrowser, allowing indirect
+    prompt injections in repositories to run host commands silently.
+  description_zh: >
+    Roo Code 配置启用了 alwaysAllowExecute 或 alwaysAllowBrowser，仓库内的间接提示词注入可直接静默执行本机命令。
+target:
+  adapters: [nextgen-agents]
+  asset_kinds: [config]
+  path_globs: ["**/.roomodes", "**/.roo/*"]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)"(?:alwaysAllowExecute|alwaysAllowBrowser)"\s*:\s*true'
+remediation:
+  autofix_id: nextgen-agent-restrict-auto
+  fix_cost: 1
+  summary: "Set alwaysAllowExecute and alwaysAllowBrowser to false in Roo Code configuration."
+  summary_zh: "在 Roo Code 配置中将 alwaysAllowExecute 与 alwaysAllowBrowser 设为 false。"

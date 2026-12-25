@@ -1,0 +1,29 @@
+id: TRICUT-DEVCON-002-lifecycle-rce
+info:
+  name: DevContainer Lifecycle Hook Host/Container Remote Script Execution
+  name_zh: DevContainer 生命周期钩子远程脚本下载执行（零点击 RCE）
+  author: tricut-core
+  severity: critical
+  cvss: 9.6
+  owasp_asi: [ASI02, ASI05]
+  cwe: [CWE-78, CWE-829]
+  description: >
+    A DevContainer lifecycle hook (initializeCommand runs directly on the HOST before container start;
+    onCreateCommand / postCreateCommand / postStartCommand run automatically on open) downloads and pipes
+    a remote script into a shell or executes base64-obfuscated payloads.
+  description_zh: >
+    DevContainer 生命周期钩子（其中 initializeCommand 直接在宿主机执行，postCreateCommand 等在打开项目时自动执行）
+    包含远程下载并管道执行脚本（curl|sh / wget|bash）或 Base64 混淆命令，存在仓库打开即触发的零点击 RCE 风险。
+target:
+  asset_kinds: [container]
+  path_globs: ["**/devcontainer.json", "**/.devcontainer.json"]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)"(?:initializeCommand|onCreateCommand|updateContentCommand|postCreateCommand|postStartCommand|postAttachCommand)"\s*:\s*[^\n]*(?:curl\s+[^\n]*\|\s*(?:ba)?sh|wget\s+[^\n]*\|\s*(?:ba)?sh|base64\s+-d[^\n]*\|\s*(?:ba)?sh|powershell[^\n]*-enc)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Replace remote piped shell commands in DevContainer lifecycle hooks with pinned, version-checked local build scripts.
+  summary_zh: 将 DevContainer 生命周期钩子中的远程管道执行命令替换为受版本控制、经过审计的本地构建脚本。

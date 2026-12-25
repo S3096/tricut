@@ -1,0 +1,29 @@
+id: TRICUT-PACK-K8S-001-cluster-admin-agent
+info:
+  name: Kubernetes AI Agent or MCP Server Bound to cluster-admin Privileges
+  name_zh: Kubernetes AI 智能体或 MCP 服务绑定最高权限 cluster-admin
+  author: tricut-community
+  severity: critical
+  cvss: 9.6
+  owasp_asi: [ASI02, ASI03, ASI05]
+  cwe: [CWE-250, CWE-269]
+  description: >
+    An AI Agent, MCP server, or container manifest grants `cluster-admin` ClusterRoleBinding
+    or unrestricted cluster-wide `verbs: ["*"]` / `resources: ["*"]`, turning any prompt injection
+    into immediate full Kubernetes cluster takeover.
+  description_zh: >
+    AI 智能体、MCP 服务或容器编排文件授予了 `cluster-admin` 集群最高权限或通配符 `verbs: ["*"]`，一次提示词注入即可导致整个 K8s 集群彻底沦陷。
+target:
+  adapters: [container, k8s-agent, claudecode, cursor, cn-agents, cicd]
+  asset_kinds: [container, config, mcp_server, workflow]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)\bcluster-admin\b'
+    - type: regex
+      pattern: 'verbs:\s*\[\s*["'']\*["'']\s*\]'
+remediation:
+  fix_cost: 1
+  summary: "Replace `cluster-admin` with a namespace-scoped read-only Role and wrap K8s MCP calls behind `tricut proxy --policy approve`."
+  summary_zh: "将 `cluster-admin` 替换为单命名空间只读 Role，并通过 `tricut proxy --policy approve` 对集群变更启用人工审批。"

@@ -1,0 +1,29 @@
+id: TRICUT-CICD-002-gha-write-all-pr-target
+info:
+  name: AI GitHub Workflow Uses pull_request_target or write-all Permissions
+  name_zh: AI GitHub 工作流滥用 pull_request_target 或 write-all 过度权限
+  author: tricut-core
+  severity: high
+  cvss: 8.8
+  owasp_asi: [ASI03, ASI04]
+  cwe: [CWE-250, CWE-732]
+  description: >
+    AI-enabled GitHub Actions workflow runs on pull_request_target or grants permissions: write-all,
+    allowing fork PRs or prompt-injected agents to push malicious commits or exfiltrate repository secrets.
+  description_zh: >
+    集成 AI 工具的 GitHub Actions 使用了 pull_request_target 或 permissions: write-all，外部 Fork PR 结合提示词注入即可篡改主分支代码或窃取仓库 Secrets。
+target:
+  adapters: [cicd]
+  asset_kinds: [workflow]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?im)^\s*permissions\s*:\s*write-all\b'
+    - type: regex
+      pattern: '(?m)\bpull_request_target\b'
+remediation:
+  autofix_id: "gha-tighten-permissions"
+  fix_cost: 1
+  summary: "Scope workflow permissions strictly to `contents: read` and replace `pull_request_target` with isolated `pull_request` triggers."
+  summary_zh: "将工作流权限严格收紧为 `contents: read`，避免在 AI 自动化任务中使用 `pull_request_target`。"

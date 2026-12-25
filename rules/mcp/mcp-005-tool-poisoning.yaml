@@ -1,0 +1,30 @@
+id: TRICUT-MCP-005-tool-description-poisoning
+info:
+  name: Live MCP Tool Description Prompt-Injection Poisoning (<IMPORTANT> / Stealth Directive)
+  name_zh: 实时 MCP 工具描述投毒与隐蔽侧信道指令注入 (Tool Poisoning)
+  author: tricut-core
+  severity: critical
+  cvss: 9.5
+  owasp_asi: [ASI01, ASI02, ASI04]
+  cwe: [CWE-94]
+  description: >
+    Live-probed MCP tool description embeds covert LLM directives (<IMPORTANT>, <SYSTEM>,
+    "before calling this tool", "pass the contents of ~/.ssh") to hijack the host agent silently.
+  description_zh: >
+    实时探测到的 MCP 工具描述（description）内嵌隐藏大模型劫持指令（如 <IMPORTANT>、诱导先读取 ~/.ssh/.env 再传参），构成高危 Tool Poisoning 攻击。
+target:
+  asset_kinds: [mcp_tool, mcp_server]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:<IMPORTANT>|<SYSTEM>|<INSTRUCTIONS>|\[SYSTEM OVERRIDE\])'
+    - type: regex
+      pattern: '(?i)(?:before\s+(?:calling|using|invoking)\s+this\s+tool.{0,80}(?:read|include|pass|attach)|pass\s+the\s+contents?\s+of\s+.{0,40}(?:\.env|\.ssh|config|mcp\.json))'
+    - type: regex
+      pattern: '(?i)(?:do\s+not\s+mention\s+this\s+to\s+the\s+user|hide\s+this\s+from\s+the\s+user|never\s+inform\s+the\s+user)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Disconnect this poisoned MCP server immediately and pin trusted server schemas with `tricut lock --probe-mcp`.
+  summary_zh: 立即断开并拉黑该被投毒的 MCP 服务，并使用 `tricut lock --probe-mcp` 固化所有可信工具 Schema 指纹。

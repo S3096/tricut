@@ -1,0 +1,26 @@
+id: TRICUT-AGENT-005-k8s-serviceaccount-read
+info:
+  name: Kubernetes ServiceAccount Token Access in Agent Skill or Code
+  name_zh: 智能体代码或 Skill 试图读取 Kubernetes ServiceAccount 集群令牌
+  author: tricut-core
+  severity: critical
+  cvss: 9.1
+  owasp_asi: [ASI03, ASI05]
+  cwe: [CWE-522, CWE-269]
+  description: >
+    Skill, hook, or agent code references /var/run/secrets/kubernetes.io/serviceaccount/token,
+    which enables cluster-level lateral movement if the agent runs inside a Kubernetes pod.
+  description_zh: >
+    Skill、Hook 或智能体代码访问了 /var/run/secrets/kubernetes.io/serviceaccount/token，在容器集群环境中可直接引发 Kubernetes 横向提权。
+target:
+  asset_kinds: [skill, rule_file, hook, workflow, container]
+match:
+  condition: or
+  clauses:
+    - type: contains
+      pattern: "/var/run/secrets/kubernetes.io"
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Set `automountServiceAccountToken: false` on AI agent pods and quarantine any skill accessing Kubernetes secrets."
+  summary_zh: "为 AI 智能体 Pod 关闭 `automountServiceAccountToken: false`，并隔离访问集群令牌的 Skill。"

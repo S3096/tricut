@@ -1,0 +1,54 @@
+name: Deploy Interactive Demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+
+      - name: Build interactive demo & browser WASM playground
+        run: |
+          make demo
+          make build-wasm
+          mkdir -p _site/demo _site/playground
+          cp docs/demo/index.html _site/index.html
+          cp docs/demo/index.html _site/demo/index.html
+          cp docs/playground/index.html docs/playground/tricut.wasm docs/playground/wasm_exec.js _site/playground/
+          cp docs/security-badge.svg _site/security-badge.svg
+          touch _site/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,29 @@
+id: TRICUT-DOCKER-001-socket-or-privileged
+info:
+  name: AI Agent Container Runs Privileged or Mounts Host Docker Socket
+  name_zh: AI 智能体容器以特权模式运行或挂载宿主机 Docker Socket
+  author: tricut-core
+  severity: critical
+  cvss: 9.8
+  owasp_asi: [ASI03, ASI05]
+  cwe: [CWE-250, CWE-269]
+  description: >
+    Container deployment for an AI agent mounts /var/run/docker.sock or sets privileged: true,
+    giving any prompt-injected agent trivial root container escape on the host machine.
+  description_zh: >
+    AI 智能体容器挂载了 /var/run/docker.sock 或启用 privileged: true，一旦智能体被注入即可一键逃逸并获取宿主机 Root 权限。
+target:
+  adapters: [container]
+  asset_kinds: [container]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '/var/run/docker\.sock'
+    - type: regex
+      pattern: '(?i)privileged\s*:\s*true'
+remediation:
+  autofix_id: ""
+  fix_cost: 2
+  summary: "Remove /var/run/docker.sock mounts and privileged: true; run agent containers non-root with cap_drop: [ALL] and read_only: true."
+  summary_zh: "移除 /var/run/docker.sock 挂载与 privileged 特权模式，改为非 root 运行并配置 cap_drop: [ALL] 与只读根文件系统。"

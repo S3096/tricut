@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "docs-readonly": {
+      "url": "https://docs.internal.example/mcp",
+      "headers": {
+        "Authorization": "Bearer ${MCP_AUTH_TOKEN}"
+      },
+      "alwaysAllow": []
+    }
+  }
+}

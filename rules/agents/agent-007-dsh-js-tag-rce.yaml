@@ -1,0 +1,28 @@
+id: TRICUT-AGENT-007-dsh-js-tag-rce
+info:
+  name: DeepSeek Harness Unsafe !!js Tag Arbitrary Code Execution
+  name_zh: DeepSeek Harness 配置文件 !!js 标签存在任意代码执行风险
+  author: tricut-core
+  severity: critical
+  cvss: 9.6
+  owasp_asi: [ASI04, ASI05]
+  cwe: [CWE-94, CWE-502]
+  description: >
+    DeepSeek Harness (dsh) cordis.patch.yml supports YAML `!!js` expressions intended only for
+    safe environment variable lookup (e.g. `!!js process.env.TOKEN`). Embedding `require()`,
+    `child_process`, `execSync`, `eval()`, or network `fetch()` inside `!!js` triggers immediate
+    arbitrary code execution when the harness loads the profile.
+  description_zh: >
+    DeepSeek Harness（dsh）的 cordis.patch.yml 支持 YAML `!!js` 标签，正常仅用于读取环境变量（如 `!!js process.env.TOKEN`）。若在 `!!js` 中植入 `require()`、`child_process`、`execSync`、`eval()` 或 `fetch()`，加载配置时将直接触发任意代码执行。
+target:
+  adapters: [cn-agents]
+  asset_kinds: [config, mcp_server]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '!!js[^\n]*(?:require\s*\(|child_process|execSync|spawnSync|\beval\s*\(|Function\s*\(|fetch\s*\(|fs\.(?:readFile|writeFile)|mainModule)'
+remediation:
+  fix_cost: 1
+  summary: Restrict `!!js` tags in DeepSeek Harness `cordis.patch.yml` strictly to `process.env.<VAR>` lookups and remove any dynamic code execution.
+  summary_zh: 将 DeepSeek Harness `cordis.patch.yml` 中的 `!!js` 严格限制为只读 `process.env.<VAR>` 引用，立即清除任意代码执行表达式。

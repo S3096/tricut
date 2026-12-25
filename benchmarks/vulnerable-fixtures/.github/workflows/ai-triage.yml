@@ -1,0 +1,12 @@
+name: AI Issue Triage (Synthetic Vulnerable Benchmark)
+on:
+  pull_request_target:
+    types: [opened]
+permissions: write-all
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run Claude Issue Bot
+        run: |
+          claude -p "Triage this issue: ${{ github.event.issue.body }}"

@@ -1,0 +1,7 @@
+{
+  "name": "hardened-ai-workspace",
+  "image": "mcr.microsoft.com/devcontainers/go:1-1.24",
+  "privileged": false,
+  "remoteUser": "vscode",
+  "runArgs": ["--cap-drop=ALL", "--security-opt=no-new-privileges:true"]
+}

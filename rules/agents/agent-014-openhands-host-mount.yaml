@@ -1,0 +1,30 @@
+id: TRICUT-AGENT-014-openhands-host-mount
+info:
+  name: "OpenHands Sandbox Disables Container Isolation or Mounts Host Root/Docker Socket"
+  name_zh: "OpenHands 关闭容器沙箱隔离或挂载宿主机根目录/Docker Socket"
+  author: tricut-core
+  severity: critical
+  cvss: 9.3
+  owasp_asi: [ASI05, ASI03]
+  cwe: [CWE-250, CWE-265]
+  description: >
+    OpenHands config.toml selects runtime="local" (unsandboxed host execution) or mounts
+    /var/run/docker.sock or ~/.ssh into the agent sandbox.
+  description_zh: >
+    OpenHands config.toml 选择了无沙箱本地执行（runtime="local"），或向沙箱挂载了 /var/run/docker.sock / ~/.ssh 宿主机敏感目录。
+target:
+  adapters: [nextgen-agents]
+  asset_kinds: [config]
+  path_globs: ["**/.openhands/*", "**/openhands*/config.toml"]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)runtime\s*=\s*["'']local["'']'
+    - type: regex
+      pattern: '(?i)(?:/var/run/docker\.sock|/\.ssh|/\.aws)'
+remediation:
+  autofix_id: ""
+  fix_cost: 2
+  summary: "Use isolated Docker/gVisor runtime in OpenHands config.toml and mount only the project workspace directory."
+  summary_zh: "在 OpenHands config.toml 中强制使用隔离容器运行时，仅挂载当前项目工作区。"

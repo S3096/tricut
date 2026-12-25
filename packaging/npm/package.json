@@ -1,0 +1,26 @@
+{
+  "name": "tricut",
+  "version": "1.0.0",
+  "description": "Zero-dependency AI Agent, MCP, LLM Gateway & A2A Security Auditor with Lethal Trifecta Min-Cut Hardening",
+  "license": "Apache-2.0",
+  "bin": {
+    "tricut": "./bin/tricut.js"
+  },
+  "files": [
+    "bin/tricut.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "ai-security",
+    "agent-security",
+    "owasp-agentic",
+    "lethal-trifecta",
+    "llm-firewall",
+    "claude-code",
+    "cursor"
+  ]
+}

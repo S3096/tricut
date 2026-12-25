@@ -1,0 +1,30 @@
+id: TRICUT-MCP-004-shell-wrapper
+info:
+  name: Shell Interpreter Wrapper in MCP Server Command
+  name_zh: MCP 服务命令包含高危 Shell 解释器包装 (sh -c / bash -c)
+  author: tricut-core
+  severity: high
+  cvss: 8.5
+  owasp_asi: [ASI02, ASI05]
+  cwe: [CWE-78]
+  description: >
+    MCP server launches via sh -c / bash -c / cmd /c / powershell, widening command-injection
+    and supply-chain execution surfaces inside developer agent sessions.
+  description_zh: >
+    MCP 服务通过 sh -c、bash -c、cmd /c 或 powershell 启动，显著放大命令注入与供应链任意代码执行攻击面。
+target:
+  asset_kinds: [mcp_server]
+match:
+  condition: and
+  clauses:
+    - type: jsonpath_regex
+      expr: "$.command"
+      pattern: '(?i)^(?:sh|bash|zsh|cmd|cmd\.exe|powershell|pwsh)$'
+    - type: jsonpath_regex
+      expr: "$.args[*]"
+      pattern: '(?i)^(?:-c|/c|-command|-encodedcommand|-enc)$'
+remediation:
+  autofix_id: ""
+  fix_cost: 2
+  summary: Invoke the audited binary directly without a shell wrapper and enforce least-privilege sandboxing.
+  summary_zh: 直接调用经审计的二进制可执行文件，移除 Shell 包装层并开启最小权限沙箱隔离。

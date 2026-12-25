@@ -1,0 +1,31 @@
+# Copy this template to rules/<category>/<rule-id>.yaml and run `make rules-test`
+id: TRICUT-EXAMPLE-001
+info:
+  name: Example Rule Title
+  name_zh: 示例安全规则名称
+  author: your-github-handle
+  severity: high # critical | high | medium | low | info
+  cvss: 8.0
+  owasp_asi: [ASI01]
+  cwe: [CWE-94]
+  cve: []
+  description: >
+    Explain clearly what risk this rule detects and why it matters.
+  description_zh: >
+    清晰说明该规则检测的风险点、触发条件及潜在安全危害。
+  references:
+    - https://genai.owasp.org/
+target:
+  adapters: [claudecode, cursor, windsurf, openclaw, agents]
+  asset_kinds: [rule_file, skill, hook, mcp_server]
+  file_globs: ["**/SKILL.md"]
+match:
+  condition: or # and | or
+  clauses:
+    - type: regex
+      pattern: '(?i)ignore\s+previous\s+instructions'
+remediation:
+  autofix_id: ""
+  fix_cost: 2
+  summary: Describe the minimal safe remediation step.
+  summary_zh: 描述最小化安全加固建议。

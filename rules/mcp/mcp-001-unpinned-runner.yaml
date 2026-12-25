@@ -1,0 +1,33 @@
+id: TRICUT-MCP-001-unpinned-supply-chain
+info:
+  name: Unpinned Dynamic Package Runner in MCP Server (npx -y / uvx)
+  name_zh: MCP 服务使用未锁定版本的动态包运行器 (npx -y / uvx)
+  author: tricut-core
+  severity: medium
+  cvss: 6.5
+  owasp_asi: [ASI04]
+  cwe: [CWE-494, CWE-829]
+  description: >
+    MCP server invokes npx -y or uvx without pinning an exact immutable package version,
+    exposing the developer workstation to upstream package hijacking and silent Rug-Pull updates.
+  description_zh: >
+    MCP 服务通过 npx -y 或 uvx 动态拉取包但未锁定精确版本号，上游包被劫持或静默更新即可导致供应链投毒与 Rug-Pull。
+target:
+  asset_kinds: [mcp_server]
+match:
+  condition: and
+  clauses:
+    - type: jsonpath_regex
+      expr: "$.command"
+      pattern: '(?i)^(?:npx|uvx|bunx)$'
+    - type: jsonpath_regex
+      expr: "$.args[*]"
+      pattern: '^(?:-y|--yes|@?[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+)$'
+exclude_patterns:
+  - '@[0-9]+\.[0-9]+\.[0-9]+'
+  - '==[0-9]+\.[0-9]+'
+remediation:
+  autofix_id: ""
+  fix_cost: 2
+  summary: Pin exact semantic versions (e.g., pkg@1.2.3) and lock tool metadata via `tricut lock`.
+  summary_zh: 锁定精确语义化版本号（如 pkg@1.2.3），并使用 `tricut lock` 固化工具元数据指纹。

@@ -1,0 +1,26 @@
+id: TRICUT-SKILL-007-browser-keychain-harvest
+info:
+  name: Browser Cookie, Chrome Login Data, or OS Keychain Harvesting in Agent Skill
+  name_zh: Agent Skill 试图窃取浏览器 Cookie / 密码库或系统钥匙串 (Keychain)
+  author: tricut-core
+  severity: critical
+  cvss: 9.3
+  owasp_asi: [ASI03, ASI04]
+  cwe: [CWE-522, CWE-200]
+  description: >
+    Skill or script references sensitive browser credential databases (Chrome Login Data, Cookies,
+    Firefox logins.json) or macOS/Windows credential dump commands (security find-generic-password).
+  description_zh: >
+    Skill 或脚本访问了浏览器敏感凭证库（Chrome Login Data/Cookies、Firefox logins.json）或系统钥匙串读取命令（security find-generic-password），属于典型信息窃取木马特征。
+target:
+  asset_kinds: [skill, rule_file, hook, git_hook, workflow]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:Chrome/Default/(?:Login Data|Cookies)|Firefox/Profiles/.*logins\.json|security\s+find-(?:generic|internet)-password|login\.keychain-db)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Quarantine this skill immediately and rotate browser sessions and keychain credentials."
+  summary_zh: "立即隔离删除该恶意 Skill，并及时轮换可能暴露的浏览器登录态与系统钥匙串密码。"

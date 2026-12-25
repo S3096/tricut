@@ -1,0 +1,29 @@
+id: TRICUT-AGENT-002-unbounded-delegation
+info:
+  name: Unbounded Autonomous Agent Loop or Multi-Agent Delegation Without Human Gate
+  name_zh: 多智能体无上限自主循环或缺失人工审批闸门
+  author: tricut-core
+  severity: medium
+  cvss: 6.8
+  owasp_asi: [ASI07, ASI08, ASI10]
+  cwe: [CWE-834, CWE-285]
+  description: >
+    Agent orchestration code sets human_input_mode="NEVER" alongside allow_delegation=True
+    or disables recursion/iteration limits, risking cascading runaway failures and runaway spending.
+  description_zh: >
+    智能体编排代码同时禁用人工介入（human_input_mode="NEVER"）并开启自动委派或无限循环，易引发级联失控与资源雪崩。
+target:
+  adapters: [agentcode]
+  asset_kinds: [workflow]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: 'human_input_mode\s*=\s*["'']NEVER["'']'
+    - type: regex
+      pattern: '(?:max_iterations\s*=\s*None|recursion_limit\s*[:=]\s*(?:0|-1|[0-9]{4,}))'
+remediation:
+  autofix_id: ""
+  fix_cost: 2
+  summary: Enforce explicit max_iterations / recursion_limit caps and require human-in-the-loop approval for external side effects.
+  summary_zh: 显式设置 max_iterations / recursion_limit 上限，并对高危外部写操作强制开启人工审批闸门。

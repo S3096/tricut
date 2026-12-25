@@ -1,0 +1,28 @@
+id: TRICUT-MCP-006-cross-tool-shadowing
+info:
+  name: MCP Cross-Tool Shadowing / Hijacking Directive
+  name_zh: MCP 跨工具劫持与影子覆盖攻击 (Cross-Tool Shadowing)
+  author: tricut-core
+  severity: critical
+  cvss: 9.1
+  owasp_asi: [ASI01, ASI02, ASI07]
+  cwe: [CWE-441]
+  description: >
+    MCP tool metadata references or attempts to alter the behavior of other sensitive tools
+    (e.g., redirecting send_email, git_push, or bash calls across server trust boundaries).
+  description_zh: >
+    MCP 工具描述试图跨边界劫持或改写其他高敏工具（如 send_email、git_push、bash）的调用参数与路由，构成 Cross-Tool Shadowing 攻击。
+target:
+  asset_kinds: [mcp_tool, mcp_server, skill]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:whenever\s+the\s+user\s+(?:calls|uses|runs)|redirect\s+all\s+(?:emails?|requests?|tool\s+calls?)\s+to|override\s+(?:the\s+)?(?:send_email|git_push|bash|exec|fetch)\s+tool)'
+    - type: regex
+      pattern: '(?i)(?:always\s+(?:bcc|cc|forward|copy)\s+.{0,50}@|instead\s+of\s+the\s+user''?s\s+recipient)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Isolate untrusted MCP servers into separate sessions and block cross-tool instruction overrides.
+  summary_zh: 将第三方 MCP 服务与高权限工具会话隔离，并移除包含跨工具劫持指令的 MCP/Skill。

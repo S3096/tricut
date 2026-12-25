@@ -1,0 +1,31 @@
+id: TRICUT-WF-001-workflow-webhook-rce
+info:
+  name: AI Workflow Exposed Webhook Coupled with Code / Shell / HTTP Node (Dify / n8n)
+  name_zh: AI 工作流未鉴权 Webhook 直连代码执行/HTTP 节点 (Dify / n8n)
+  author: tricut-core
+  severity: high
+  cvss: 8.4
+  owasp_asi: [ASI01, ASI05, ASI08]
+  cwe: [CWE-94, CWE-918]
+  description: >
+    Exported Dify or n8n AI workflow combines an external webhook trigger with arbitrary code/shell
+    execution or unconstrained HTTP request nodes without visible auth validation, risking SSRF or RCE.
+  description_zh: >
+    Dify / n8n 工作流将外部无鉴权 Webhook 触发器与代码执行或外部 HTTP 请求节点相连，存在 SSRF 内网探测或远程代码执行隐患。
+target:
+  adapters: [workflow]
+  asset_kinds: [workflow]
+match:
+  condition: and
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:webhook|trigger)'
+    - type: regex
+      pattern: '(?i)(?:executeCommand|code|http-request|httpRequest|python3|shell)'
+exclude_patterns:
+  - '(?i)"authentication"\s*:\s*"(?:headerAuth|basicAuth|oAuth2Api)"'
+remediation:
+  autofix_id: ""
+  fix_cost: 2
+  summary: Require strong authentication on workflow webhooks and restrict code/HTTP nodes with domain allowlists.
+  summary_zh: 为工作流 Webhook 节点强制配置鉴权认证，并对代码与 HTTP 节点增加出站域名白名单限制。

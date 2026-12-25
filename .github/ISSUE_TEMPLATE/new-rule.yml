@@ -1,0 +1,36 @@
+name: "New Security Rule / CVE Proposal"
+description: "Propose a new declarative YAML rule for an AI Agent, MCP, Skill, IDE, or Workflow vulnerability"
+title: "[Rule]: "
+labels: ["rule", "good first issue"]
+body:
+  - type: input
+    id: rule_id
+    attributes:
+      label: Proposed Rule ID
+      placeholder: "e.g. TRICUT-MCP-009 or CVE-2026-XXXXX"
+    validations:
+      required: true
+  - type: dropdown
+    id: owasp
+    attributes:
+      label: Primary OWASP Agentic Top 10 (ASI01-ASI10)
+      options:
+        - ASI01 - Agent Goal Hijack
+        - ASI02 - Tool Misuse & Exploitation
+        - ASI03 - Identity & Privilege Abuse
+        - ASI04 - Agentic Supply Chain Vulnerabilities
+        - ASI05 - Unexpected Code Execution
+        - ASI06 - Memory & Context Poisoning
+        - ASI07 - Insecure Inter-Agent Communication
+        - ASI08 - Cascading Failures
+        - ASI09 - Human-Agent Trust Exploitation
+        - ASI10 - Rogue Agents
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Vulnerability Details & Example Vulnerable Config
+      description: "Tip: you can scaffold a ready-to-validate bilingual YAML rule in 10 seconds with `tricut rules new <RULE-ID>`."
+    validations:
+      required: true

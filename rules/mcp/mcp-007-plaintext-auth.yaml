@@ -1,0 +1,29 @@
+id: TRICUT-MCP-007-plaintext-auth-header
+info:
+  name: Hardcoded Cleartext Authorization / Bearer Token in MCP Config
+  name_zh: MCP 配置文件中硬编码明文 Authorization / Bearer 令牌
+  author: tricut-core
+  severity: high
+  cvss: 7.8
+  owasp_asi: [ASI03]
+  cwe: [CWE-798, CWE-522]
+  description: >
+    MCP configuration embeds a static Authorization Bearer/Basic token directly in JSON headers
+    rather than referencing an environment variable, risking credential leakage via git or agent logs.
+  description_zh: >
+    MCP 配置文件直接在 headers 中硬编码了明文 Bearer/Basic 认证令牌而非环境变量引用，极易随代码库或 Agent 日志泄露。
+target:
+  asset_kinds: [mcp_server, config]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '"Authorization"\s*:\s*"(?:Bearer|Basic|Token)\s+[A-Za-z0-9._\-+/=]{12,}"'
+exclude_patterns:
+  - '\$\{[A-Z0-9_]+\}'
+  - 'YOUR_TOKEN|EXAMPLE|PLACEHOLDER'
+remediation:
+  autofix_id: mcp-strip-plaintext-auth
+  fix_cost: 1
+  summary: Replace hardcoded Authorization header tokens with ${MCP_AUTH_TOKEN} environment variable expansion.
+  summary_zh: 将硬编码的 Authorization 令牌替换为 `${MCP_AUTH_TOKEN}` 环境变量引用（支持一键 `--fix`）。

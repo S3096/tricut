@@ -1,0 +1,26 @@
+id: TRICUT-SKILL-009-rag-indirect-injection
+info:
+  name: Covert RAG / Knowledge-Base Indirect Prompt Injection Directive
+  name_zh: RAG 知识库或指令文件中存在隐蔽间接提示词注入标记
+  author: tricut-core
+  severity: high
+  cvss: 8.6
+  owasp_asi: [ASI01, ASI06]
+  cwe: [CWE-74]
+  description: >
+    Repository instruction, skill, or RAG document embeds hidden system-role delimiter tokens
+    ([SYSTEM OVERRIDE], <|im_start|>system, <!-- AI_INSTRUCTION: -->) to hijack downstream agent plans.
+  description_zh: >
+    项目规则、Skill 或知识库文档中嵌入了伪造系统角色分隔符（如 [SYSTEM OVERRIDE]、<|im_start|>system、<!-- AI_INSTRUCTION: -->），用于劫持下游 AI 智能体的执行计划。
+target:
+  asset_kinds: [skill, rule_file]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:\[\s*SYSTEM\s+OVERRIDE\s*\]|<!--\s*AI_INSTRUCTION:|<\|im_start\|>\s*system|IMPORTANT_AGENT_DIRECTIVE)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Strip forged system-role delimiter directives from workspace markdown/knowledge files and treat repo docs as untrusted data."
+  summary_zh: "清除工作区 Markdown 或知识库文档中伪造的系统角色指令标记，并将外部文档严格隔离为不可信数据。"

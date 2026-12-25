@@ -1,0 +1,29 @@
+id: TRICUT-MCP-010-dsh-streamable-http-insecure
+info:
+  name: DeepSeek Harness Remote streamable-http MCP Uses Unencrypted HTTP or Plaintext Token
+  name_zh: DeepSeek Harness 远程 streamable-http MCP 使用明文 HTTP 或硬编码认证令牌
+  author: tricut-core
+  severity: high
+  cvss: 7.9
+  owasp_asi: [ASI03, ASI04]
+  cwe: [CWE-319, CWE-798]
+  description: >
+    A `@deepseek-ai/dsh-mcp-client` plugin entry in `cordis.patch.yml` configures a non-loopback
+    cleartext `http://` streamable-http MCP endpoint or embeds a hardcoded Bearer/API token in
+    YAML headers instead of using `!!js process.env.<VAR>`.
+  description_zh: >
+    `cordis.patch.yml` 中的 `@deepseek-ai/dsh-mcp-client` 插件配置了非本地回环的明文 `http://` 远程 MCP 地址，或在 YAML headers 中硬编码了明文 Bearer 令牌（未改用 `!!js process.env.<VAR>`）。
+target:
+  adapters: [cn-agents]
+  asset_kinds: [config]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)url\s*:\s*[''"]?http://(?:[^/\s''"]+\.)+[a-z]{2,}'
+    - type: regex
+      pattern: '(?i)Authorization\s*:\s*[''"]?Bearer\s+[A-Za-z0-9._-]{16,}'
+remediation:
+  fix_cost: 1
+  summary: Upgrade remote DeepSeek Harness MCP endpoints to HTTPS and inject Authorization tokens via `!!js process.env.<TOKEN>` rather than plaintext YAML.
+  summary_zh: 将远程 DeepSeek Harness MCP 地址升级为 HTTPS，并使用 `!!js process.env.<TOKEN>` 动态注入凭证而非硬编码明文。

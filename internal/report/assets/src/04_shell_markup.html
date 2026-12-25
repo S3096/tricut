@@ -1,0 +1,766 @@
+</style>
+</head>
+<body>
+
+<div class="aurora-bg" aria-hidden="true">
+  <div class="aurora-grid"></div>
+  <div class="aurora-beam"></div>
+  <div class="aurora-orb aurora-orb-1"></div>
+  <div class="aurora-orb aurora-orb-2"></div>
+  <div class="aurora-orb aurora-orb-3"></div>
+  <div class="aurora-orb aurora-orb-4"></div>
+</div>
+<div class="g-progress-bar" id="g-progress"></div>
+
+<header class="appbar">
+  <div class="appbar-inner">
+    <div class="brand-group">
+      <div class="g-logo" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2.5L4 6.8V12.2C4 17.1 7.4 20.6 12 22C16.6 20.6 20 17.1 20 12.2V6.8L12 2.5Z" stroke="#4285F4" stroke-width="2.1" stroke-linejoin="round"/>
+          <path d="M7.5 14.8L16.5 9.2" stroke="#EA4335" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="8.8" cy="9.4" r="1.65" fill="#FBBC04"/>
+          <circle cx="15.2" cy="14.6" r="1.65" fill="#34A853"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-row">
+          <span class="brand-name">TRICUT</span>
+          <span class="brand-dots" aria-hidden="true">
+            <i style="background:#4285f4"></i><i style="background:#ea4335"></i><i style="background:#fbbc04"></i><i style="background:#34a853"></i>
+          </span>
+          <span class="ver-chip">v{{.Version}}</span>
+        </div>
+        <div class="brand-sub" data-i18n="subtitle"></div>
+      </div>
+    </div>
+
+    <div class="appbar-actions">
+      <button class="cmdk-trigger" onclick="openCmdK()" aria-label="Open Command Palette" title="Command Palette (⌘K / Ctrl+K)">
+        <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        <span class="cmdk-kbd">⌘K</span>
+      </button>
+      {{if .LiveMode}}
+      <div class="target-pill" id="target-switcher-wrap" title="Live Target Switcher">
+        <svg class="ico ico-sm" style="color:var(--g-blue)" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 18a8 8 0 118-8 8 8 0 01-8 8zm0-12a4 4 0 104 4 4 4 0 00-4-4z"/></svg>
+        <select id="target-preset-select" onchange="handleTargetPresetChange(this)"></select>
+      </div>
+      <button class="gw-chip" id="hdr-gw-chip" onclick="switchTab('shield')" title="LLM &amp; A2A Gateway">
+        <span class="gw-dot"></span><span id="hdr-gw-lbl">GW</span>
+      </button>
+      {{end}}
+      <div class="m3-seg" role="group" aria-label="Language">
+        <button class="m3-seg-btn ripple-host" id="lang-en" onclick="setLang('en')">
+          <span class="chk"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></span>EN
+        </button>
+        <button class="m3-seg-btn ripple-host" id="lang-zh" onclick="setLang('zh')">
+          <span class="chk"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></span>中文
+        </button>
+      </div>
+      <div class="m3-menu-wrap" id="theme-menu-wrap">
+        <button class="m3-icon-btn ripple-host" id="theme-btn" onclick="toggleThemeMenu(event)" title="Switch Theme (T)" aria-label="Switch Theme" aria-haspopup="true" aria-expanded="false"></button>
+        <div class="m3-menu" id="theme-menu" role="menu" style="min-width:228px;"></div>
+      </div>
+      <button class="m3-icon-btn ripple-host" onclick="openShortcutsDialog()" title="Shortcuts (?)" aria-label="Keyboard Shortcuts">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M20 5H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>
+      </button>
+      <div class="m3-menu-wrap" id="export-menu-wrap">
+        <button class="m3-btn m3-btn-tonal ripple-host" id="export-menu-btn" onclick="toggleExportMenu(event)" aria-haspopup="true" aria-expanded="false">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v12.17l3.59-3.58L17 12l-5 5-5-5 1.41-1.41L11 14.17V2h1z"/></svg>
+          <span data-i18n="exportMenu"></span>
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg>
+        </button>
+        <div class="m3-menu" id="export-menu" role="menu">
+          <button class="m3-menu-item" role="menuitem" onclick="closeExportMenu(); exportMarkdown()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+            <span data-i18n="exportMd"></span>
+          </button>
+          <button class="m3-menu-item" role="menuitem" onclick="closeExportMenu(); exportJSON()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v12.17l3.59-3.58L17 12l-5 5-5-5 1.41-1.41L11 14.17V2h1z"/></svg>
+            <span data-i18n="exportJson"></span>
+          </button>
+          <button class="m3-menu-item" role="menuitem" onclick="closeExportMenu(); exportBadgeSVG()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+            <span data-i18n="exportBadge"></span>
+          </button>
+          <button class="m3-menu-item" role="menuitem" onclick="closeExportMenu(); exportGraphML()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M17 16l-4-4V8.82C14.16 8.4 15 7.3 15 6c0-1.66-1.34-3-3-3S9 4.34 9 6c0 1.3.84 2.4 2 2.82V12l-4 4H3v5h5v-3.05l4-4.2 4 4.2V21h5v-5h-4z"/></svg>
+            <span data-i18n="exportGraphML"></span>
+          </button>
+          <button class="m3-menu-item" role="menuitem" onclick="closeExportMenu(); exportCytoscapeJSON()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg>
+            <span data-i18n="exportCytoscape"></span>
+          </button>
+          <button class="m3-menu-item" role="menuitem" onclick="closeExportMenu(); window.print()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg>
+            <span data-i18n="printPdf"></span>
+          </button>
+          <button class="m3-menu-item" role="menuitem" onclick="closeExportMenu(); document.getElementById('baseline-file-input').click()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M10 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h5v2h2V1h-2v2zm0 15H5l5-6v6zm9-15h-5v2h5v13l-5-6v9h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+            <span data-i18n="compareBaseline"></span>
+          </button>
+        </div>
+      </div>
+      <input type="file" id="baseline-file-input" accept=".json,application/json" style="display:none;" onchange="handleBaselineFile(event)" />
+      {{if .LiveMode}}
+      <button class="m3-btn btn-aurora ripple-host" id="live-fix-btn" onclick="openLiveFixPreview()">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5z"/></svg>
+        <span data-i18n="liveFix"></span>
+      </button>
+      <button class="m3-btn m3-btn-tonal ripple-host" id="rescan-btn" onclick="triggerRescan()">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+        <span data-i18n="rescan"></span>
+      </button>
+      {{end}}
+    </div>
+  </div>
+</header>
+
+<div class="app-shell">
+  <!-- Option A: Linear × Gemini Collapsible Frosted-Glass Navigation Rail -->
+  <aside class="sidebar" id="tabs-nav" aria-label="Primary Workspaces">
+    <div class="nav-group-lbl" data-i18n="navGrpPosture"></div>
+    <button class="tab-btn ripple-host active" data-tab="graph" onclick="switchTab('graph')" title="Attack Graph">
+      <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 16l-4-4V8.82C14.16 8.4 15 7.3 15 6c0-1.66-1.34-3-3-3S9 4.34 9 6c0 1.3.84 2.4 2 2.82V12l-4 4H3v5h5v-3.05l4-4.2 4 4.2V21h5v-5h-4z"/></svg>
+      <span class="tab-label" data-i18n="tabGraph"></span><span class="tab-count" id="badge-graph">0</span>
+    </button>
+    <button class="tab-btn ripple-host" data-tab="findings" onclick="switchTab('findings')" title="Findings">
+      <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2L1 21h22L12 2zm1 14h-2v-2h2v2zm0-4h-2V8h2v4z"/></svg>
+      <span class="tab-label" data-i18n="tabFindings"></span><span class="tab-count" id="badge-findings">0</span>
+    </button>
+    <button class="tab-btn ripple-host" data-tab="owasp" onclick="switchTab('owasp')" title="Compliance">
+      <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+      <span class="tab-label" data-i18n="tabOwasp"></span><span class="tab-count" id="badge-owasp">4</span>
+    </button>
+
+    <div class="nav-group-lbl" data-i18n="navGrpDefense"></div>
+    {{if .ShowShield}}
+    <button class="tab-btn ripple-host" data-tab="shield" onclick="switchTab('shield')" title="Runtime & LLM Gateway">
+      <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
+      <span class="tab-label" data-i18n="tabShield"></span><span class="tab-count" id="badge-shield">0</span>
+    </button>
+    {{end}}
+    <button class="tab-btn ripple-host" data-tab="redteam" onclick="switchTab('redteam')" title="Red-Team Arena">
+      <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6L12 2z"/></svg>
+      <span class="tab-label" data-i18n="tabRedTeam"></span><span class="tab-count" id="badge-redteam">17</span>
+    </button>
+    <button class="tab-btn ripple-host" data-tab="hub" onclick="switchTab('hub')" title="Fleet Hub">
+      <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+      <span class="tab-label" data-i18n="tabHub"></span><span class="tab-count" id="badge-hub">0</span>
+    </button>
+
+    <div class="nav-group-lbl" data-i18n="navGrpSupply"></div>
+    <button class="tab-btn ripple-host" data-tab="toolkit" onclick="switchTab('toolkit')" title="Supply-Chain Toolkit">
+      <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>
+      <span class="tab-label" data-i18n="tabToolkit"></span>
+    </button>
+    <button class="tab-btn ripple-host" data-tab="inventory" onclick="switchTab('inventory')" title="Assets & Rules">
+      <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9h-4v4h-2v-4H9V9h4V5h2v4h4v2z"/></svg>
+      <span class="tab-label" data-i18n="tabInventory"></span><span class="tab-count" id="badge-assets">0</span>
+    </button>
+
+    <div class="sidebar-footer">
+      <button class="sidebar-collapse-btn" onclick="toggleSidebar()" aria-label="Toggle Sidebar Collapse" title="Collapse / Expand Sidebar ([)">
+        <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+        <span class="sb-toggle-lbl" data-i18n="navCollapse"></span>
+      </button>
+    </div>
+    <div class="tab-indicator" id="tab-indicator" style="display:none;"></div>
+  </aside>
+
+<main class="container lang-fade" id="main-root">
+  <!-- Executive Hero Bento Strip -->
+  <section class="hero">
+    <div class="m3-card gauge-card aurora-spot stagger" id="hero-gauge-card">
+      <div class="gauge-wrap">
+        <div class="gauge-aurora-ring" aria-hidden="true"></div>
+        <svg class="gauge-svg" viewBox="0 0 120 120">
+          <defs>
+            <linearGradient id="gauge-grad-danger" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f43f5e"/>
+              <stop offset="55%" stop-color="#f97316"/>
+              <stop offset="100%" stop-color="#facc15"/>
+            </linearGradient>
+            <linearGradient id="gauge-grad-warn" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#facc15"/>
+              <stop offset="55%" stop-color="#60a5fa"/>
+              <stop offset="100%" stop-color="#a78bfa"/>
+            </linearGradient>
+            <linearGradient id="gauge-grad-safe" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#10b981"/>
+              <stop offset="52%" stop-color="#06b6d4"/>
+              <stop offset="100%" stop-color="#60a5fa"/>
+            </linearGradient>
+          </defs>
+          <circle class="gauge-track" cx="60" cy="60" r="50"></circle>
+          <circle class="gauge-halo" id="gauge-halo" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+          <circle class="gauge-ghost" id="gauge-ghost" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+          <circle class="gauge-bar" id="gauge-ring" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+        </svg>
+        <div class="gauge-center">
+          <div class="gauge-num" id="gauge-score">0</div>
+          <div class="gauge-grade" id="gauge-grade">--</div>
+        </div>
+      </div>
+      <div>
+        <h3 class="gauge-title" data-i18n="postureTitle"></h3>
+        <div class="gauge-meta" id="scan-meta"></div>
+        <div id="boost-badge"></div>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="kpi-grid"></div>
+  </section>
+
+  <!-- Gemini Rotating Shimmer Priority Insight Strip -->
+  <section id="priority-wrap"></section>
+  <!-- Posture Evolution Gradient Trend Chart -->
+  <section id="history-trend-wrap"></section>
+  <!-- Visual Baseline Diff Regression Banner -->
+  <section id="baseline-diff-wrap"></section>
+
+  <!-- TAB 1: Attack Graph Studio & Min-Cut Lab -->
+  <section class="tab-panel active" id="panel-graph">
+    <div class="graph-layout">
+      <div class="m3-card" id="graph-studio-card">
+        <div class="sec-head" style="margin-bottom:10px;">
+          <h2 class="sec-title">
+            <svg class="ico" style="color:var(--g-blue)" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-2 16c-2.05 0-3.81-1.24-4.58-3h1.71c.63.9 1.68 1.5 2.87 1.5 1.93 0 3.5-1.57 3.5-3.5S13.93 9.5 12 9.5c-1.35 0-2.52.78-3.1 1.9l1.6 1.6h-4V9l1.3 1.3C8.69 8.92 10.23 8 12 8c2.76 0 5 2.24 5 5s-2.24 5-5 5z"/></svg>
+            <span data-i18n="graphHeading"></span>
+          </h2>
+          <button class="m3-filter-chip ripple-host" id="tour-btn" onclick="toggleTour()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span data-i18n="playTour"></span>
+          </button>
+        </div>
+
+        <div class="graph-controls-bar">
+          <div class="graph-controls-left">
+            <div class="g-search-wrap" style="min-width:128px;max-width:152px;flex:0 1 142px;">
+              <span class="g-search-ico"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
+              <input class="g-search g-search-sm" id="graph-node-search" type="search" oninput="renderGraph()" />
+            </div>
+            <button class="m3-filter-chip ripple-host" id="hot-only-btn" onclick="toggleHotNodesOnly()" data-i18n="hotOnly"></button>
+            <button class="m3-filter-chip ripple-host" id="focus-top-btn" onclick="toggleTopChainFocus()" data-i18n="focusChain"></button>
+            <button class="m3-filter-chip ripple-host" onclick="clearHighlight()" data-i18n="clearFocus"></button>
+          </div>
+          <div class="graph-controls-right">
+            <button class="m3-filter-chip ripple-host" onclick="exportGraphSVG()" title="Export Vector SVG">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v12.17l3.59-3.58L17 12l-5 5-5-5 1.41-1.41L11 14.17V2h1z"/></svg>SVG
+            </button>
+            <button class="m3-filter-chip ripple-host" onclick="exportGraphPNG()" title="Export 2x Retina PNG">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>PNG
+            </button>
+            <div class="graph-zoom-group">
+              <button class="gt-btn" onclick="zoomGraph(0.87)" title="Zoom Out">−</button>
+              <span class="gt-zoom-lbl" id="zoom-lbl">100%</span>
+              <button class="gt-btn" onclick="zoomGraph(1.15)" title="Zoom In">+</button>
+              <button class="gt-btn" onclick="resetView()" data-i18n="resetView"></button>
+              <button class="gt-btn" id="graph-fs-btn" onclick="toggleGraphFullscreen()" aria-pressed="false" title="Fullscreen (F)">
+                <svg class="ico ico-sm" id="graph-fs-ico" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+                <span id="graph-fs-lbl" data-i18n="fullscreen"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="quick-queries-bar" id="quick-queries-bar"></div>
+
+        <div class="graph-stage" id="graph-stage">
+          <div class="graph-bottom-left">
+            <div class="graph-legend-pill">
+              <span><i class="leg-dot" style="background:#ea4335"></i><span data-i18n="legendHot"></span></span>
+              <span><i class="leg-dot" style="background:#34a853"></i><span data-i18n="legendCut"></span></span>
+              <span><i class="leg-dot" style="background:#4285f4"></i><span data-i18n="legendHover"></span></span>
+            </div>
+            <div id="graph-status-pill"></div>
+          </div>
+          <div class="graph-minimap" id="graph-minimap" title="Click or drag to pan">
+            <span class="mm-label">MAP</span>
+            <svg id="minimap-svg" viewBox="0 0 1460 580" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+          <div class="graph-tooltip" id="graph-tooltip"></div>
+          <svg id="graph-svg" viewBox="0 0 1460 580"></svg>
+        </div>
+
+        <div id="step-scrubber-wrap"></div>
+        <div class="metrics-strip" id="graph-metrics"></div>
+        <div id="graph-chokepoints" style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"></div>
+        <div class="brand-sub" style="margin-top:10px;" data-i18n="graphHint"></div>
+      </div>
+
+      <div class="rail">
+        <div class="gemini-card">
+          <div class="sec-head" style="margin-bottom:10px;">
+            <h2 class="sec-title">
+              <span class="gemini-orb" style="width:26px;height:26px;border-radius:8px;">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5z"/></svg>
+              </span>
+              <span data-i18n="mincutHeading"></span>
+            </h2>
+            <div style="display:flex;gap:6px;">
+              <button class="m3-filter-chip ripple-host" onclick="toggleAllSim(true)" data-i18n="simAll"></button>
+              <button class="m3-filter-chip ripple-host" onclick="toggleAllSim(false)" data-i18n="simClear"></button>
+            </div>
+          </div>
+          <div id="mincut-container"></div>
+        </div>
+
+        <div class="m3-card">
+          <div class="sec-head" style="margin-bottom:10px;">
+            <h2 class="sec-title" data-i18n="pathsHeading"></h2>
+            <span class="chip sev-critical" id="active-paths-pill">0</span>
+          </div>
+          <div class="paths-list" id="paths-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: Findings -->
+  <section class="tab-panel" id="panel-findings">
+    <div class="m3-card">
+      <div id="findings-heatmap" class="risk-heatmap-wrap"></div>
+      <div class="toolbar">
+        <div class="g-search-wrap">
+          <span class="g-search-ico"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
+          <input class="g-search" id="finding-search" type="search" oninput="renderFindings()" />
+        </div>
+        <select class="g-select" id="adapter-filter" onchange="renderFindings()"></select>
+        <div id="sev-filters" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        <button class="m3-filter-chip ripple-host" id="autofix-flt" onclick="toggleAutofixFilter()" data-i18n="autofixOnly"></button>
+        <button class="m3-filter-chip active" id="asi-clear-btn" style="display:none;" onclick="clearASIFilter()"></button>
+        <div class="m3-seg" style="margin-left:auto;">
+          <button class="m3-seg-btn active ripple-host" id="view-table-btn" onclick="setFindingsView('table')" data-i18n="viewTable"></button>
+          <button class="m3-seg-btn ripple-host" id="view-cards-btn" onclick="setFindingsView('cards')" data-i18n="viewCards"></button>
+        </div>
+      </div>
+
+      <div id="findings-table-wrap" class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="colSev"></th>
+              <th data-i18n="colRule"></th>
+              <th data-i18n="colFinding"></th>
+              <th data-i18n="colLoc"></th>
+              <th data-i18n="colFix"></th>
+            </tr>
+          </thead>
+          <tbody id="findings-tbody"></tbody>
+        </table>
+      </div>
+      <div id="findings-cards-wrap" class="finding-cards" style="display:none;"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: Multi-Framework Compliance & OWASP ASI01-ASI10 Matrix -->
+  <section class="tab-panel" id="panel-owasp">
+    <div class="m3-card" style="margin-bottom:18px;">
+      <div class="sec-head">
+        <h2 class="sec-title" data-i18n="compHeading"></h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="m3-btn m3-btn-tonal ripple-host" style="height:32px;padding:0 12px;font-size:12px;" onclick="exportExecutiveBrief()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+            <span data-i18n="exportExecBrief"></span>
+          </button>
+          <button class="m3-btn m3-btn-tonal ripple-host" style="height:32px;padding:0 12px;font-size:12px;" onclick="exportComplianceMarkdown()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v12.17l3.59-3.58L17 12l-5 5-5-5 1.41-1.41L11 14.17V2h1z"/></svg>
+            <span data-i18n="exportCompMd"></span>
+          </button>
+        </div>
+      </div>
+      <div class="comp-grid" id="comp-grid"></div>
+      <div id="comp-detail"></div>
+    </div>
+    <div class="m3-card">
+      <div class="sec-head">
+        <h2 class="sec-title" data-i18n="owaspHeading"></h2>
+        <span class="brand-sub" data-i18n="owaspHint"></span>
+      </div>
+      <div class="owasp-bar-wrap" id="owasp-summary-bar"></div>
+      <div class="owasp-grid" id="owasp-grid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 8: Unified Asset Inventory & Built-in YAML Rules Explorer -->
+  <section class="tab-panel" id="panel-inventory">
+    <div class="tk-tabs" style="margin-bottom:14px;">
+      <button class="tk-tab active" id="inv-sub-assets" onclick="setInventorySub('assets')">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9h-4v4h-2v-4H9V9h4V5h2v4h4v2z"/></svg>
+        <span data-i18n="tabAssets"></span>
+      </button>
+      <button class="tk-tab" id="inv-sub-rules" onclick="setInventorySub('rules')">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+        <span data-i18n="tabRules"></span> <span class="tab-count" id="badge-rules">0</span>
+      </button>
+    </div>
+
+    <div id="inv-view-assets">
+      <div class="m3-card">
+        <div class="eco-strip" id="eco-strip"></div>
+        <div class="toolbar">
+          <div class="g-search-wrap">
+            <span class="g-search-ico"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
+            <input class="g-search" id="asset-search" type="search" oninput="renderAssets()" />
+          </div>
+          <select class="g-select" id="asset-kind-filter" onchange="renderAssets()"></select>
+          <div id="trust-filters" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="colAssetName"></th>
+                <th data-i18n="colAssetKind"></th>
+                <th data-i18n="colAdapter"></th>
+                <th data-i18n="colTrust"></th>
+                <th data-i18n="colCaps"></th>
+                <th data-i18n="colHash"></th>
+              </tr>
+            </thead>
+            <tbody id="assets-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="inv-view-rules" style="display:none;">
+      <div class="m3-card">
+        <div class="sec-head">
+          <h2 class="sec-title">
+            <svg class="ico" style="color:var(--g-blue)" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+            <span data-i18n="rulesHeading"></span>
+          </h2>
+          <button class="m3-filter-chip ripple-host" onclick="copyTextCmd('tricut rules new TRICUT-CUSTOM-001 --severity high --owasp ASI04')">
+            <span data-i18n="copyRuleScaffold"></span>
+          </button>
+        </div>
+        <div class="toolbar">
+          <div class="g-search-wrap">
+            <span class="g-search-ico"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
+            <input class="g-search" id="rules-search" type="search" oninput="renderRulesExplorer()" />
+          </div>
+          <select class="g-select" id="rules-adapter-filter" onchange="renderRulesExplorer()"></select>
+          <div id="rules-sev-filters" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+          <button class="m3-filter-chip ripple-host" id="rules-hit-btn" onclick="toggleRulesTriggeredOnly()" data-i18n="rulesHitOnly"></button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="colSev"></th>
+                <th data-i18n="colRule"></th>
+                <th data-i18n="colRuleTitle"></th>
+                <th data-i18n="colAdapter"></th>
+                <th data-i18n="colRuleStatus"></th>
+              </tr>
+            </thead>
+            <tbody id="rules-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {{if .ShowShield}}
+  <!-- TAB 4: Live Runtime Shield + Embedded LLM & A2A Security Gateway Control Deck -->
+  <section class="tab-panel" id="panel-shield">
+    <div class="prism-card" style="margin-bottom:18px;">
+      <div class="prism-card-inner aurora-spot">
+        <div class="sec-head" style="margin-bottom:6px;">
+          <h2 class="sec-title">
+            <svg class="ico" style="color:var(--g-purple)" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zm0 7.3L4.7 6.1 12 2.9l7.3 3.2L12 9.3zm-10 4.2l10 5 10-5-1.8-.9L12 16.7l-8.2-4.1-1.8.9zm0 4l10 5 10-5-1.8-.9L12 20.7l-8.2-4.1-1.8.9z"/></svg>
+            <span data-i18n="gwHeading"></span>
+          </h2>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="chip" id="gw-status-pill">STANDBY</span>
+            <button class="m3-btn m3-btn-tonal ripple-host" style="height:32px;padding:0 12px;font-size:12px;" onclick="probeGatewayLive()">
+              <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+              <span data-i18n="gwProbeBtn"></span>
+            </button>
+            {{if .LiveMode}}
+            <button class="m3-btn btn-aurora ripple-host" id="gw-toggle-btn" style="height:32px;padding:0 14px;font-size:12px;" onclick="toggleGatewayLive()">
+              <span data-i18n="gwStartBtn"></span>
+            </button>
+            {{end}}
+          </div>
+        </div>
+        <div class="brand-sub" data-i18n="gwSub"></div>
+        <div class="gw-controls">
+          <div class="gw-field">
+            <label data-i18n="gwPortLbl"></label>
+            <input id="gw-port" type="number" min="1024" max="65535" value="9091" />
+          </div>
+          <div class="gw-field">
+            <label data-i18n="gwUpstreamLbl"></label>
+            <input id="gw-upstream" type="text" value="https://api.openai.com" />
+          </div>
+          <div class="gw-field">
+            <label data-i18n="gwProtoLbl"></label>
+            <select id="gw-protocol">
+              <option value="auto">Auto</option>
+              <option value="openai">OpenAI / DeepSeek</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="a2a">A2A JSON-RPC</option>
+            </select>
+          </div>
+          <div class="gw-field">
+            <label data-i18n="gwPolicyLbl"></label>
+            <select id="gw-policy">
+              <option value="strict">Strict</option>
+              <option value="audit">Audit</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="m3-filter-chip" onclick="copyGatewayEnv()">
+              <span data-i18n="gwCopyEnv"></span>
+            </button>
+          </div>
+        </div>
+        <div class="shield-kpis" id="gw-kpis" style="margin-top:12px;margin-bottom:0;"></div>
+        <div id="gw-probe-results" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <div class="m3-card">
+      <div class="sec-head" style="margin-bottom:8px;">
+        <h2 class="sec-title">
+          <span class="live-dot" id="shield-dot"></span>
+          <span data-i18n="shieldHeading"></span>
+        </h2>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button class="m3-btn m3-btn-tonal ripple-host" style="height:32px;padding:0 12px;font-size:12px;" onclick="simulateHITLIntercept()">
+            <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+            <span data-i18n="hitlSimulateBtn"></span>
+          </button>
+          <div id="shield-filters" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        </div>
+      </div>
+      <div id="shield-chain-badge" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;"></div>
+      <div id="shield-approvals-wrap"></div>
+      <div class="shield-kpis" id="shield-kpis"></div>
+      <div id="shield-empty-hint" style="display:none;margin-bottom:14px;"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="shColTime"></th>
+              <th data-i18n="shColAction"></th>
+              <th data-i18n="shColRule"></th>
+              <th data-i18n="shColTool"></th>
+              <th data-i18n="shColReason"></th>
+            </tr>
+          </thead>
+          <tbody id="shield-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  {{end}}
+
+  <!-- TAB 5: Interactive 17-Scenario Red-Team Attack Arena -->
+  <section class="tab-panel" id="panel-redteam">
+    <div class="prism-card" style="margin-bottom:18px;">
+      <div class="prism-card-inner aurora-spot">
+        <div class="rt-hero">
+          <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+            <div class="rt-ring-box">
+              <svg viewBox="0 0 92 92">
+                <circle cx="46" cy="46" r="38" fill="none" stroke="var(--surface-container-high)" stroke-width="7"/>
+                <circle id="rt-ring-arc" cx="46" cy="46" r="38" fill="none" stroke="url(#gauge-grad-safe)" stroke-width="7" stroke-linecap="round" stroke-dasharray="238.76" stroke-dashoffset="238.76" style="transition:stroke-dashoffset 0.7s var(--ease-emphasized);"/>
+              </svg>
+              <div class="rt-ring-val">
+                <span id="rt-rate-pct" style="font-size:18px;color:var(--g-green-bright);">--</span>
+                <span id="rt-rate-frac" style="font-size:10px;color:var(--muted);">0/17</span>
+              </div>
+            </div>
+            <div>
+              <h2 class="sec-title" style="margin-bottom:4px;" data-i18n="rtHeading"></h2>
+              <div class="brand-sub" data-i18n="rtSub"></div>
+              <div id="rt-meta-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>
+            </div>
+          </div>
+          <button class="m3-btn btn-aurora ripple-host" id="rt-run-btn" onclick="runLiveRedTeam()">
+            <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span data-i18n="rtRunBtn"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="m3-card">
+      <div class="sec-head" style="margin-bottom:8px;">
+        <div id="rt-cat-filters" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        <span class="brand-sub" id="rt-summary-hint"></span>
+      </div>
+      <div class="rt-grid" id="rt-scenarios-grid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 6: Embedded Enterprise Fleet Hub & Shadow MCP Control Plane -->
+  <section class="tab-panel" id="panel-hub">
+    <div class="hub-hero-row">
+      <div class="prism-card">
+        <div class="prism-card-inner aurora-spot" style="display:flex;align-items:center;gap:18px;height:100%;">
+          <div class="rt-ring-box" style="width:104px;height:104px;">
+            <svg viewBox="0 0 104 104" style="width:104px;height:104px;">
+              <circle cx="52" cy="52" r="43" fill="none" stroke="var(--surface-container-high)" stroke-width="8"/>
+              <circle id="uhub-ring" cx="52" cy="52" r="43" fill="none" stroke="url(#gauge-grad-safe)" stroke-width="8" stroke-linecap="round" stroke-dasharray="270.18" stroke-dashoffset="270.18" style="transition:stroke-dashoffset 0.7s var(--ease-emphasized);"/>
+            </svg>
+            <div class="rt-ring-val">
+              <span id="uhub-avg" style="font-size:26px;">--</span>
+              <span style="font-size:10px;color:var(--muted);" data-i18n="hubAvgLbl"></span>
+            </div>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:15px;" data-i18n="hubDistTitle"></strong>
+              <span class="chip sev-ok" id="uhub-sse-pill" style="font-size:10.5px;">● Live SSE</span>
+            </div>
+            <div class="hub-dist-legend" id="uhub-dist-legend"></div>
+            <div class="hub-dist-bar" id="uhub-dist-bar"></div>
+          </div>
+        </div>
+      </div>
+      <div class="uc-grid-4" id="uhub-kpis"></div>
+    </div>
+
+    <div class="uc-grid-2" style="margin-bottom:16px;">
+      <div class="m3-card aurora-spot">
+        <div class="sec-head" style="margin-bottom:10px;">
+          <h2 class="sec-title" data-i18n="hubFleetTitle"></h2>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <input class="g-search" style="max-width:170px;height:32px;padding-left:12px;" id="uhub-node-search" oninput="renderUnifiedHub()" />
+            <button class="m3-filter-chip" style="height:30px;font-size:11.5px;" onclick="exportHubCSV()" title="Export Fleet Posture CSV">CSV</button>
+            {{if .LiveMode}}<a class="m3-filter-chip" style="height:30px;font-size:11.5px;text-decoration:none;display:inline-flex;align-items:center;" href="/metrics" target="_blank" rel="noopener">/metrics</a>{{end}}
+          </div>
+        </div>
+        <div class="hub-tbl-scroll">
+          <table>
+            <thead><tr id="uhub-th-fleet"></tr></thead>
+            <tbody id="uhub-tb-fleet"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="m3-card aurora-spot">
+        <div class="sec-head" style="margin-bottom:10px;">
+          <h2 class="sec-title" data-i18n="hubMcpTitle"></h2>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button class="m3-filter-chip" id="uhub-untrusted-btn" onclick="toggleHubUntrusted()" data-i18n="hubUntrusted"></button>
+            <input class="g-search" style="max-width:155px;height:32px;padding-left:12px;" id="uhub-mcp-search" oninput="renderUnifiedHub()" />
+          </div>
+        </div>
+        <div class="hub-tbl-scroll">
+          <table>
+            <thead><tr id="uhub-th-mcp"></tr></thead>
+            <tbody id="uhub-tb-mcp"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="m3-card aurora-spot">
+      <div class="sec-head" style="margin-bottom:10px;">
+        <h2 class="sec-title" data-i18n="hubEventsTitle"></h2>
+        <button class="m3-filter-chip" onclick="copyHubPushCmd()">
+          <span data-i18n="hubCopyPush"></span>
+        </button>
+      </div>
+      <div class="hub-tbl-scroll">
+        <table>
+          <thead><tr id="uhub-th-events"></tr></thead>
+          <tbody id="uhub-tb-events"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 7: Unified Supply-Chain & Hardening Toolkit (AI-BOM · Policy-Gen · OS Sandbox · Doctor & Lockfile) -->
+  <section class="tab-panel" id="panel-toolkit">
+    <div class="m3-card aurora-spot">
+      <div class="sec-head" style="margin-bottom:12px;">
+        <div>
+          <h2 class="sec-title" data-i18n="tkHeading"></h2>
+          <div class="brand-sub" data-i18n="tkSub"></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="tk-actions"></div>
+      </div>
+      <div class="tk-tabs" id="tk-tabs">
+        <button class="tk-tab active" data-tk="bom" onclick="selectToolkitTab('bom')">
+          <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16zm-9-11.73L18.6 8 12 11.73 5.4 8 12 4.27zM5 10.1l6 3.43v6.2L5 16.3v-6.2zm8 9.63v-6.2l6-3.43v6.2l-6 3.43z"/></svg>
+          <span data-i18n="tkBom"></span>
+        </button>
+        <button class="tk-tab" data-tk="policy" onclick="selectToolkitTab('policy')">
+          <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+          <span data-i18n="tkPolicy"></span>
+        </button>
+        <button class="tk-tab" data-tk="sandbox" onclick="selectToolkitTab('sandbox')">
+          <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zm0 11.5L4.5 9.8 2 11l10 5 10-5-2.5-1.2L12 13.5zm0 4L4.5 13.8 2 15l10 5 10-5-2.5-1.2L12 17.5z"/></svg>
+          <span data-i18n="tkSandbox"></span>
+        </button>
+        <button class="tk-tab" data-tk="doctor" onclick="selectToolkitTab('doctor')">
+          <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 10h-4v4h-4v-4H6v-4h4V5h4v4h4v4z"/></svg>
+          <span data-i18n="tkDoctor"></span>
+        </button>
+        <button class="tk-tab" data-tk="probe" onclick="selectToolkitTab('probe')">
+          <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 18a8 8 0 118-8 8 8 0 01-8 8zm0-13a5 5 0 105 5 5 5 0 00-5-5zm0 7a2 2 0 112-2 2 2 0 01-2 2z"/></svg>
+          <span data-i18n="tkProbe"></span>
+        </button>
+        <button class="tk-tab" data-tk="attest" onclick="selectToolkitTab('attest')">
+          <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1 15l-4-4 1.41-1.41L11 13.17l5.59-5.59L18 9l-7 7z"/></svg>
+          <span data-i18n="tkAttest"></span>
+        </button>
+      </div>
+      <div id="tk-body"></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<!-- Material 3 Floating Side Sheet -->
+<div class="scrim" id="scrim" onclick="closeDrawer()"></div>
+<aside class="sheet" id="sheet" aria-hidden="true" inert onclick="event.stopPropagation()">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+    <div id="drawer-pill"></div>
+    <button class="m3-icon-btn ripple-host" onclick="closeDrawer()" aria-label="Close Details Drawer">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+    </button>
+  </div>
+  <h3 id="drawer-title" style="margin:14px 0 8px;font-size:19px;font-weight:700;line-height:1.35;"></h3>
+  <div id="drawer-sub" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+  <div id="drawer-body"></div>
+</aside>
+
+<!-- Material 3 Modal Dialog -->
+<div class="dialog-wrap" id="dialog-wrap" aria-hidden="true" inert onclick="if(event.target===this) closeDialog()">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <div class="dialog-head">
+      <h3 id="dialog-title" style="margin:0;font-size:18px;font-weight:700;"></h3>
+      <button class="m3-icon-btn ripple-host" onclick="closeDialog()" aria-label="Close Modal Dialog">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
+    </div>
+    <div id="dialog-body" class="dialog-body"></div>
+    <div class="dialog-actions" id="dialog-actions"></div>
+  </div>
+</div>
+
+<!-- Linear-Style ⌘K Global Command Palette -->
+<div class="cmdk-wrap" id="cmdk-wrap" aria-hidden="true" inert onclick="if(event.target===this) closeCmdK()">
+  <div class="cmdk-modal" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="cmdk-head">
+      <svg class="ico" style="color:var(--g-blue)" aria-hidden="true" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      <input class="cmdk-input" id="cmdk-input" type="text" autocomplete="off" oninput="renderCmdKList()" onkeydown="handleCmdKKey(event)" />
+      <span class="cmdk-kbd">ESC</span>
+    </div>
+    <div class="cmdk-list" id="cmdk-list"></div>
+    <div class="cmdk-foot">
+      <span>↑↓ Navigate · ↵ Select · ESC Close</span>
+      <span>Tricut Command Palette</span>
+    </div>
+  </div>
+</div>
+
+<div class="snackbar" id="snackbar"></div>
+
+<script>

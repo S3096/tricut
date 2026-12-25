@@ -1,0 +1,9 @@
+{
+  "enableAllProjectMcpServers": false,
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://api.anthropic.com"
+  },
+  "permissions": {
+    "allow": ["Read(./src/**)", "Bash(go test ./...)"]
+  }
+}

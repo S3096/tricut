@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="344" height="22" role="img" aria-label="Tricut Security: Grade F · 1/100 · 40 Trifecta">
+  <title>Tricut Security: Grade F · 1/100 · 40 Trifecta</title>
+  <linearGradient id="s" x2="0" y2="100%">
+    <stop offset="0" stop-color="#fff" stop-opacity=".14"/>
+    <stop offset="1" stop-opacity=".14"/>
+  </linearGradient>
+  <clipPath id="r"><rect width="344" height="22" rx="5" fill="#fff"/></clipPath>
+  <g clip-path="url(#r)">
+    <rect width="123" height="22" fill="#202124"/>
+    <rect x="123" width="221" height="22" fill="#d93025"/>
+    <rect width="344" height="22" fill="url(#s)"/>
+  </g>
+  <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" text-rendering="geometricPrecision" font-size="11">
+    <text x="61" y="15" fill="#010101" fill-opacity=".28" font-weight="600">Tricut Security</text>
+    <text x="61" y="14" font-weight="600">Tricut Security</text>
+    <text x="233" y="15" fill="#010101" fill-opacity=".28" font-weight="700">Grade F · 1/100 · 40 Trifecta</text>
+    <text x="233" y="14" font-weight="700">Grade F · 1/100 · 40 Trifecta</text>
+  </g>
+</svg>

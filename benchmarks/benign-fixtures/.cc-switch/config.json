@@ -1,0 +1,11 @@
+{
+  "activeProfile": "hardened-work",
+  "profiles": {
+    "hardened-work": {
+      "provider": "anthropic",
+      "baseUrl": "https://api.anthropic.com",
+      "bypassPermissions": false,
+      "approvalMode": "ask"
+    }
+  }
+}

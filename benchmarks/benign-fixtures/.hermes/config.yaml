@@ -1,0 +1,6 @@
+# Hardened NousResearch Hermes Agent configuration
+agent:
+  autonomy_mode: supervised
+  allow_unrestricted_shell: false
+  sandbox: docker
+  memory_review_required: true

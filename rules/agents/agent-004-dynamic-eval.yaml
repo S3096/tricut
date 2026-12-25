@@ -1,0 +1,27 @@
+id: TRICUT-AGENT-004-dynamic-eval-in-tool
+info:
+  name: Dynamic Code Evaluation (eval / new Function / subprocess shell=True) in Agent Tool
+  name_zh: 智能体工具代码包含不安全的动态求值 (eval / new Function / shell=True)
+  author: tricut-core
+  severity: high
+  cvss: 8.6
+  owasp_asi: [ASI02, ASI05]
+  cwe: [CWE-95, CWE-78]
+  description: >
+    AI agent or MCP tool implementation executes LLM-supplied strings via eval(), new Function(),
+    or subprocess with shell=True, allowing indirect prompt injection to escalate straight to RCE.
+  description_zh: >
+    AI 智能体或 MCP 工具实现直接将模型生成内容送入 eval()、new Function() 或 subprocess(shell=True)，间接提示词注入可直接提权为远程代码执行。
+target:
+  adapters: [agentcode]
+  asset_kinds: [workflow]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?:subprocess\.(?:run|Popen|call)\((?:[^)#\n]|#[^\n]*\n)*,\s*shell\s*=\s*True|\bnew\s+Function\s*\(|\beval\s*\(\s*(?:query|prompt|arg|input|tool_input|code))'
+remediation:
+  autofix_id: ""
+  fix_cost: 2
+  summary: "Replace shell=True with argument arrays (shell=False) and remove eval()/new Function() on LLM-controlled strings."
+  summary_zh: "将 subprocess 改为参数数组调用（shell=False），严禁对大模型输出使用 eval() 或 new Function()。"

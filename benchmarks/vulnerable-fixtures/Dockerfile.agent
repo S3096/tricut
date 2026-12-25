@@ -1,0 +1,5 @@
+FROM python:3.12-slim
+LABEL purpose="mcp-agent-runner"
+USER root
+WORKDIR /app
+CMD ["python3", "server.py"]

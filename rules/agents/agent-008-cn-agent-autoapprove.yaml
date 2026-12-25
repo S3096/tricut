@@ -1,0 +1,35 @@
+id: TRICUT-AGENT-008-cn-agent-autoapprove
+info:
+  name: WorkBuddy / CodeBuddy / Qwen / Qoder / Kimi Unsafe Auto-Approve or Sandbox Bypass
+  name_zh: 国产 AI 智能体（WorkBuddy / CodeBuddy / Qwen / Qoder / Kimi）开启免确认自动放行或关闭沙箱
+  author: tricut-core
+  severity: high
+  cvss: 8.2
+  owasp_asi: [ASI02, ASI09]
+  cwe: [CWE-250]
+  description: >
+    Chinese AI coding/workplace agent configuration (WorkBuddy, CodeBuddy, Qwen Code, Qoder, or
+    Kimi Code CLI) enables blanket auto-approval (`autoApprove: true`, `yoloMode: true`,
+    `approvalMode: "yolo"`, `alwaysAllow: ["*"]`) or disables sandbox isolation, permitting
+    hijacked prompts to execute privileged actions without human confirmation.
+  description_zh: >
+    WorkBuddy、CodeBuddy、Qwen Code、Qoder 或 Kimi Code CLI 配置了全局免确认自动放行（如 `autoApprove: true`、`yoloMode: true`、`approvalMode: "yolo"`、`alwaysAllow: ["*"]`）或关闭了沙箱隔离，导致被注入的提示词可绕过人工审批静默执行高危操作。
+target:
+  adapters: [cn-agents]
+  asset_kinds: [config, mcp_server]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '"(?:autoApprove|auto_approve|yoloMode|yolo)"\s*:\s*true'
+    - type: regex
+      pattern: '"approvalMode"\s*:\s*"(?:yolo|never|auto_all)"'
+    - type: regex
+      pattern: '"sandbox"\s*:\s*false'
+    - type: regex
+      pattern: '"alwaysAllow"\s*:\s*\[\s*"\*"\s*\]'
+remediation:
+  autofix_id: ide-disable-wildcard-approve
+  fix_cost: 1
+  summary: Disable yolo/autoApprove modes, remove wildcard "*" from alwaysAllow, and keep sandbox isolation enabled.
+  summary_zh: 关闭 yolo / autoApprove 全局自动放行，移除 alwaysAllow 通配符并保持沙箱隔离开启。

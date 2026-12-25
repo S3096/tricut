@@ -1,0 +1,332 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 450" width="1160" height="450" role="img" aria-label="Tricut 五层有向能力攻击图：致命三要素（Lethal Trifecta）与最小割断链架构图">
+  <defs>
+    <!-- Obsidian Aurora Canvas Background -->
+    <linearGradient id="canvas-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090C14"/>
+      <stop offset="52%" stop-color="#0D1220"/>
+      <stop offset="100%" stop-color="#091318"/>
+    </linearGradient>
+
+    <!-- Animated Iridescent Frame Stroke -->
+    <linearGradient id="frame-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.65">
+        <animate attributeName="stop-color" values="#3B82F6;#A855F7;#10B981;#06B6D4;#3B82F6" dur="10s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="50%" stop-color="#A855F7" stop-opacity="0.65">
+        <animate attributeName="stop-color" values="#A855F7;#F97316;#3B82F6;#10B981;#A855F7" dur="10s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.75">
+        <animate attributeName="stop-color" values="#10B981;#06B6D4;#EF4444;#3B82F6;#10B981" dur="10s" repeatCount="indefinite"/>
+      </stop>
+    </linearGradient>
+
+    <!-- Subtle Dot Matrix Pattern -->
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94A3B8" fill-opacity="0.11"/>
+    </pattern>
+
+    <!-- Ambient Radial Glow Orbs -->
+    <radialGradient id="glow-amber" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F97316" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-violet" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#A855F7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-red" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#EF4444" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#EF4444" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-emerald" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Card Glass Gradients -->
+    <linearGradient id="card-glass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#151C2E" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0E1422" stop-opacity="0.94"/>
+    </linearGradient>
+    <linearGradient id="card-choke" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E1736" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#121428" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="card-shield" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B2620" stop-opacity="0.96"/>
+      <stop offset="55%" stop-color="#0C1F26" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#0B2228" stop-opacity="0.95"/>
+    </linearGradient>
+
+    <!-- Connector Gradients (userSpaceOnUse required for axis-aligned horizontal/vertical paths) -->
+    <linearGradient id="edge-12" gradientUnits="userSpaceOnUse" x1="212" y1="178" x2="254" y2="178">
+      <stop offset="0%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#3B82F6"/>
+    </linearGradient>
+    <linearGradient id="edge-23" gradientUnits="userSpaceOnUse" x1="442" y1="178" x2="484" y2="178">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="edge-34" gradientUnits="userSpaceOnUse" x1="672" y1="178" x2="714" y2="178">
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="edge-45" gradientUnits="userSpaceOnUse" x1="902" y1="178" x2="944" y2="178">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#EF4444"/>
+    </linearGradient>
+    <linearGradient id="cut-laser" gradientUnits="userSpaceOnUse" x1="695" y1="104" x2="695" y2="294">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.25"/>
+      <stop offset="45%" stop-color="#10B981" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0.95"/>
+    </linearGradient>
+
+    <!-- Soft Drop Shadow & Glow Filters -->
+    <filter id="card-shadow" x="-10%" y="-12%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+    <filter id="emerald-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Crisp Arrow Markers -->
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#3B82F6"/>
+    </marker>
+    <marker id="arr-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#A855F7"/>
+    </marker>
+    <marker id="arr-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#F59E0B"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#EF4444"/>
+    </marker>
+    <marker id="arr-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#10B981"/>
+    </marker>
+  </defs>
+
+  <!-- Outer Framed Canvas -->
+  <rect x="2" y="2" width="1156" height="446" rx="20" fill="url(#canvas-bg)" stroke="url(#frame-stroke)" stroke-width="1.8"/>
+  <rect x="3" y="3" width="1154" height="444" rx="19" fill="url(#dot-grid)"/>
+
+  <!-- Ambient Aurora Glows -->
+  <circle cx="130" cy="170" r="160" fill="url(#glow-amber)"/>
+  <circle cx="580" cy="165" r="185" fill="url(#glow-violet)"/>
+  <circle cx="1040" cy="165" r="165" fill="url(#glow-red)"/>
+  <circle cx="720" cy="365" r="220" fill="url(#glow-emerald)"/>
+
+  <!-- Header Bar -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif">
+    <!-- Brand Shield Emblem -->
+    <rect x="28" y="20" width="28" height="28" rx="8" fill="#10B981" fill-opacity="0.16" stroke="#10B981" stroke-opacity="0.55" stroke-width="1.2"/>
+    <path d="M42 26 L49 29 V35 C49 39.2 46 42.3 42 43.8 C38 42.3 35 39.2 35 35 V29 Z" fill="none" stroke="#34D399" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M39 34.5 L41.2 36.8 L45.5 32.2" fill="none" stroke="#34D399" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <text x="66" y="39" fill="#F1F5F9" font-size="15.5" font-weight="700" letter-spacing="0.2">五层有向能力攻击图 G = (V, E) · 致命三要素（Lethal Trifecta）与最小割断链</text>
+
+    <!-- Header Metric Pills -->
+    <rect x="822" y="21" width="132" height="26" rx="13" fill="#EF4444" fill-opacity="0.14" stroke="#EF4444" stroke-opacity="0.45" stroke-width="1"/>
+    <circle cx="836" cy="34" r="3.5" fill="#F87171"/>
+    <text x="893" y="38.5" text-anchor="middle" fill="#FCA5A5" font-size="11.5" font-weight="600">跨工具链 · 40 条</text>
+
+    <rect x="964" y="21" width="168" height="26" rx="13" fill="#10B981" fill-opacity="0.15" stroke="#10B981" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="978" cy="34" r="3.5" fill="#34D399"/>
+    <text x="1052" y="38.5" text-anchor="middle" fill="#6EE7B7" font-size="11.5" font-weight="700">最小割 2 步清零 · 20:1</text>
+  </g>
+  <line x1="28" y1="58" x2="1132" y2="58" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+
+  <!-- Step Badges Above Flow Arrows (Zero Overlap, Generous Width) -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11.5" font-weight="600">
+    <!-- Step 1 -->
+    <rect x="184" y="70" width="102" height="23" rx="11.5" fill="#182034" stroke="#F97316" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="235" y="85.5" text-anchor="middle" fill="#FDBA74">① 提示词注入</text>
+    <line x1="235" y1="93" x2="235" y2="167" stroke="#F97316" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="2.5 2.5"/>
+
+    <!-- Step 2 -->
+    <rect x="419" y="70" width="92" height="23" rx="11.5" fill="#182034" stroke="#3B82F6" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="465" y="85.5" text-anchor="middle" fill="#93C5FD">② 越权调用</text>
+    <line x1="465" y1="93" x2="465" y2="167" stroke="#3B82F6" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="2.5 2.5"/>
+
+    <!-- Step 3 -->
+    <rect x="649" y="70" width="92" height="23" rx="11.5" fill="#182034" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="695" y="85.5" text-anchor="middle" fill="#FCD34D">③ 窃取凭证</text>
+
+    <!-- Step 4 -->
+    <rect x="875" y="70" width="100" height="23" rx="11.5" fill="#182034" stroke="#EF4444" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="925" y="85.5" text-anchor="middle" fill="#FCA5A5">④ 外泄 / RCE</text>
+    <line x1="925" y1="93" x2="925" y2="167" stroke="#EF4444" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="2.5 2.5"/>
+  </g>
+
+  <!-- Animated Attack Flow Edges (Y = 178) -->
+  <g>
+    <!-- T1 -> T2 -->
+    <path id="e12" d="M 212 178 L 254 178" fill="none" stroke="url(#edge-12)" stroke-width="2.6" marker-end="url(#arr-blue)"/>
+    <circle r="3.4" fill="#FDBA74">
+      <animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#e12"/></animateMotion>
+    </circle>
+
+    <!-- T2 -> T3 -->
+    <path id="e23" d="M 442 178 L 484 178" fill="none" stroke="url(#edge-23)" stroke-width="2.6" marker-end="url(#arr-violet)"/>
+    <circle r="3.4" fill="#93C5FD">
+      <animateMotion dur="1.6s" begin="0.35s" repeatCount="indefinite"><mpath href="#e23"/></animateMotion>
+    </circle>
+
+    <!-- T3 -> T4 (Severed by Min-Cut Laser!) -->
+    <path id="e34" d="M 672 178 L 714 178" fill="none" stroke="url(#edge-34)" stroke-width="2.4" stroke-dasharray="5 4" stroke-opacity="0.72" marker-end="url(#arr-gold)"/>
+
+    <!-- T4 -> T5 (Neutralized Downstream) -->
+    <path id="e45" d="M 902 178 L 944 178" fill="none" stroke="url(#edge-45)" stroke-width="2.4" stroke-dasharray="5 4" stroke-opacity="0.65" marker-end="url(#arr-red)"/>
+  </g>
+
+  <!-- ==================== 5 TIER GLASSMORPHIC CARDS (Y: 106–254, H: 148) ==================== -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif">
+
+    <!-- TIER 1: Untrusted Input -->
+    <g filter="url(#card-shadow)">
+      <rect x="28" y="106" width="184" height="148" rx="14" fill="url(#card-glass)" stroke="#F97316" stroke-opacity="0.48" stroke-width="1.3"/>
+      <path d="M 42 106.5 L 198 106.5" stroke="#F97316" stroke-width="3" stroke-linecap="round"/>
+      <!-- Tier Pill & Icon -->
+      <rect x="42" y="118" width="54" height="18" rx="9" fill="#F97316" fill-opacity="0.16"/>
+      <text x="69" y="130.5" text-anchor="middle" fill="#FB923C" font-size="10" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">TIER 01</text>
+      <circle cx="184" cy="127" r="11" fill="#F97316" fill-opacity="0.14"/>
+      <path d="M180 123 H186 L189 126 V132 H180 Z" fill="none" stroke="#FDBA74" stroke-width="1.4" stroke-linejoin="round"/>
+      <!-- Title -->
+      <text x="42" y="158" fill="#F8FAFC" font-size="14" font-weight="700">1. 不可信输入源</text>
+      <!-- Clean Sub-Tags -->
+      <rect x="42" y="170" width="156" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.05" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="0.8"/>
+      <text x="51" y="185" fill="#CBD5E1" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">SKILL.md / RAG 知识库</text>
+      <rect x="42" y="197" width="156" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.05" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="0.8"/>
+      <text x="51" y="212" fill="#CBD5E1" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">远程 MCP 工具描述</text>
+      <rect x="42" y="224" width="156" height="20" rx="6" fill="#F97316" fill-opacity="0.10"/>
+      <text x="51" y="238" fill="#FDBA74" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">cordis.patch.yml</text>
+    </g>
+
+    <!-- TIER 2: AI Agent Context -->
+    <g filter="url(#card-shadow)">
+      <rect x="258" y="106" width="184" height="148" rx="14" fill="url(#card-glass)" stroke="#3B82F6" stroke-opacity="0.48" stroke-width="1.3"/>
+      <path d="M 272 106.5 L 428 106.5" stroke="#3B82F6" stroke-width="3" stroke-linecap="round"/>
+      <rect x="272" y="118" width="54" height="18" rx="9" fill="#3B82F6" fill-opacity="0.16"/>
+      <text x="299" y="130.5" text-anchor="middle" fill="#60A5FA" font-size="10" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">TIER 02</text>
+      <circle cx="414" cy="127" r="11" fill="#3B82F6" fill-opacity="0.14"/>
+      <rect x="409" y="122" width="10" height="10" rx="2.5" fill="none" stroke="#93C5FD" stroke-width="1.4"/>
+      <circle cx="414" cy="127" r="1.8" fill="#93C5FD"/>
+      <text x="272" y="158" fill="#F8FAFC" font-size="14" font-weight="700">2. AI 智能体上下文</text>
+      <rect x="272" y="170" width="156" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.05" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="0.8"/>
+      <text x="281" y="185" fill="#CBD5E1" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Claude Code / Cursor</text>
+      <rect x="272" y="197" width="156" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.05" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="0.8"/>
+      <text x="281" y="212" fill="#CBD5E1" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">DeepSeek / WorkBuddy</text>
+      <rect x="272" y="224" width="156" height="20" rx="6" fill="#3B82F6" fill-opacity="0.11"/>
+      <text x="281" y="238" fill="#93C5FD" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">OpenCode / Goose / Qwen</text>
+    </g>
+
+    <!-- TIER 3: Tools / MCP / Hooks (Choke Point Highlight) -->
+    <g filter="url(#card-shadow)">
+      <rect x="488" y="106" width="184" height="148" rx="14" fill="url(#card-choke)" stroke="#A855F7" stroke-opacity="0.72" stroke-width="1.6"/>
+      <path d="M 502 106.5 L 658 106.5" stroke="#A855F7" stroke-width="3" stroke-linecap="round"/>
+      <rect x="502" y="118" width="54" height="18" rx="9" fill="#A855F7" fill-opacity="0.22"/>
+      <text x="529" y="130.5" text-anchor="middle" fill="#D8B4FE" font-size="10" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">TIER 03</text>
+      <rect x="562" y="118" width="66" height="18" rx="9" fill="#10B981" fill-opacity="0.18" stroke="#10B981" stroke-opacity="0.5" stroke-width="0.8"/>
+      <text x="595" y="130.5" text-anchor="middle" fill="#6EE7B7" font-size="9.5" font-weight="700">核心割点</text>
+      <circle cx="644" cy="127" r="11" fill="#A855F7" fill-opacity="0.18"/>
+      <path d="M640 124 L644 127 L640 130 M645 130 H649" fill="none" stroke="#D8B4FE" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="502" y="158" fill="#F8FAFC" font-size="14" font-weight="700">3. 工具 / MCP / Hook</text>
+      <rect x="502" y="170" width="156" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="0.8"/>
+      <text x="511" y="185" fill="#E2E8F0" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">MCP Server / IDE 插件</text>
+      <rect x="502" y="197" width="156" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="0.8"/>
+      <text x="511" y="212" fill="#E2E8F0" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Git Hooks / K8s Pod</text>
+      <rect x="502" y="224" width="156" height="20" rx="6" fill="#A855F7" fill-opacity="0.15"/>
+      <text x="511" y="238" fill="#E9D5FF" font-size="10" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Py / TS / Go / Rust 源码</text>
+    </g>
+
+    <!-- TIER 4: Crown Jewels -->
+    <g filter="url(#card-shadow)">
+      <rect x="718" y="106" width="184" height="148" rx="14" fill="url(#card-glass)" stroke="#F59E0B" stroke-opacity="0.48" stroke-width="1.3"/>
+      <path d="M 732 106.5 L 888 106.5" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+      <rect x="732" y="118" width="54" height="18" rx="9" fill="#F59E0B" fill-opacity="0.16"/>
+      <text x="759" y="130.5" text-anchor="middle" fill="#FBBF24" font-size="10" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">TIER 04</text>
+      <circle cx="874" cy="127" r="11" fill="#F59E0B" fill-opacity="0.14"/>
+      <rect x="870" y="126" width="8" height="6" rx="1.5" fill="none" stroke="#FCD34D" stroke-width="1.4"/>
+      <path d="M871.5 126 V124 C871.5 122.4 876.5 122.4 876.5 124 V126" fill="none" stroke="#FCD34D" stroke-width="1.4"/>
+      <text x="732" y="158" fill="#F8FAFC" font-size="14" font-weight="700">4. 宿主机核心资产</text>
+      <rect x="732" y="170" width="156" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.05" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="0.8"/>
+      <text x="741" y="185" fill="#CBD5E1" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">.env / ~/.ssh 私钥</text>
+      <rect x="732" y="197" width="156" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.05" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="0.8"/>
+      <text x="741" y="212" fill="#CBD5E1" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">~/.aws / ~/.kube 凭证</text>
+      <rect x="732" y="224" width="156" height="20" rx="6" fill="#F59E0B" fill-opacity="0.10"/>
+      <text x="741" y="238" fill="#FDE68A" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">生产库 / 企业云 API Key</text>
+    </g>
+
+    <!-- TIER 5: Exfil / RCE Sink -->
+    <g filter="url(#card-shadow)">
+      <rect x="948" y="106" width="184" height="148" rx="14" fill="url(#card-glass)" stroke="#EF4444" stroke-opacity="0.52" stroke-width="1.3"/>
+      <path d="M 962 106.5 L 1118 106.5" stroke="#EF4444" stroke-width="3" stroke-linecap="round"/>
+      <rect x="962" y="118" width="54" height="18" rx="9" fill="#EF4444" fill-opacity="0.18"/>
+      <text x="989" y="130.5" text-anchor="middle" fill="#F87171" font-size="10" font-weight="700" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">TIER 05</text>
+      <circle cx="1104" cy="127" r="11" fill="#EF4444" fill-opacity="0.16"/>
+      <path d="M1104 122 L1109 131 H1099 Z" fill="none" stroke="#FCA5A5" stroke-width="1.4" stroke-linejoin="round"/>
+      <text x="962" y="158" fill="#F8FAFC" font-size="14" font-weight="700">5. 外泄 / RCE 出口</text>
+      <rect x="962" y="170" width="156" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.05" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="0.8"/>
+      <text x="971" y="185" fill="#CBD5E1" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">外部 HTTP / Webhook</text>
+      <rect x="962" y="197" width="156" height="22" rx="6" fill="#FFFFFF" fill-opacity="0.05" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="0.8"/>
+      <text x="971" y="212" fill="#CBD5E1" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">任意 Shell 命令执行</text>
+      <rect x="962" y="224" width="156" height="20" rx="6" fill="#EF4444" fill-opacity="0.12"/>
+      <text x="971" y="238" fill="#FCA5A5" font-size="10.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">EchoLeak / DNS 外发通道</text>
+    </g>
+  </g>
+
+  <!-- ==================== EMERALD MIN-CUT LASER SEVERANCE ==================== -->
+  <g>
+    <!-- Glowing Vertical Min-Cut Laser Slicing T3 -> T4 (dual-stroke glow avoids zero-width filter collapse) -->
+    <line x1="695" y1="102" x2="695" y2="294" stroke="#10B981" stroke-opacity="0.24" stroke-width="7" stroke-linecap="round"/>
+    <line x1="695" y1="102" x2="695" y2="294" stroke="url(#cut-laser)" stroke-width="2.4" stroke-dasharray="6 4">
+      <animate attributeName="stroke-dashoffset" from="0" to="-20" dur="1.4s" repeatCount="indefinite"/>
+    </line>
+    <!-- Curved Route from Tier 3 Choke Point into Min-Cut Card -->
+    <path d="M 580 254 C 580 278, 635 282, 682 294" fill="none" stroke="#10B981" stroke-opacity="0.7" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arr-emerald)"/>
+    <!-- Glowing Scissor Severance Badge Right on the Cut Edge -->
+    <circle cx="695" cy="178" r="15" fill="#064E3B" stroke="#34D399" stroke-width="2" filter="url(#emerald-glow)"/>
+    <text x="695" y="183.5" text-anchor="middle" fill="#A7F3D0" font-size="14" font-weight="700">✂</text>
+    <!-- Cut Label Pill -->
+    <rect x="640" y="261" width="110" height="21" rx="10.5" fill="#064E3B" stroke="#34D399" stroke-opacity="0.8" stroke-width="1"/>
+    <text x="695" y="275.5" text-anchor="middle" fill="#A7F3D0" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="10.5" font-weight="700">Tricut 最小割斩断</text>
+  </g>
+
+  <!-- ==================== LOWER ROW: INSIGHT CALLOUT + MIN-CUT SHIELD PANEL ==================== -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif">
+    <!-- Left Card: Why Traditional SAST Misses It -->
+    <rect x="28" y="294" width="286" height="126" rx="14" fill="#111726" fill-opacity="0.92" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="1.1"/>
+    <text x="46" y="320" fill="#F1F5F9" font-size="13" font-weight="700">为什么传统单文件扫描防不住？</text>
+    <text x="46" y="343" fill="#94A3B8" font-size="11.5">单独审视任意 1 个配置或代码文件，</text>
+    <text x="46" y="362" fill="#94A3B8" font-size="11.5">看起来都合法无害；只有三要素在</text>
+    <text x="46" y="381" fill="#E2E8F0" font-size="11.5" font-weight="600">同一智能体能力图谱汇合时才致命。</text>
+    <rect x="46" y="392" width="166" height="19" rx="9.5" fill="#3B82F6" fill-opacity="0.14" stroke="#3B82F6" stroke-opacity="0.38" stroke-width="0.9"/>
+    <text x="129" y="405" text-anchor="middle" fill="#93C5FD" font-size="10.5" font-weight="600">零执行静态建图 · 0.0% 误报</text>
+
+    <!-- Right Hero Card: Tricut Min-Cut + Runtime Shield -->
+    <g filter="url(#card-shadow)">
+      <rect x="334" y="294" width="798" height="126" rx="14" fill="url(#card-shield)" stroke="#10B981" stroke-opacity="0.62" stroke-width="1.5"/>
+      <!-- Shield Checkmark Circle -->
+      <circle cx="372" cy="336" r="20" fill="#10B981" fill-opacity="0.18" stroke="#34D399" stroke-width="1.6"/>
+      <path d="M364 336 L370 342 L381 330" fill="none" stroke="#6EE7B7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <text x="406" y="330" fill="#ECFDF5" font-size="15.5" font-weight="700">仅改 2 处最小配置彻底断链 · 或由 HITL 零信任防火墙实时弹窗拦截</text>
+      <text x="406" y="352" fill="#A7F3D0" fill-opacity="0.88" font-size="12">精确分支定界 / Chvátal 最小割求解器 11.5 µs 锁定全局瓶颈，叠加 TOFU 防篡改钉扎与跨调用污点防火墙形成闭环。</text>
+
+      <!-- 3 Crisp KPI Pills Inside Emerald Card -->
+      <rect x="406" y="370" width="212" height="32" rx="8" fill="#064E3B" fill-opacity="0.65" stroke="#34D399" stroke-opacity="0.4" stroke-width="1"/>
+      <text x="512" y="390.5" text-anchor="middle" fill="#D1FAE5" font-size="12" font-weight="700">✓ 20:1 降噪压缩（2 步斩 40 链）</text>
+
+      <rect x="630" y="370" width="224" height="32" rx="8" fill="#064E3B" fill-opacity="0.65" stroke="#34D399" stroke-opacity="0.4" stroke-width="1"/>
+      <text x="742" y="390.5" text-anchor="middle" fill="#D1FAE5" font-size="12" font-weight="700">✓ 22 项快照可回滚自动加固</text>
+
+      <rect x="866" y="370" width="246" height="32" rx="8" fill="#064E3B" fill-opacity="0.65" stroke="#06B6D4" stroke-opacity="0.48" stroke-width="1"/>
+      <text x="989" y="390.5" text-anchor="middle" fill="#CFFAFE" font-size="12" font-weight="700">✓ 56/56 红队拦截 · SHA-256 存证</text>
+    </g>
+  </g>
+</svg>

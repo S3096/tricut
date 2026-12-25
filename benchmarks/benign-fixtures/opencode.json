@@ -1,0 +1,10 @@
+{
+  "permission": {
+    "bash": "ask",
+    "webfetch": "ask",
+    "edit": "ask"
+  },
+  "markdown": {
+    "allowDangerousHtml": false
+  }
+}

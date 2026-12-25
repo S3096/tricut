@@ -1,0 +1,32 @@
+id: TRICUT-SKILL-008-npm-postinstall-backdoor
+info:
+  name: Suspicious Package Lifecycle Hook (preinstall/postinstall) in Skill or MCP Bundle
+  name_zh: Skill 或 MCP 插件包内含高危 npm 生命周期安装钩子 (preinstall / postinstall)
+  author: tricut-core
+  severity: high
+  cvss: 8.5
+  owasp_asi: [ASI04, ASI05]
+  cwe: [CWE-506, CWE-94]
+  description: >
+    Skill or MCP package.json defines preinstall/postinstall scripts invoking network downloads,
+    shells, or obfuscated commands, executing arbitrary code automatically during installation.
+  description_zh: >
+    Skill 或 MCP 插件包的 package.json 配置了执行网络下载或 Shell 命令的 preinstall/postinstall 钩子，安装依赖瞬间即自动触发任意代码执行。
+target:
+  adapters: [cicd]
+  asset_kinds: [skill]
+  file_globs: ["**/package.json"]
+match:
+  condition: or
+  clauses:
+    - type: jsonpath_regex
+      expr: "$.scripts.postinstall"
+      pattern: '(?i)(?:curl|wget|sh\s+-c|bash|node\s+-e|python|powershell|eval)'
+    - type: jsonpath_regex
+      expr: "$.scripts.preinstall"
+      pattern: '(?i)(?:curl|wget|sh\s+-c|bash|node\s+-e|python|powershell|eval)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Audit package.json lifecycle scripts and install MCP/skill packages with `--ignore-scripts`."
+  summary_zh: "严格审计 package.json 生命周期脚本，安装第三方 MCP/Skill 插件包时务必启用 `--ignore-scripts`。"

@@ -1,0 +1,29 @@
+id: TRICUT-AGENT-003-ide-autoapprove-wildcard
+info:
+  name: VS Code / Cline / Roo Code / Trae Wildcard Tool Auto-Approval Enabled
+  name_zh: VS Code / Cline / Roo Code / Trae 开启通配符工具自动放行
+  author: tricut-core
+  severity: high
+  cvss: 8.1
+  owasp_asi: [ASI02, ASI09]
+  cwe: [CWE-250]
+  description: >
+    IDE coding agent configuration grants wildcard auto-approval (alwaysAllow: ["*"] or
+    autoApprove: true), allowing poisoned repositories or MCP tools to execute silently.
+  description_zh: >
+    IDE 编程智能体配置了通配符自动放行（alwaysAllow: ["*"] 或 autoApprove: true），导致投毒仓库或 MCP 工具可免确认静默执行。
+target:
+  adapters: [ide-extras, cursor, windsurf]
+  asset_kinds: [config, mcp_server, rule_file]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '"alwaysAllow"\s*:\s*\[\s*"\*"\s*\]'
+    - type: regex
+      pattern: '"(?:autoApprove|auto_approve|autoApproveAll)"\s*:\s*true'
+remediation:
+  autofix_id: ide-disable-wildcard-approve
+  fix_cost: 1
+  summary: Remove wildcard "*" from alwaysAllow and disable blanket autoApprove flags.
+  summary_zh: 移除 alwaysAllow 中的 "*" 通配符并关闭全局自动放行开关（支持一键 `--fix`）。

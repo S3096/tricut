@@ -1,0 +1,3 @@
+[core]
+runtime = "docker"
+workspace_base = "./workspace"

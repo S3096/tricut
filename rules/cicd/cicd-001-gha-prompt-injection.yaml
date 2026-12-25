@@ -1,0 +1,28 @@
+id: TRICUT-CICD-001-gha-ai-prompt-injection
+info:
+  name: GitHub Actions AI Agent Prompt Injection via Untrusted Issue/PR Event Context
+  name_zh: GitHub Actions 智能体工作流直接拼接不可信 Issue/PR 上下文（间接提示词注入）
+  author: tricut-core
+  severity: critical
+  cvss: 9.4
+  owasp_asi: [ASI01, ASI04, ASI05]
+  cwe: [CWE-94, CWE-77]
+  description: >
+    GitHub Actions workflow invokes an AI coding agent while directly interpolating untrusted
+    attacker-controlled fields (github.event.issue.body, pull_request.title, comment.body),
+    enabling any external GitHub user to hijack the CI runner and steal GITHUB_TOKEN / secrets.
+  description_zh: >
+    GitHub Actions 工作流在调用 AI 编程智能体时直接插值不可信外部输入（如 github.event.issue.body、pull_request.title、comment.body），任意外部用户提交 Issue 即可劫持 CI Runner 窃取密钥。
+target:
+  adapters: [cicd]
+  asset_kinds: [workflow]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '\$\{\{\s*github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)'
+remediation:
+  autofix_id: ""
+  fix_cost: 2
+  summary: "Pass untrusted GitHub event fields via sanitized environment variables, restrict trigger to maintainer-labeled events, and run AI agents read-only."
+  summary_zh: "通过受控环境变量传入并清洗事件文本，限制仅维护者触发，并以只读最小权限运行 CI 中的 AI 智能体。"

@@ -1,0 +1,29 @@
+id: TRICUT-DOCKER-003-host-credential-mount
+info:
+  name: AI Agent Container Mounts Host ~/.ssh, ~/.aws, or Root Filesystem
+  name_zh: AI 智能体容器直接挂载宿主机 ~/.ssh、~/.aws 或根目录
+  author: tricut-core
+  severity: critical
+  cvss: 9.1
+  owasp_asi: [ASI03, ASI05]
+  cwe: [CWE-732]
+  description: >
+    Container volume mounts expose host credential directories (~/.ssh, ~/.aws, ~/.kube) or the
+    entire root/home directory directly into an autonomous AI agent container.
+  description_zh: >
+    容器卷挂载将宿主机高危凭证目录（~/.ssh、~/.aws、~/.kube）或根目录直接暴露给自主运行的 AI 智能体容器。
+target:
+  adapters: [container]
+  asset_kinds: [container]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?:~/\.ssh|\$HOME/\.ssh|/root/\.ssh|~/\.aws|\$HOME/\.aws|~/\.kube)'
+    - type: regex
+      pattern: '-\s*["'']?(?:/:/host|/:/mnt|~:/root|\$HOME:/home)["'']?'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Mount only a dedicated project subdirectory into the agent container and inject scoped ephemeral tokens instead of host credential directories.
+  summary_zh: 仅向智能体容器挂载单一项目工作区子目录，使用最小权限短期令牌替代宿主机凭证目录挂载。

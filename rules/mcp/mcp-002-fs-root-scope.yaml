@@ -1,0 +1,29 @@
+id: TRICUT-MCP-002-filesystem-root-scope
+info:
+  name: Over-Privileged Filesystem MCP Mounted to Root or Home Directory
+  name_zh: 文件系统 MCP 过度授权挂载根目录或用户主目录
+  author: tricut-core
+  severity: high
+  cvss: 8.2
+  owasp_asi: [ASI02, ASI03]
+  cwe: [CWE-250, CWE-732]
+  description: >
+    MCP server grants filesystem access to '/', '/Users', '/home', '~', or '$HOME', exposing
+    ~/.ssh, ~/.aws, browser cookies, and unrelated repositories to indirect prompt injection.
+  description_zh: >
+    文件系统 MCP 将访问范围放大至根目录或主目录（/、/Users、~、$HOME），使 ~/.ssh、~/.aws 与浏览器凭证直接暴露于间接提示词注入风险下。
+target:
+  asset_kinds: [mcp_server]
+match:
+  condition: and
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:filesystem|server-filesystem|file-system|fs-mcp)'
+    - type: jsonpath_regex
+      expr: "$.args[*]"
+      pattern: '^(?:/|/Users/?|/home/?|~/?|\$HOME/?|C:\\\\?)$'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: Restrict filesystem MCP root argument strictly to the active project workspace directory.
+  summary_zh: 将文件系统 MCP 的目录参数严格收紧至当前项目工作区子目录。

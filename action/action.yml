@@ -1,0 +1,73 @@
+name: "Tricut AI Agent & MCP Security Audit"
+description: "Scan repositories for AI Agent, MCP, Skill, and Hook vulnerabilities, Lethal Trifecta chains, and Rug-Pull drift."
+branding:
+  icon: "shield"
+  color: "purple"
+
+inputs:
+  repo-path:
+    description: "Repository path to scan"
+    required: false
+    default: "."
+  fail-on:
+    description: "Fail CI if any finding reaches this severity (critical|high|medium|low)"
+    required: false
+    default: "high"
+  sarif-file:
+    description: "Path to write SARIF 2.1.0 report"
+    required: false
+    default: "tricut.sarif"
+  html-file:
+    description: "Optional path to write interactive HTML attack surface graph"
+    required: false
+    default: "tricut-report.html"
+  verify-lock:
+    description: "Optional path to tricut.lock.json to check for Rug-Pull drift"
+    required: false
+    default: ""
+  pr-comment-file:
+    description: "Optional path to write GitHub PR Markdown review comment (with Mermaid graph & Min-Cut plan)"
+    required: false
+    default: "tricut-pr-comment.md"
+  baseline-file:
+    description: "Optional baseline scan JSON file for PR regression delta"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version: "1.24"
+
+    - name: Build Tricut
+      shell: bash
+      run: |
+        cd "${{ github.action_path }}/.."
+        go build -o /tmp/tricut ./cmd/tricut
+
+    - name: Run Tricut Security Scan
+      shell: bash
+      run: |
+        /tmp/tricut scan \
+          --repo "${{ inputs.repo-path }}" \
+          --sarif "${{ inputs.sarif-file }}" \
+          --html "${{ inputs.html-file }}" \
+          --fail-on "${{ inputs.fail-on }}"
+
+    - name: Generate PR Security Review Comment
+      if: always() && inputs.pr-comment-file != ''
+      shell: bash
+      run: |
+        EXTRA_ARGS=""
+        if [ -n "${{ inputs.baseline-file }}" ]; then
+          EXTRA_ARGS="--baseline ${{ inputs.baseline-file }}"
+        fi
+        /tmp/tricut pr-comment --repo "${{ inputs.repo-path }}" $EXTRA_ARGS -o "${{ inputs.pr-comment-file }}"
+
+    - name: Verify Lockfile (Optional)
+      if: inputs.verify-lock != ''
+      shell: bash
+      run: |
+        /tmp/tricut verify --repo "${{ inputs.repo-path }}" --lock "${{ inputs.verify-lock }}"

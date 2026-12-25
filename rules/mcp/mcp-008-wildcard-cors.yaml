@@ -1,0 +1,27 @@
+id: TRICUT-MCP-008-wildcard-cors-dns-rebind
+info:
+  name: MCP / Local AI Gateway Wildcard CORS or Missing Origin Protection (DNS Rebinding)
+  name_zh: MCP / 本地 AI 网关开启通配符 CORS 或缺失 Origin 防护（DNS 重绑定风险）
+  author: tricut-core
+  severity: high
+  cvss: 8.1
+  owasp_asi: [ASI07]
+  cwe: [CWE-942, CWE-346]
+  description: >
+    Configuration or MCP server code enables wildcard CORS (Access-Control-Allow-Origin: *,
+    allowedOrigins: ["*"], OLLAMA_ORIGINS="*"), enabling malicious browser tabs to hijack
+    localhost AI gateways and MCP servers via cross-origin or DNS rebinding requests.
+  description_zh: >
+    配置或服务端代码开启了通配符 CORS（如 allowedOrigins: ["*"]、OLLAMA_ORIGINS=*），恶意网页可直接从浏览器跨域劫持本地 MCP 或 AI 网关。
+target:
+  asset_kinds: [config, mcp_server, workflow, container]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:"allowedOrigins"\s*:\s*\[\s*"\*"\s*\]|Access-Control-Allow-Origin["'':\s]+\*|OLLAMA_ORIGINS\s*[:=]\s*["'']?\*["'']?)'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Restrict CORS allowedOrigins strictly to trusted local origins and validate HTTP Origin/Host headers."
+  summary_zh: "将 CORS 允许源收紧为受控本地白名单，并在本地 AI/MCP 网关强制校验 Origin 与 Host 头。"

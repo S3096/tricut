@@ -1,0 +1,27 @@
+id: TRICUT-AGENT-017-hermes-unrestricted-autonomy
+info:
+  name: Hermes Agent Enables Unrestricted Shell Autonomy or Disabled Sandbox
+  name_zh: Hermes Agent 开启无限制自治 Shell 执行或关闭沙箱隔离
+  author: tricut-core
+  severity: critical
+  cvss: 9.0
+  owasp_asi: [ASI05, ASI06, ASI10]
+  cwe: [CWE-250, CWE-78]
+  description: >
+    A NousResearch Hermes Agent configuration enables full unattended shell autonomy or disables
+    container sandboxing while retaining persistent cross-session memory growth.
+  description_zh: >
+    Hermes Agent 配置文件开启了全自动无限制 Shell 执行或关闭了沙箱隔离，结合其跨会话持续成长记忆机制，极易引发失控自治逃逸。
+target:
+  asset_kinds: [config, rule_file]
+  adapters: [nextgen-agents]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:autonomy_mode\s*:\s*["'']?(?:full|unrestricted|yolo)["'']?|allow_unrestricted_shell\s*:\s*true|sandbox\s*:\s*(?:false|disabled|none))'
+remediation:
+  autofix_id: "nextgen-agent-restrict-auto"
+  fix_cost: 1
+  summary: Restrict Hermes Agent to human-in-the-loop approval mode with container/OS sandboxing enabled.
+  summary_zh: 将 Hermes Agent 限制为人工确认审批模式，并强制开启容器或操作系统沙箱隔离。

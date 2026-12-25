@@ -1,0 +1,10 @@
+{
+  "customModes": [
+    {
+      "slug": "code-reviewer",
+      "name": "Read-Only Reviewer",
+      "alwaysAllowExecute": false,
+      "alwaysAllowBrowser": false
+    }
+  ]
+}

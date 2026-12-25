@@ -1,0 +1,16 @@
+{
+  "gateway": {
+    "host": "127.0.0.1",
+    "port": 18789,
+    "auth": "token",
+    "authEnabled": true
+  },
+  "tools": {
+    "fs": {
+      "workspaceOnly": true
+    }
+  },
+  "sandbox": {
+    "enabled": true
+  }
+}

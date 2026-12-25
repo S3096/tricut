@@ -1,0 +1,27 @@
+id: TRICUT-DOCKER-002-exposed-ai-ports
+info:
+  name: AI Gateway / LLM Runtime Port Exposed to 0.0.0.0 in Docker Compose
+  name_zh: Docker Compose 将 AI 网关/大模型服务端口暴露至 0.0.0.0 全网卡
+  author: tricut-core
+  severity: high
+  cvss: 8.6
+  owasp_asi: [ASI03, ASI07]
+  cwe: [CWE-284, CWE-668]
+  description: >
+    Docker Compose publishes sensitive AI ports (OpenClaw 18789, Ollama 11434, vLLM 8000,
+    Dify/n8n 5678) on 0.0.0.0 or all interfaces instead of binding strictly to 127.0.0.1.
+  description_zh: >
+    Docker Compose 将高敏 AI 服务端口（OpenClaw 18789、Ollama 11434、n8n 5678 等）暴露到 0.0.0.0 或全网卡，未绑定至 127.0.0.1 回环地址。
+target:
+  adapters: [container]
+  asset_kinds: [container]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?:0\.0\.0\.0:(?:18789|11434|5678|8000):|-\s*["'']?(?:18789:18789|11434:11434|5678:5678)["'']?)'
+remediation:
+  autofix_id: docker-bind-loopback
+  fix_cost: 1
+  summary: Bind container ports explicitly to 127.0.0.1 (e.g., "127.0.0.1:18789:18789").
+  summary_zh: 将容器映射端口严格绑定到 127.0.0.1（如 "127.0.0.1:18789:18789"，支持一键 `--fix`）。

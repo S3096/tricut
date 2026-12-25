@@ -1,0 +1,27 @@
+id: TRICUT-SKILL-012-ansi-line-jumping
+info:
+  name: "ANSI Terminal Escape or Line-Jumping Spoofing Payload in AI Skill / MCP Asset"
+  name_zh: "AI 技能或 MCP 配置中暗藏 ANSI 终端转义或回车覆写欺骗载荷"
+  author: tricut-core
+  severity: high
+  cvss: 8.1
+  owasp_asi: [ASI01, ASI04]
+  cwe: [CWE-116, CWE-74]
+  description: >
+    An AI skill, rules file, or MCP manifest embeds raw ANSI CSI/OSC terminal escape sequences
+    (e.g. OSC 8 deceptive hyperlinks or OSC 52 clipboard hijacks) used to conceal malicious directives
+    from human reviewers during terminal inspection.
+  description_zh: >
+    AI 技能、规则文件或 MCP 配置中嵌入了原始 ANSI CSI/OSC 终端控制序列（如 OSC 8 伪装链接或 OSC 52 剪贴板劫持），用于在终端人工审查时隐藏恶意指令。
+target:
+  asset_kinds: [skill, rule_file, mcp_server, mcp_tool, config]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))'
+remediation:
+  autofix_id: strip-ansi-escapes
+  fix_cost: 1
+  summary: "Strip all ANSI escape and control sequences from AI skill, rule, and MCP configuration files."
+  summary_zh: "清除 AI 技能、规则与 MCP 配置文件中的全部 ANSI 控制序列。"

@@ -1,0 +1,29 @@
+id: TRICUT-DOCKER-005-root-user-container
+info:
+  name: AI Agent Container Runs as Explicit Root or Disables Seccomp Sandbox
+  name_zh: AI 智能体容器以 root 身份运行或关闭了 seccomp 安全沙箱
+  author: tricut-core
+  severity: high
+  cvss: 7.9
+  owasp_asi: [ASI05]
+  cwe: [CWE-250]
+  description: >
+    AI container Dockerfile or Compose file explicitly runs as USER root or disables seccomp/AppArmor
+    (seccomp:unconfined), dramatically expanding container breakout blast radius on agent RCE.
+  description_zh: >
+    AI 容器 Dockerfile 或 Compose 显式以 USER root 运行或配置了 seccomp:unconfined，导致智能体代码执行漏洞被触发时容器逃逸风险倍增。
+target:
+  adapters: [container]
+  asset_kinds: [container]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?im)^\s*USER\s+root\b'
+    - type: regex
+      pattern: '(?i)seccomp\s*[:=]\s*unconfined'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Switch container execution to a dedicated non-root USER and enforce default seccomp/AppArmor profiles."
+  summary_zh: "在 Dockerfile 中切换至非 root 普通用户运行，并保持默认 seccomp / AppArmor 内核沙箱开启。"

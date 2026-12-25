@@ -1,0 +1,36 @@
+name: Community Rule PR Validation
+
+on:
+  pull_request:
+    paths:
+      - 'rules/**/*.yaml'
+      - 'rules/**/*.yml'
+      - 'benchmarks/**'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-community-rules:
+    name: Validate YAML Rules & Zero-FPR Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Build Tricut
+        run: make build
+
+      - name: Strict Bilingual YAML Rule Validation
+        run: ./bin/tricut rules validate --strict ./rules
+
+      - name: Recall & 0% False-Positive Gate
+        run: go test -race -v ./benchmarks ./internal/analyzer/ruleengine
+
+      - name: Dogfooding Self-Scan Gate (100/100 Grade A)
+        run: ./bin/tricut scan --repo . --fail-on low
