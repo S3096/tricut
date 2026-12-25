@@ -43,31 +43,57 @@ runs:
 
     - name: Build Tricut
       shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        RUNNER_OS_NAME: ${{ runner.os }}
       run: |
-        cd "${{ github.action_path }}/.."
-        go build -o /tmp/tricut ./cmd/tricut
+        EXT=""
+        if [ "$RUNNER_OS_NAME" = "Windows" ]; then EXT=".exe"; fi
+        cd "${ACTION_PATH}/.."
+        go build -trimpath -ldflags "-s -w" -o "${RUNNER_TEMP}/tricut${EXT}" ./cmd/tricut
 
     - name: Run Tricut Security Scan
       shell: bash
+      env:
+        RUNNER_OS_NAME: ${{ runner.os }}
+        INPUT_REPO_PATH: ${{ inputs.repo-path }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_HTML_FILE: ${{ inputs.html-file }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
       run: |
-        /tmp/tricut scan \
-          --repo "${{ inputs.repo-path }}" \
-          --sarif "${{ inputs.sarif-file }}" \
-          --html "${{ inputs.html-file }}" \
-          --fail-on "${{ inputs.fail-on }}"
+        EXT=""
+        if [ "$RUNNER_OS_NAME" = "Windows" ]; then EXT=".exe"; fi
+        "${RUNNER_TEMP}/tricut${EXT}" scan \
+          --repo "${INPUT_REPO_PATH}" \
+          --sarif "${INPUT_SARIF_FILE}" \
+          --html "${INPUT_HTML_FILE}" \
+          --fail-on "${INPUT_FAIL_ON}"
 
     - name: Generate PR Security Review Comment
       if: always() && inputs.pr-comment-file != ''
       shell: bash
+      env:
+        RUNNER_OS_NAME: ${{ runner.os }}
+        INPUT_REPO_PATH: ${{ inputs.repo-path }}
+        INPUT_BASELINE_FILE: ${{ inputs.baseline-file }}
+        INPUT_PR_COMMENT_FILE: ${{ inputs.pr-comment-file }}
       run: |
-        EXTRA_ARGS=""
-        if [ -n "${{ inputs.baseline-file }}" ]; then
-          EXTRA_ARGS="--baseline ${{ inputs.baseline-file }}"
+        EXT=""
+        if [ "$RUNNER_OS_NAME" = "Windows" ]; then EXT=".exe"; fi
+        if [ -n "${INPUT_BASELINE_FILE}" ]; then
+          "${RUNNER_TEMP}/tricut${EXT}" pr-comment --repo "${INPUT_REPO_PATH}" --baseline "${INPUT_BASELINE_FILE}" -o "${INPUT_PR_COMMENT_FILE}"
+        else
+          "${RUNNER_TEMP}/tricut${EXT}" pr-comment --repo "${INPUT_REPO_PATH}" -o "${INPUT_PR_COMMENT_FILE}"
         fi
-        /tmp/tricut pr-comment --repo "${{ inputs.repo-path }}" $EXTRA_ARGS -o "${{ inputs.pr-comment-file }}"
 
     - name: Verify Lockfile (Optional)
       if: inputs.verify-lock != ''
       shell: bash
+      env:
+        RUNNER_OS_NAME: ${{ runner.os }}
+        INPUT_REPO_PATH: ${{ inputs.repo-path }}
+        INPUT_VERIFY_LOCK: ${{ inputs.verify-lock }}
       run: |
-        /tmp/tricut verify --repo "${{ inputs.repo-path }}" --lock "${{ inputs.verify-lock }}"
+        EXT=""
+        if [ "$RUNNER_OS_NAME" = "Windows" ]; then EXT=".exe"; fi
+        "${RUNNER_TEMP}/tricut${EXT}" verify --repo "${INPUT_REPO_PATH}" --lock "${INPUT_VERIFY_LOCK}"

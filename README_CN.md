@@ -64,14 +64,15 @@
 ### 安装
 
 ```bash
-# 1. 直接下载预编译单文件（macOS / Linux / Windows，amd64 & arm64）：
-#    https://github.com/S3096/tricut/releases/tag/v1.0.0
+# 1. Homebrew 一键安装（macOS & Linux）
+brew install S3096/tap/tricut
 
-# 2. 或使用 Go 一行安装（需要 Go 1.24+）
+# 2. SHA-256 校验一键安装脚本（macOS & Linux）
+curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh | sh
+
+# 3. Go 安装（需要 Go 1.24+）或直接下载全平台预编译包
 go install github.com/S3096/tricut/cmd/tricut@latest
-
-# 3. 或从源码编译并安装到全局 PATH
-git clone https://github.com/S3096/tricut.git && cd tricut && make install
+# 预编译包：https://github.com/S3096/tricut/releases/tag/v1.0.0
 ```
 
 ### 10 秒上手
