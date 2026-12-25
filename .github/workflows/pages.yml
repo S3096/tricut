@@ -3,6 +3,11 @@ name: Deploy Interactive Demo to GitHub Pages
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/screenshots/**'
+      - 'docs/social-preview.*'
+      - 'LICENSE'
   workflow_dispatch:
 
 permissions:
