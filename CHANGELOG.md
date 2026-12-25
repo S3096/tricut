@@ -17,8 +17,15 @@ All notable changes to **Tricut** are documented in this file.
   - Strips Python docstrings and masks non-reflection string literals during direct sink scans so benign linters/formatters returning hints mentioning `subprocess.run()` or `eval()` maintain **0.0% FPR**.
   - Added `FuzzPyTSAST` (**33 native Go fuzzers**) and offline `tricut explain` entries for `TRICUT-RT-022`, `TRICUT-RT-023`, and `TRICUT-RT-024`.
 
-### Fixed
-- **Cross-File Nested Relative Imports (`internal/analyzer/mcpdrift/crossfile.go`)**: Fixed a Go slice-aliasing bug in Python package `__init__.py` candidate resolution and a macOS `/var` -> `/private/var` symlink prefix mismatch during multi-hop relative subdirectory imports.
+### Fixed & Hardened (Pre-Release Security Audit)
+- **AST Evasion & Parser Hardening (`internal/analyzer/mcpdrift/{py_ts_ast,drift,deobf,crossfile}.go`)**:
+  - Preserved executable expressions inside JS backtick template `${...}` interpolations and Python f-string `{...}` interpolations during direct-sink string masking and alias normalization.
+  - Added context-aware JS/TS regex-literal scanning (`/['"]/g`) across `lexJS`, `maskPlainStringsForDirectSinkScan`, `extractBalancedBlock`, and `StripCommentsPreservingStrings`.
+  - Added parenthesis-balanced multi-line Python `def` signature parsing (`findPythonDefBodyStart`), TypeScript typed arrow-function helper extraction, `from urllib import request as req`, and typed Python variable aliases (`runner: Any = ...`).
+  - Fixed a Go slice-aliasing bug in Python package `__init__.py` candidate resolution and a macOS `/var` -> `/private/var` symlink prefix mismatch during multi-hop relative subdirectory imports.
+- **Runtime Policy & Sandbox Hardening (`internal/proxy/`, `internal/policygen/`, `internal/sandbox/`)**:
+  - Attributed `server->client` secret-redaction and prompt-injection audit events back to their originating `tools/call` tool name so leaking tools are reliably excluded by `policy-gen --from-audit`.
+  - Wired `AllowedDomains` & `AllowedRecipients` (`TRICUT-RT-022`) into `tricut policy-gen --simulate` / `--simulate-audit`, added `file://` URI decoding, root `/` preservation, `paths[]`/`uri` keys, and Windows drive-relative path rejection in workspace confinement, and added Win32 Job Object ABI struct-size tests (`144B`/`112B`) plus expanded env secret scrubbing (`DATABASE_URL`, `PGPASSWORD`, `NPM_CONFIG_*`).
 
 ## [1.0.0] — Public Open-Source Release (Full-Stack AI Agent & MCP Security Platform)
 

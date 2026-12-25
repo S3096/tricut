@@ -2,7 +2,7 @@
   "name": "tricut-vscode",
   "displayName": "Tricut — AI Agent & MCP Security Auditor",
   "description": "Real-time AI Agent & MCP security diagnostics, Lethal Trifecta attack-graph status bar, and one-click Min-Cut Quick Fixes for VS Code, Cursor, Windsurf, Trae, and Kiro.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "S3096",
   "license": "Apache-2.0",
   "homepage": "https://github.com/S3096/tricut#readme",
