@@ -2,7 +2,7 @@
 
 # Tricut
 
-**Security auditor & runtime firewall for AI coding agents and MCP servers.**
+**Find and stop secret leaks and hijacked tool calls in Claude Code, Cursor, and MCP.**
 
 Single zero-CGO Go binary (`v1.0.0`) · 2 direct dependencies · 0 telemetry · 0 CDN
 
@@ -19,9 +19,9 @@ Single zero-CGO Go binary (`v1.0.0`) · 2 direct dependencies · 0 telemetry · 
   <a href="README_CN.md">简体中文</a> ·
   <a href="https://s3096.github.io/tricut/playground/"><strong>Live WASM Playground</strong></a> ·
   <a href="https://s3096.github.io/tricut/">Interactive Demo</a> ·
+  <a href="#what-is-tricut">What It Does</a> ·
   <a href="#quick-start">Quick Start</a> ·
   <a href="#screenshots">Screenshots</a> ·
-  <a href="#real-world-benchmarks">Benchmarks</a> ·
   <a href="#documentation">Docs</a>
 </p>
 
@@ -31,18 +31,34 @@ Single zero-CGO Go binary (`v1.0.0`) · 2 direct dependencies · 0 telemetry · 
 
 </div>
 
-<br />
+---
 
-- **Scan & Sever** — Audits **17+ AI agent ecosystems** with **118 detectors**, builds a 5-tier attack graph, and computes the **1–2 minimal edits** (`11.5 µs` Min-Cut) that break all cross-tool exfiltration chains.
-- **Vet & Harden** — Gates untrusted skills and MCP servers before install (`SAFE / REVIEW / BLOCK`), applies **22 rollback-safe autofixes**, and issues Ed25519 lockfiles & AI-BOMs.
-- **Defend Live** — Protects real workstations via runtime IFC anti-smuggling, slow-drip reassembly, canary honey-tokens, zero-secret credential brokering, HITL web approvals, and OS sandboxes (**80/80 red-team pass**).
+## What is Tricut?
+
+If you use **Claude Code, Cursor, Windsurf, OpenCode, DeepSeek, WorkBuddy**, or local **MCP servers and `SKILL.md` files**, your AI assistant often holds three capabilities in the same session (the **Lethal Trifecta**):
+
+1. **Untrusted input** — a cloned repo, GitHub issue, `SKILL.md`, RAG document, or remote MCP server.
+2. **Private data** — `.env`, `~/.ssh`, `~/.aws`, internal source code, or database MCPs.
+3. **Outbound egress or execution** — shell, HTTP/browser MCP, email/Slack tools, or Git hooks.
+
+Even when every single file passes normal secret scanning with **0 vulnerabilities**, one indirect prompt injection can chain these tools together to quietly steal your credentials.
+
+**Tricut** is an offline-first, single-binary Go security tool that protects your AI agent setup in three ways:
+
+- **Audit before you open a repo (`tricut scan`)** — Zero-execution scan across **17+ AI ecosystems** (**118 detectors**) that maps cross-tool leak paths into a 5-tier attack graph and calculates the **1–2 smallest config edits** (`11.5 µs` exact Min-Cut) that break every chain.
+- **Vet & fix safely (`tricut vet` / `tricut fix`)** — Gives a `SAFE / REVIEW / BLOCK` verdict on unknown skills or MCP servers before install, applies **22 rollback-safe patches** with diff previews, and signs Ed25519 lockfiles.
+- **Defend live at runtime (`tricut proxy` / `tricut run`)** — Sits between your AI agent and MCP/LLM tools to block hijacked commands, Base64/chunked secret smuggling, and unauthorized recipients, with optional decoy canaries, zero-secret credential handles, browser approval popups, and OS sandboxes (**80/80 red-team pass**).
+
+<p align="center">
+  <img src="docs/lethal-trifecta-en.svg" alt="Lethal Trifecta 5-Tier Attack Graph & Min-Cut Severance" width="100%" />
+</p>
 
 ---
 
 ## Quick Start
 
 > [!TIP]
-> **Zero install:** Try the real Go scanner and Min-Cut solver right in your browser at **[s3096.github.io/tricut/playground](https://s3096.github.io/tricut/playground/)** — 100% client-side Go WebAssembly, zero data uploaded.
+> **Try without installing:** Open **[s3096.github.io/tricut/playground](https://s3096.github.io/tricut/playground/)** and paste any `mcp.json` or `SKILL.md` — it runs the exact same Go engine locally in your browser via WebAssembly with zero uploads.
 
 ### Install
 
@@ -67,22 +83,6 @@ tricut redteam          # Run 80 zero-risk in-memory attacks (<20 ms)
 
 > [!NOTE]
 > Prefer not to install globally? Run `make build` and invoke `./bin/tricut` instead (or `make uninstall` anytime).
-
----
-
-## Why Tricut?
-
-Traditional scanners inspect one file at a time. AI coding agents fail **compositionally** — when three individually normal capabilities intersect in the same agent context (the **Lethal Trifecta**):
-
-1. **Untrusted input** — a cloned repo, GitHub issue, `SKILL.md`, RAG doc, or remote MCP server.
-2. **Private data** — `.env`, `~/.ssh`, `~/.aws`, internal source code, or database MCPs.
-3. **Outbound egress or execution** — shell, browser/HTTP MCP, Slack/email tool, or Git hooks.
-
-Even when every file passes single-file linting with **0 vulnerabilities**, an indirect prompt injection can chain across tools to read and exfiltrate secrets. Tricut models your setup as a **5-tier directed capability graph** and computes the exact **Minimum Cut** so you fix 1–2 choke points instead of triaging 200 disconnected alerts.
-
-<p align="center">
-  <img src="docs/lethal-trifecta-en.svg" alt="Lethal Trifecta 5-Tier Attack Graph & Min-Cut Severance" width="100%" />
-</p>
 
 ---
 

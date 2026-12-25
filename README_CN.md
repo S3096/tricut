@@ -2,7 +2,7 @@
 
 # Tricut
 
-**面向 AI 编程助手与 MCP Server 的全栈安全审计器与运行时防火墙。**
+**帮 Claude Code、Cursor 与 MCP 防住“跨工具泄密”与“运行时劫持”的开源安全工具。**
 
 零 CGO 纯 Go 单二进制（`v1.0.0`）· 仅 2 个直接依赖 · 0 遥测 · 0 外链 CDN
 
@@ -19,9 +19,9 @@
   <strong>简体中文</strong> ·
   <a href="https://s3096.github.io/tricut/playground/"><strong>浏览器 WASM 靶场</strong></a> ·
   <a href="https://s3096.github.io/tricut/">在线交互 Demo</a> ·
+  <a href="#tricut-是做什么的">项目介绍</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#界面截图">界面截图</a> ·
-  <a href="#真实世界实测与基准">实测数据</a> ·
   <a href="#文档导航">文档</a>
 </p>
 
@@ -31,18 +31,34 @@
 
 </div>
 
-<br />
+---
 
-- **扫描与最小割** — 零执行审计 **17+ 国内外 AI 生态**（**118 项检测能力**），构建五层能力攻击图，**11.5 µs** 算出只需改哪 **1–2 处配置**即可斩断全部跨工具泄密链。
-- **准入与可回滚加固** — 安装未知 Skill/MCP 前给出 `SAFE / REVIEW / BLOCK` 裁决，提供 **22 项快照可回滚修复**、Ed25519 签名锁与 AI-BOM。
-- **本机运行时护盾** — 实时防御双标签 IFC 编码走私、慢速滴漏重组、主动蜜罐诱饵、零密钥凭证代理、HITL 网页审批与 OS 内核沙箱（**80/80 红队通过**）。
+## Tricut 是做什么的？
+
+当你电脑上同时装着 **Claude Code、Cursor、Windsurf、OpenCode、DeepSeek、WorkBuddy** 以及一堆 **MCP Server 和 `SKILL.md`** 时，AI 助手往往在同一个会话里同时手握三样东西（**Lethal Trifecta 致命三角**）：
+
+1. **不可信输入** — 刚克隆的开源代码、GitHub Issue、`SKILL.md`、RAG 文档或远程 MCP 描述。
+2. **本地敏感数据** — `.env`、`~/.ssh`、`~/.aws`、业务核心源码或内部数据库 MCP。
+3. **外泄或执行出口** — Shell、浏览器/HTTP MCP、飞书/Slack/邮件工具或 Git Hook。
+
+即便每个配置文件单独扫都是 **0 漏洞**，一条藏在文档或 Issue 里的间接提示词注入，也能顺手把这些“各自合法”的工具串起来，静默偷走本机密钥。
+
+**Tricut** 是一个默认离线、零遥测的纯 Go 单文件安全工具，从开工前体检到运行时拦截，帮你做三件事：
+
+- **开工前体检，直接告诉你改哪 1–2 处（`tricut scan`）** — 零执行扫描 **17+ 国内外 AI 生态**（**118 项检测能力**），把跨工具泄密链画成五层攻击图，并用最小割算法（`11.5 µs`）算出**改动最小的 1–2 处配置修改**切断全部链条，不必对着 200 条告警发呆。
+- **安装前把关，修复随时可回滚（`tricut vet` / `tricut fix`）** — 给陌生 `SKILL.md` 或 MCP 服务做安装前准入裁决（`SAFE / REVIEW / BLOCK`），提供 **22 项带 Diff 预览与快照回滚的自动修复**及 Ed25519 签名锁。
+- **干活时实时护航，防编码走私与劫持（`tricut proxy` / `tricut run`）** — 挡在 AI 助手与 MCP/大模型之间：拦住被劫持的越权调用、Base64/分片慢速滴漏泄密与陌生收件人外发，还支持主动蜜罐、零密钥句柄、网页弹窗审批与系统级内核沙箱（**80/80 红队通过**）。
+
+<p align="center">
+  <img src="docs/lethal-trifecta-zh.svg" alt="五层有向能力攻击图与最小割断链" width="100%" />
+</p>
 
 ---
 
 ## 快速开始
 
 > [!TIP]
-> **免安装直接体验**：访问 **[s3096.github.io/tricut/playground](https://s3096.github.io/tricut/playground/)** —— 真实 Go 引擎编译为纯前端 WebAssembly，数据全程留在本地浏览器，零后端上传。
+> **免安装直接体验**：打开 **[s3096.github.io/tricut/playground](https://s3096.github.io/tricut/playground/)** 贴一段 `mcp.json` 或 `SKILL.md` 就能跑 —— 真实 Go 引擎编译为纯前端 WebAssembly，数据全程留在本地浏览器，零后端上传。
 
 ### 安装
 
@@ -67,22 +83,6 @@ tricut redteam --lang zh     # 内存演练 80 组零风险攻防测试（<20 ms
 
 > [!NOTE]
 > 不想写入全局 `$PATH`？执行 `make build` 后在仓库目录内使用 `./bin/tricut` 运行即可（已全局安装时随时可 `make uninstall` 卸载）。
-
----
-
-## 为什么需要 Tricut？
-
-传统扫描器一次只看一个文件，但 AI 编程助手的真实风险往往来自**跨工具权限组合**——当同一个智能体上下文里同时具备以下三要素（**Lethal Trifecta 致命三角**）：
-
-1. **不可信输入** — 刚克隆的仓库、`SKILL.md`、GitHub Issue、RAG 文档或远程 MCP 工具描述。
-2. **敏感数据** — `.env`、`~/.ssh`、`~/.aws`、核心源码或内部数据库 MCP。
-3. **外泄或执行出口** — Shell、浏览器/HTTP MCP、飞书/Slack/邮件工具或 Git Hook。
-
-即便每个文件单扫都是 **0 漏洞**，一条间接提示词注入就能跨工具串联窃密。Tricut 把整台开发机或仓库建为**五层有向能力图**，用精确**最小割算法**直指 1–2 处咽喉要道，不必对着 200 条零散告警发呆。
-
-<p align="center">
-  <img src="docs/lethal-trifecta-zh.svg" alt="五层有向能力攻击图与最小割断链" width="100%" />
-</p>
 
 ---
 
