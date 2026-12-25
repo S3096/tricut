@@ -246,6 +246,16 @@ func seedDemoShieldData(appendEvent func(node string, ev proxy.AuditEvent), enqu
 	now := time.Now().UTC()
 	seedEvents := []proxy.AuditEvent{
 		{
+			Timestamp: now.Add(-6 * time.Minute), Direction: "client->server", Method: "tools/call",
+			Tool: "search_docs", Action: "allow", Policy: proxy.ModeStrict,
+			ObservedDomains: []string{"docs.anthropic.com"}, ObservedPaths: []string{"README.md"},
+		},
+		{
+			Timestamp: now.Add(-5 * time.Minute), Direction: "client->server", Method: "tools/call",
+			Tool: "list_directory", Action: "allow", Policy: proxy.ModeStrict,
+			ObservedRecipients: []string{"secops@acme.com"}, ObservedPaths: []string{"src"},
+		},
+		{
 			Timestamp: now.Add(-4 * time.Minute), Direction: "client->server", Method: "tools/call",
 			Tool: "read_file", Action: "block", RuleID: "TRICUT-RT-001", Policy: proxy.ModeStrict,
 			Reason: "Blocked unauthorized read of host SSH private key (~/.ssh/id_rsa)",
@@ -286,6 +296,7 @@ func (u *unifiedController) mountRoutes(
 	initialOpts scanner.Options,
 	getState func() (model.ScanResult, scanner.Options),
 	setState func(model.ScanResult, scanner.Options),
+	getEvents func() []proxy.AuditEvent,
 	checkMutation func(http.ResponseWriter, *http.Request) bool,
 ) {
 	// 1. Mount full Fleet Hub API (`/hub`, `/api/hub/overview`, `/api/hub/stream`, `/api/hub/ingest/*`) on same port!
@@ -414,7 +425,26 @@ func (u *unifiedController) mountRoutes(
 		if len(opts.RepoDirs) > 0 {
 			repoDir = opts.RepoDirs[0]
 		}
-		pol, err := policygen.Synthesize(cur, repoDir, sopts.ProxyLog)
+		var (
+			pol         policygen.LeastPrivilegePolicy
+			err         error
+			auditSource = "static-only"
+			eventCount  = 0
+		)
+		if strings.TrimSpace(sopts.ProxyLog) != "" {
+			pol, err = policygen.Synthesize(cur, repoDir, sopts.ProxyLog)
+			auditSource = sopts.ProxyLog
+			if pol.AuditStats != nil {
+				eventCount = pol.AuditStats.TotalEvents
+			}
+		} else {
+			evs := getEvents()
+			eventCount = len(evs)
+			if eventCount > 0 {
+				auditSource = "live-session-events"
+			}
+			pol, err = policygen.SynthesizeFromEvents(cur, repoDir, evs)
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -425,8 +455,10 @@ func (u *unifiedController) mountRoutes(
 			return
 		}
 		writeJSON(w, map[string]any{
-			"policy": pol,
-			"yaml":   string(yml),
+			"policy":       pol,
+			"yaml":         string(yml),
+			"audit_source": auditSource,
+			"event_count":  eventCount,
 		})
 	})
 
@@ -987,7 +1019,7 @@ func (u *unifiedController) mountRoutes(
 		})
 	})
 
-	// 13. Interactive Policy-as-Code Simulator (`POST /api/policy/simulate`)
+	// 13. Interactive Policy-as-Code Simulator (`POST /api/policy/simulate`) & Audit Replay (`POST /api/policy/simulate-audit`)
 	mux.HandleFunc("/api/policy/simulate", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -1005,7 +1037,15 @@ func (u *unifiedController) mountRoutes(
 		if len(curOpts.RepoDirs) > 0 {
 			repoDir = curOpts.RepoDirs[0]
 		}
-		pol, err := policygen.Synthesize(cur, repoDir, "")
+		var (
+			pol policygen.LeastPrivilegePolicy
+			err error
+		)
+		if strings.TrimSpace(sopts.ProxyLog) != "" {
+			pol, err = policygen.Synthesize(cur, repoDir, sopts.ProxyLog)
+		} else {
+			pol, err = policygen.SynthesizeFromEvents(cur, repoDir, getEvents())
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -1019,6 +1059,55 @@ func (u *unifiedController) mountRoutes(
 			}
 		}
 		writeJSON(w, policygen.Simulate(pol, req.Calls))
+	})
+
+	mux.HandleFunc("/api/policy/simulate-audit", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct {
+			AuditJSONL string `json:"audit_jsonl,omitempty"`
+		}
+		_ = json.NewDecoder(io.LimitReader(r.Body, 512*1024)).Decode(&req)
+
+		cur, curOpts := getState()
+		repoDir := "."
+		if len(curOpts.RepoDirs) > 0 {
+			repoDir = curOpts.RepoDirs[0]
+		}
+
+		var events []proxy.AuditEvent
+		source := "live-session-events"
+		if strings.TrimSpace(req.AuditJSONL) != "" {
+			source = "uploaded-jsonl"
+			for _, line := range strings.Split(req.AuditJSONL, "\n") {
+				line = strings.TrimSpace(line)
+				if line == "" {
+					continue
+				}
+				var ev proxy.AuditEvent
+				if json.Unmarshal([]byte(line), &ev) == nil {
+					events = append(events, ev)
+				}
+			}
+		} else if strings.TrimSpace(sopts.ProxyLog) != "" {
+			source = sopts.ProxyLog
+			if evs, err := proxy.ReadAuditEvents(sopts.ProxyLog); err == nil {
+				events = evs
+			}
+		} else {
+			events = getEvents()
+		}
+
+		pol, err := policygen.SynthesizeFromEvents(cur, repoDir, events)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		rep := policygen.SimulateAuditEvents(pol, events)
+		rep.AuditLogPath = source
+		writeJSON(w, rep)
 	})
 
 	// 14. Zero-Dep Prometheus `/metrics` Scrape Endpoint for Grafana / Alertmanager

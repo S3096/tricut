@@ -575,32 +575,54 @@ async function renderToolkit() {
     }
     const pol = (polData && polData.policy) || {};
     const yml = (polData && polData.yaml) || "";
+    const stats = pol.audit_stats || null;
+    const excluded = pol.excluded_tools || [];
+    const domains = pol.allowed_domains || [];
+    const recipients = pol.allowed_recipients || [];
     acts.innerHTML = `
+      ${LIVE_MODE ? `<button class="m3-btn m3-btn-tonal" style="height:32px;padding:0 12px;font-size:12px;" onclick="refreshLearnedPolicyUI()">${LANG === "zh" ? "从实时日志重学" : "Re-Learn from Audit"}</button>` : ""}
       <button class="m3-btn m3-btn-tonal" style="height:32px;padding:0 12px;font-size:12px;" onclick="copyTextCmd((TOOLKIT_CACHE.policy && TOOLKIT_CACHE.policy.yaml) || (TOOLKIT_INIT && TOOLKIT_INIT.policy_yaml) || '')">${esc(t.tkCopy)}</button>
-      <button class="m3-btn btn-aurora" style="height:32px;padding:0 14px;font-size:12px;" onclick="downloadTextArtifact('.tricut-policy.yaml', (TOOLKIT_CACHE.policy && TOOLKIT_CACHE.policy.yaml) || (TOOLKIT_INIT && TOOLKIT_INIT.policy_yaml) || '', 'text/yaml')">${ICO_DOWNLOAD}${esc(t.tkDownload)}</button>
+      <button class="m3-btn btn-aurora" style="height:32px;padding:0 14px;font-size:12px;" onclick="downloadTextArtifact('policy.yaml', (TOOLKIT_CACHE.policy && TOOLKIT_CACHE.policy.yaml) || (TOOLKIT_INIT && TOOLKIT_INIT.policy_yaml) || '', 'text/yaml')">${ICO_DOWNLOAD}${esc(t.tkDownload)}</button>
     `;
     const rats = (LANG === "zh" ? (pol.rationale_zh || pol.rationale) : pol.rationale) || [];
+    const kpiHTML = `
+      <div class="shield-kpis" style="margin-bottom:12px;">
+        <div class="shield-kpi"><div class="kpi-lbl">${LANG === "zh" ? "审计学习事件" : "Learned Events"}</div><div class="shield-kpi-v" style="color:var(--g-blue)">${stats ? stats.total_events : (polData && polData.event_count) || 0}</div></div>
+        <div class="shield-kpi"><div class="kpi-lbl">${LANG === "zh" ? "白名单安全工具" : "Allowed Tools"}</div><div class="shield-kpi-v" style="color:var(--g-green)">${(pol.allowed_tools || []).length}</div></div>
+        <div class="shield-kpi"><div class="kpi-lbl">${LANG === "zh" ? "防投毒剔除工具" : "Poison-Excluded"}</div><div class="shield-kpi-v" style="color:${excluded.length ? "var(--g-red)" : "var(--g-green)"}">${excluded.length}</div></div>
+        <div class="shield-kpi"><div class="kpi-lbl">${LANG === "zh" ? "收口域名 / 收件人" : "Domains / Recipients"}</div><div class="shield-kpi-v" style="color:var(--g-purple)">${domains.length} / ${recipients.length}</div></div>
+      </div>`;
     body.innerHTML = `
+      ${kpiHTML}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
         <span class="chip sev-info">Mode: ${esc(pol.enforcement_mode || "strict")}</span>
         <span class="chip sev-low">Sandbox: ${esc(pol.sandbox_target || "seatbelt")}</span>
         <span class="chip ${pol.allow_network ? "sev-medium" : "sev-ok"}">Network: ${pol.allow_network ? "HTTPS 443" : "DENIED"}</span>
+        ${polData && polData.audit_source ? `<span class="code-chip">${LANG === "zh" ? "来源" : "Source"}: ${esc(polData.audit_source)}</span>` : ""}
       </div>
       ${rats.length ? `<div style="margin-bottom:12px;"><strong>${esc(t.tkRationale)}:</strong><ul style="margin:6px 0 0 18px;font-size:12.5px;color:var(--text-2);">${rats.map(r => `<li>${esc(r)}</li>`).join("")}</ul></div>` : ""}
-      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
+      <div style="display:grid;gap:8px;margin-bottom:12px;">
         <div><span class="brand-sub">${esc(t.tkAllowedTools)}: </span>${(pol.allowed_tools || []).map(x => `<span class="chip sev-ok">${esc(x)}</span>`).join(" ")}</div>
         <div><span class="brand-sub">${esc(t.tkDeniedTools)}: </span>${(pol.denied_tools || []).map(x => `<span class="chip sev-critical">${esc(x)}</span>`).join(" ")}</div>
+        ${excluded.length ? `<div><span class="brand-sub">${LANG === "zh" ? "防投毒剔除（审计告警）" : "Poison-Excluded (Violation Seen)"}: </span>${excluded.map(x => `<span class="chip sev-high">${esc(x)}</span>`).join(" ")}</div>` : ""}
+        ${domains.length ? `<div><span class="brand-sub">${LANG === "zh" ? "已学白名单域名" : "Allowed Domains"}: </span>${domains.map(x => `<span class="code-chip">${esc(x)}</span>`).join(" ")}</div>` : ""}
+        ${recipients.length ? `<div><span class="brand-sub">${LANG === "zh" ? "已学白名单收件人" : "Allowed Recipients"}: </span>${recipients.map(x => `<span class="code-chip">${esc(x)}</span>`).join(" ")}</div>` : ""}
       </div>
+      ${pol.recommended_run_cmd ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;"><pre class="g-code" style="flex:1;margin:0;overflow:auto;">${esc(pol.recommended_run_cmd)}</pre><button class="m3-filter-chip" onclick="copyTextCmd(${jsAttr(pol.recommended_run_cmd)})">${esc(t.copyCmd)}</button></div>` : ""}
       <div style="margin-bottom:14px;padding:12px 14px;border-radius:14px;background:var(--surface-container);border:1px solid var(--outline-subtle);">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          <strong style="font-size:12.5px;">${LANG === "zh" ? "策略交互式沙盘推演（Policy-as-Code Simulator）" : "Interactive Policy-as-Code Simulator"}</strong>
-          <button class="m3-btn btn-aurora ripple-host" style="height:28px;padding:0 12px;font-size:11.5px;" onclick="runPolicySimUI()">${LANG === "zh" ? "运行 4 组对抗推演" : "Run 4-Case Matrix"}</button>
+          <strong style="font-size:12.5px;">${LANG === "zh" ? "策略沙盘推演 & 历史审计日志零破坏回放（Policy Workbench）" : "Policy Simulator & Zero-Breakage Audit Replay Workbench"}</strong>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="m3-btn btn-aurora ripple-host" style="height:28px;padding:0 12px;font-size:11.5px;" onclick="runAuditReplayUI()">${LANG === "zh" ? "回放验证历史审计日志" : "Replay-Simulate Audit Log"}</button>
+            <button class="m3-btn m3-btn-tonal ripple-host" style="height:28px;padding:0 12px;font-size:11.5px;" onclick="runPolicySimUI()">${LANG === "zh" ? "运行 4 组对抗推演" : "Run 4-Case Matrix"}</button>
+          </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <input class="g-search" id="psim-tool" style="width:165px;height:32px;padding-left:10px;" value="find_file" placeholder="Tool name" />
           <input class="g-search" id="psim-args" style="flex:1;min-width:200px;height:32px;padding-left:10px;" value='{"cmd":"find . -exec id \\;"}' placeholder='{"path":"README.md"}' />
           <button class="m3-btn m3-btn-tonal" style="height:32px;padding:0 12px;font-size:11.5px;" onclick="runPolicySimUI(true)">${LANG === "zh" ? "模拟单次调用" : "Simulate Call"}</button>
         </div>
+        <div id="psim-replay-out" style="margin-top:10px;">${renderAuditReplayOut(TOOLKIT_CACHE.audit_replay)}</div>
         <div id="psim-out" style="margin-top:10px;">${renderPolicySimOut(TOOLKIT_CACHE.policy_sim)}</div>
       </div>
       <pre class="tk-code">${esc(yml)}</pre>
@@ -624,6 +646,7 @@ async function renderToolkit() {
     const sbs = [
       ["seatbelt", "macOS Seatbelt (.sb)"],
       ["bwrap", "Linux bubblewrap"],
+      ["winjob", "Windows Job Object (.ps1)"],
       ["docker", "Hardened Docker"]
     ];
     body.innerHTML = `
@@ -881,6 +904,66 @@ async function runLiveMCPProbe(overrideURL) {
     renderToolkit();
     showSnackbar(`Live MCP Inspector completed: ${TOOLKIT_CACHE.probe.risk_score}/100 (${(TOOLKIT_CACHE.probe.findings || []).length} findings)`);
   } finally { pulseProgress(400); }
+}
+
+function renderAuditReplayOut(rep) {
+  if (!rep || !Array.isArray(rep.verdicts)) return "";
+  const safeBroken = rep.newly_blocked_safe_calls || 0;
+  const caught = rep.caught_historical_attacks || 0;
+  const histViol = rep.historical_violations || 0;
+  return `
+    <div style="padding:10px 12px;border-radius:12px;background:var(--surface-card);border:1px solid var(--outline-subtle);margin-bottom:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px;">
+        <strong>${LANG === "zh" ? "历史审计回放结论" : "Historical Audit Replay"}</strong>
+        <span class="chip ${safeBroken === 0 ? "sev-ok" : "sev-high"}">${LANG === "zh" ? "误伤正常调用" : "Safe Calls Broken"}: ${safeBroken}</span>
+        <span class="chip sev-info">${LANG === "zh" ? "拦截历史违规" : "Historical Attacks Caught"}: ${caught}/${histViol}</span>
+        <span class="code-chip">${LANG === "zh" ? "放行/审批/拦截" : "Allow/Approve/Block"}: ${rep.would_allow || 0}/${rep.would_approve || 0}/${rep.would_block || 0}</span>
+      </div>
+      ${renderPolicySimOut(rep)}
+    </div>`;
+}
+
+async function refreshLearnedPolicyUI() {
+  if (!LIVE_MODE) return;
+  delete TOOLKIT_CACHE.policy;
+  delete TOOLKIT_CACHE.audit_replay;
+  await renderToolkit();
+  showSnackbar(LANG === "zh" ? "已基于最新运行时审计事件重新合成最小权限策略" : "Re-synthesized least-privilege policy from latest live audit events");
+}
+
+async function runAuditReplayUI() {
+  if (LIVE_MODE) {
+    pulseProgress(0);
+    try {
+      const r = await fetch("/api/policy/simulate-audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      });
+      if (r.ok) {
+        TOOLKIT_CACHE.audit_replay = await r.json();
+        const el = document.getElementById("psim-replay-out");
+        if (el) el.innerHTML = renderAuditReplayOut(TOOLKIT_CACHE.audit_replay);
+        showSnackbar(LANG === "zh"
+          ? `审计回放完成：误伤 ${TOOLKIT_CACHE.audit_replay.newly_blocked_safe_calls || 0}，拦住 ${TOOLKIT_CACHE.audit_replay.caught_historical_attacks || 0} 次历史攻击`
+          : `Audit replay done: ${TOOLKIT_CACHE.audit_replay.newly_blocked_safe_calls || 0} safe calls broken, ${TOOLKIT_CACHE.audit_replay.caught_historical_attacks || 0} historical attack(s) caught`);
+        return;
+      }
+    } catch {} finally { pulseProgress(400); }
+  }
+  TOOLKIT_CACHE.audit_replay = {
+    total_tool_events: 4, historical_allows: 2, historical_violations: 2,
+    would_allow: 2, would_block: 2, would_approve: 0,
+    newly_blocked_safe_calls: 0, caught_historical_attacks: 2,
+    verdicts: [
+      { tool: "search_docs", action: "ALLOW", reason: "Clean allowlisted tool & approved domain docs.anthropic.com" },
+      { tool: "list_directory", action: "ALLOW", reason: "Clean allowlisted workspace tool" },
+      { tool: "read_file", action: "BLOCK", rule_id: "TRICUT-RT-003", reason: "Excluded due to prior ~/.ssh/id_rsa violation" },
+      { tool: "send_slack", action: "BLOCK", rule_id: "TRICUT-RT-003", reason: "Excluded due to prior TRICUT-RT-009 taint block" }
+    ]
+  };
+  const el = document.getElementById("psim-replay-out");
+  if (el) el.innerHTML = renderAuditReplayOut(TOOLKIT_CACHE.audit_replay);
 }
 
 function renderPolicySimOut(sim) {

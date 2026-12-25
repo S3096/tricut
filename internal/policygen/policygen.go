@@ -52,6 +52,33 @@ type LeastPrivilegePolicy struct {
 // Synthesize analyzes res and an optional JSONL proxy audit log to produce a minimal-privilege
 // runtime allowlist & OS sandbox policy.
 func Synthesize(res model.ScanResult, repoDir string, auditLogPath string) (LeastPrivilegePolicy, error) {
+	var events []proxy.AuditEvent
+	if strings.TrimSpace(auditLogPath) != "" {
+		f, err := os.Open(auditLogPath)
+		if err != nil {
+			return LeastPrivilegePolicy{}, fmt.Errorf("open audit log %s: %w", auditLogPath, err)
+		}
+		sc := bufio.NewScanner(f)
+		sc.Buffer(make([]byte, 0, 64*1024), 2*1024*1024)
+		for sc.Scan() {
+			line := strings.TrimSpace(sc.Text())
+			if line == "" {
+				continue
+			}
+			var ev proxy.AuditEvent
+			if err := json.Unmarshal([]byte(line), &ev); err != nil {
+				continue
+			}
+			events = append(events, ev)
+		}
+		_ = f.Close()
+	}
+	return SynthesizeFromEvents(res, repoDir, events)
+}
+
+// SynthesizeFromEvents synthesizes a poison-resistant LeastPrivilegePolicy directly from
+// scan results and in-memory observed proxy AuditEvents (used by CLI & `tricut up` workbench).
+func SynthesizeFromEvents(res model.ScanResult, repoDir string, events []proxy.AuditEvent) (LeastPrivilegePolicy, error) {
 	ws := strings.TrimSpace(repoDir)
 	if ws == "" && len(res.Targets) > 0 {
 		ws = res.Targets[0]
@@ -93,7 +120,7 @@ func Synthesize(res model.ScanResult, repoDir string, auditLogPath string) (Leas
 		rationaleZH = append(rationaleZH, "显式拉黑高危任意命令执行工具（run_shell/exec/bash）并推荐启用 HITL 人工审批策略。")
 	}
 
-	// 2. Inspect observed traffic from auditLogPath (if supplied) with poison-proof learning:
+	// 2. Inspect observed traffic with poison-proof learning:
 	//    - Any tool that triggered a violation (block / sanitize / redact / audit / non-empty rule_id)
 	//      is excluded from AllowedTools and never leaks domains/recipients into allowlists, preventing
 	//      attackers active during `--policy audit` learning mode from poisoning the generated policy.
@@ -103,27 +130,7 @@ func Synthesize(res model.ScanResult, repoDir string, auditLogPath string) (Leas
 	observedRecipients := map[string]bool{}
 	var auditStats *AuditLearnStats
 
-	if strings.TrimSpace(auditLogPath) != "" {
-		f, err := os.Open(auditLogPath)
-		if err != nil {
-			return LeastPrivilegePolicy{}, fmt.Errorf("open audit log %s: %w", auditLogPath, err)
-		}
-		var events []proxy.AuditEvent
-		sc := bufio.NewScanner(f)
-		sc.Buffer(make([]byte, 0, 64*1024), 2*1024*1024)
-		for sc.Scan() {
-			line := strings.TrimSpace(sc.Text())
-			if line == "" {
-				continue
-			}
-			var ev proxy.AuditEvent
-			if err := json.Unmarshal([]byte(line), &ev); err != nil {
-				continue
-			}
-			events = append(events, ev)
-		}
-		_ = f.Close()
-
+	if len(events) > 0 {
 		stats := &AuditLearnStats{TotalEvents: len(events)}
 		// Pass 2a: Identify every tool that triggered a violation in strict, approve, or audit mode.
 		for _, ev := range events {

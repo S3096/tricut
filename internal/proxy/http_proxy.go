@@ -191,18 +191,44 @@ func ServeHTTP(ctx context.Context, cfg Config, listenAddr, upstreamURL string) 
 	return err
 }
 
+// inspectSSEPayload parses W3C Server-Sent Events (handling CRLF/LF, multi-line `data:` event
+// aggregation, JSON-RPC objects `{...}`, and JSON-RPC batch arrays `[...]`) so Streamable HTTP
+// MCP responses are inspected with full parity to direct JSON responses.
 func inspectSSEPayload(engine *PolicyEngine, raw []byte) []byte {
-	lines := strings.Split(string(raw), "\n")
-	for i, line := range lines {
-		if strings.HasPrefix(line, "data:") {
-			payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-			if strings.HasPrefix(payload, "{") {
-				sanitized := engine.InspectServerMessage([]byte(payload))
-				lines[i] = "data: " + string(sanitized)
-			}
+	normalized := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	lines := strings.Split(normalized, "\n")
+	out := make([]string, 0, len(lines))
+	var dataBuf []string
+
+	flushData := func() {
+		if len(dataBuf) == 0 {
+			return
+		}
+		rawLines := append([]string(nil), dataBuf...)
+		joined := strings.TrimSpace(strings.Join(dataBuf, "\n"))
+		dataBuf = dataBuf[:0]
+		if strings.HasPrefix(joined, "{") || strings.HasPrefix(joined, "[") {
+			sanitized := engine.InspectServerMessage([]byte(joined))
+			out = append(out, "data: "+string(sanitized))
+			return
+		}
+		for _, dl := range rawLines {
+			out = append(out, "data: "+dl)
 		}
 	}
-	return []byte(strings.Join(lines, "\n"))
+
+	for _, line := range lines {
+		if strings.HasPrefix(line, "data:") {
+			val := strings.TrimPrefix(line, "data:")
+			val = strings.TrimPrefix(val, " ")
+			dataBuf = append(dataBuf, val)
+			continue
+		}
+		flushData()
+		out = append(out, line)
+	}
+	flushData()
+	return []byte(strings.Join(out, "\n"))
 }
 
 func singleJoiningSlash(a, b string) string {

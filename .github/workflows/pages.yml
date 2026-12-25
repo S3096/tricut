@@ -35,14 +35,15 @@ jobs:
           go-version: "1.24"
           cache: true
 
-      - name: Build interactive demo & browser WASM playground
+      - name: Build interactive demo, browser WASM playground & Live MCP Radar
         run: |
           make demo
           make build-wasm
-          mkdir -p _site/demo _site/playground
+          mkdir -p _site/demo _site/playground _site/radar
           cp docs/demo/index.html _site/index.html
           cp docs/demo/index.html _site/demo/index.html
           cp docs/playground/index.html docs/playground/tricut.wasm docs/playground/wasm_exec.js _site/playground/
+          cp docs/radar/index.html docs/radar/radar-data.json _site/radar/
           cp docs/security-badge.svg _site/security-badge.svg
           touch _site/.nojekyll
 

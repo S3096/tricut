@@ -179,6 +179,7 @@ func RenderHTMLWithOptions(res model.ScanResult, opts RenderHTMLOptions) ([]byte
 	polYAML, _ := policygen.RenderYAML(pol)
 	sbSeatbelt, _ := sandbox.Generate(sandbox.Options{Target: sandbox.TargetSeatbelt}, res)
 	sbBwrap, _ := sandbox.Generate(sandbox.Options{Target: sandbox.TargetBwrap}, res)
+	sbWinJob, _ := sandbox.Generate(sandbox.Options{Target: sandbox.TargetWinJob}, res)
 	sbDocker, _ := sandbox.Generate(sandbox.Options{Target: sandbox.TargetDocker}, res)
 	toolkitInit := map[string]any{
 		"bom_json":    string(bomRaw),
@@ -187,6 +188,7 @@ func RenderHTMLWithOptions(res model.ScanResult, opts RenderHTMLOptions) ([]byte
 		"sandboxes": map[string]any{
 			"seatbelt": sbSeatbelt,
 			"bwrap":    sbBwrap,
+			"winjob":   sbWinJob,
 			"docker":   sbDocker,
 		},
 	}

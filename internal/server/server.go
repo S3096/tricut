@@ -528,6 +528,7 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 			activeOpts = o
 			mu.Unlock()
 		},
+		getEvents,
 		checkMutation,
 	)
 

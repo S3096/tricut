@@ -113,10 +113,17 @@ func SimulateAuditLog(pol LeastPrivilegePolicy, auditLogPath string) (AuditSimul
 	if err != nil {
 		return AuditSimulationReport{}, fmt.Errorf("read audit log %s: %w", auditLogPath, err)
 	}
+	rep := SimulateAuditEvents(pol, events)
+	rep.AuditLogPath = auditLogPath
+	return rep, nil
+}
+
+// SimulateAuditEvents replays in-memory historical `tools/call` AuditEvents against pol
+// (used by both CLI `--simulate-audit` and `tricut up` Policy Learning Workbench).
+func SimulateAuditEvents(pol LeastPrivilegePolicy, events []proxy.AuditEvent) AuditSimulationReport {
 	rep := AuditSimulationReport{
-		PolicyMode:   pol.EnforcementMode,
-		AuditLogPath: auditLogPath,
-		Verdicts:     []SimulatedVerdict{},
+		PolicyMode: pol.EnforcementMode,
+		Verdicts:   []SimulatedVerdict{},
 	}
 	var calls []SimulatedCall
 	var wasClean []bool
@@ -161,5 +168,5 @@ func SimulateAuditLog(pol LeastPrivilegePolicy, auditLogPath string) (AuditSimul
 			rep.CaughtHistoricalAttacks++
 		}
 	}
-	return rep, nil
+	return rep
 }

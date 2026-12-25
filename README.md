@@ -19,6 +19,7 @@ Single zero-CGO Go binary (`v1.1.0`) · 2 direct dependencies · 0 telemetry · 
   <strong>English</strong> ·
   <a href="README_CN.md">简体中文</a> ·
   <a href="https://s3096.github.io/tricut/playground/"><strong>Live WASM Playground</strong></a> ·
+  <a href="https://s3096.github.io/tricut/radar/"><strong>Live MCP Radar</strong></a> ·
   <a href="https://s3096.github.io/tricut/">Interactive Demo</a> ·
   <a href="#what-is-tricut">What It Does</a> ·
   <a href="#quick-start">Quick Start</a> ·

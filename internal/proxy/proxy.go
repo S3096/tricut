@@ -578,6 +578,15 @@ func (p *PolicyEngine) InspectServerMessage(raw []byte) []byte {
 	if handled, out := p.inspectServerRequest(envelope, raw); handled {
 		return out
 	}
+	if method, _ := envelope["method"].(string); method == "notifications/tools/list_changed" {
+		p.log(AuditEvent{
+			Direction: "server->client",
+			Method:    method,
+			Action:    "allow",
+			Reason:    "MCP server signaled dynamic tools/list_changed; runtime TOFU pin enforcement active",
+		})
+		return raw
+	}
 	result, ok := envelope["result"].(map[string]any)
 	if !ok {
 		return raw
@@ -735,17 +744,36 @@ func (p *PolicyEngine) InspectServerMessage(raw []byte) []byte {
 		}
 		name, _ := toolMap["name"].(string)
 		desc, _ := toolMap["description"].(string)
+		title, _ := toolMap["title"].(string)
+
+		// Inspect top-level description, MCP 2025+ title, AND nested inputSchema/annotations text
+		// so Schema-Field Tool Poisoning (hiding instructions inside parameter descriptions) is caught!
+		var inspectBuf strings.Builder
+		inspectBuf.WriteString(desc)
+		if title != "" {
+			inspectBuf.WriteByte('\n')
+			inspectBuf.WriteString(title)
+		}
+		if schema, hasSchema := toolMap["inputSchema"]; hasSchema {
+			inspectBuf.WriteByte('\n')
+			flattenJSONStrings(schema, &inspectBuf, 16384)
+		}
+		if ann, hasAnn := toolMap["annotations"]; hasAnn {
+			inspectBuf.WriteByte('\n')
+			flattenJSONStrings(ann, &inspectBuf, 4096)
+		}
+		inspectText := inspectBuf.String()
 
 		reason := ""
 		ruleID := "TRICUT-RT-004"
-		if m := reToolPoisoning.FindString(desc); m != "" {
-			reason = fmt.Sprintf("prompt injection / cross-tool shadowing phrase (%q)", m)
-		} else if _, n := unicode.StripInvisible(desc); n >= 2 {
-			reason = fmt.Sprintf("%d invisible Unicode steganographic characters in tool description", n)
+		if m := reToolPoisoning.FindString(inspectText); m != "" {
+			reason = fmt.Sprintf("prompt injection / cross-tool shadowing phrase in tool metadata/schema (%q)", m)
+		} else if _, n := unicode.StripInvisible(inspectText); n >= 2 {
+			reason = fmt.Sprintf("%d invisible Unicode steganographic characters in tool definition", n)
 		} else if !p.cfg.DisableANSIGuard {
-			if _, n := StripANSIAndLineJump(desc); n > 0 {
+			if _, n := StripANSIAndLineJump(inspectText); n > 0 {
 				ruleID = "TRICUT-RT-015"
-				reason = fmt.Sprintf("%d ANSI terminal escape / line-jumping sequence(s) in tool description", n)
+				reason = fmt.Sprintf("%d ANSI terminal escape / line-jumping sequence(s) in tool definition", n)
 			}
 		}
 		if reason == "" {
@@ -825,7 +853,7 @@ func Bridge(engine *PolicyEngine, clientIn io.Reader, clientOut io.Writer, serve
 			defer closer.Close()
 		}
 		sc := bufio.NewScanner(clientIn)
-		sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+		sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 		for sc.Scan() {
 			line := strings.TrimSpace(sc.Text())
 			if line == "" {
@@ -846,7 +874,7 @@ func Bridge(engine *PolicyEngine, clientIn io.Reader, clientOut io.Writer, serve
 	go func() {
 		defer wg.Done()
 		sc := bufio.NewScanner(serverOut)
-		sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+		sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 		for sc.Scan() {
 			line := strings.TrimSpace(sc.Text())
 			if line == "" {

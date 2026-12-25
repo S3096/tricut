@@ -1,0 +1,63 @@
+name: Weekly Live MCP Security Radar
+
+on:
+  schedule:
+    - cron: "0 3 * * 1" # Every Monday at 03:00 UTC
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Optional max repos to scan (0 = all 50)"
+        required: false
+        default: "0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "mcp-security-radar"
+  cancel-in-progress: false
+
+jobs:
+  update-radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build Tricut binary
+        run: go build -trimpath -ldflags "-s -w" -o bin/tricut ./cmd/tricut
+
+      - name: Scan curated flagship MCP & AI Agent corpus (read-only)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RADAR_LIMIT: ${{ inputs.limit || '0' }}
+        run: |
+          node scripts/build_radar.mjs \
+            --scan-repos benchmarks/realworld-audit/radar-repos.json \
+            --bin ./bin/tricut \
+            --limit "${RADAR_LIMIT}" \
+            --out docs/radar
+
+      - name: Commit updated radar dataset & HTML if changed
+        run: |
+          if git diff --quiet docs/radar/; then
+            echo "No radar changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/radar/radar-data.json docs/radar/index.html
+          git commit -m "chore(radar): weekly live MCP & AI Agent security radar refresh"
+          git push origin main

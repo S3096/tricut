@@ -9,12 +9,16 @@ import (
 )
 
 // CanonicalToolHash computes a deterministic SHA-256 fingerprint over an MCP tool's
-// name, description, and inputSchema (Go's encoding/json deterministically sorts all map keys).
+// name, title, description, inputSchema, outputSchema, and annotations (MCP 2025-03-26/2025-11-25).
+// Go's encoding/json deterministically sorts all map keys.
 func CanonicalToolHash(toolMap map[string]any) string {
 	canonical := map[string]any{
-		"name":        toolMap["name"],
-		"description": toolMap["description"],
-		"inputSchema": toolMap["inputSchema"],
+		"name":         toolMap["name"],
+		"title":        toolMap["title"],
+		"description":  toolMap["description"],
+		"inputSchema":  toolMap["inputSchema"],
+		"outputSchema": toolMap["outputSchema"],
+		"annotations":  toolMap["annotations"],
 	}
 	b, _ := json.Marshal(canonical)
 	sum := sha256.Sum256(b)

@@ -19,6 +19,7 @@
   <a href="README.md">English</a> ·
   <strong>简体中文</strong> ·
   <a href="https://s3096.github.io/tricut/playground/"><strong>浏览器 WASM 靶场</strong></a> ·
+  <a href="https://s3096.github.io/tricut/radar/"><strong>开源 MCP 安全雷达榜</strong></a> ·
   <a href="https://s3096.github.io/tricut/">在线交互 Demo</a> ·
   <a href="#tricut-是做什么的">项目介绍</a> ·
   <a href="#快速开始">快速开始</a> ·
