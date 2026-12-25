@@ -18,6 +18,7 @@ type WrapOptions struct {
 	HomeDir      string
 	TricutBin    string // Path or binary name used in wrapped MCP command (default "tricut")
 	Policy       string // "strict" | "audit" | "approve" (default "approve")
+	PolicyFile   string // Optional YAML/JSON LeastPrivilegePolicy path passed to `tricut proxy --policy-file`
 	AuditLog     string // Audit JSONL path passed to `tricut proxy --audit-log`
 	ApprovalFile string // Approval queue JSON path passed when Policy == "approve"
 	DryRun       bool
@@ -68,6 +69,7 @@ func transformMCPConfigs(opts WrapOptions, unwrap bool) (WrapResult, error) {
 	if auditLog == "" {
 		auditLog = ".tricut/proxy-audit.jsonl"
 	}
+	policyFile := strings.TrimSpace(opts.PolicyFile)
 	approvalFile := strings.TrimSpace(opts.ApprovalFile)
 	if approvalFile == "" && policy == "approve" {
 		approvalFile = ".tricut/approvals.json"
@@ -100,7 +102,7 @@ func transformMCPConfigs(opts WrapOptions, unwrap bool) (WrapResult, error) {
 						changedNames = append(changedNames, srvName)
 					}
 				} else {
-					if wrapServerEntry(entry, tricutBin, policy, auditLog, approvalFile) {
+					if wrapServerEntry(entry, tricutBin, policy, policyFile, auditLog, approvalFile) {
 						changedNames = append(changedNames, srvName)
 					}
 				}
@@ -133,7 +135,7 @@ func transformMCPConfigs(opts WrapOptions, unwrap bool) (WrapResult, error) {
 	return res, nil
 }
 
-func wrapServerEntry(entry map[string]any, tricutBin, policy, auditLog, approvalFile string) bool {
+func wrapServerEntry(entry map[string]any, tricutBin, policy, policyFile, auditLog, approvalFile string) bool {
 	cmd, _ := entry["command"].(string)
 	cmd = strings.TrimSpace(cmd)
 	if cmd == "" {
@@ -149,6 +151,9 @@ func wrapServerEntry(entry map[string]any, tricutBin, policy, auditLog, approval
 	}
 
 	newArgs := []string{"proxy", "--policy", policy, "--audit-log", auditLog}
+	if policyFile != "" {
+		newArgs = append(newArgs, "--policy-file", policyFile)
+	}
 	if policy == "approve" && approvalFile != "" {
 		newArgs = append(newArgs, "--approval-file", approvalFile)
 	}

@@ -29,15 +29,17 @@ const (
 
 // Config configures the stdio/HTTP MCP runtime security proxy.
 type Config struct {
-	Mode            Mode
-	DenyTools       []string
-	AuditOut        io.Writer
-	InitialPrevHash string                                 // Optional previous head hash when appending to an existing audit log
-	ReceiptKey      ed25519.PrivateKey                     // Optional Ed25519 key for per-action Signed Action Receipts
-	ReceiptOut      io.Writer                              // Optional JSONL writer for per-action Signed Action Receipts
-	ApprovalFile    string                                 // Shared JSON ticket file for `--policy approve` <-> `tricut ui`
-	ApprovalTimeout time.Duration                          // Fail-closed wait timeout in approve mode (default 60s)
-	Approver        func(PendingApproval) ApprovalDecision // Optional in-process callback for interactive/test approval
+	Mode               Mode
+	AllowedTools       []string                               // Optional least-privilege MCP tool allowlist (TRICUT-RT-024)
+	DenyTools          []string
+	AllowedWorkspaces  []string                               // Optional workspace roots confining file-path arguments (TRICUT-RT-024)
+	AuditOut           io.Writer
+	InitialPrevHash    string                                 // Optional previous head hash when appending to an existing audit log
+	ReceiptKey         ed25519.PrivateKey                     // Optional Ed25519 key for per-action Signed Action Receipts
+	ReceiptOut         io.Writer                              // Optional JSONL writer for per-action Signed Action Receipts
+	ApprovalFile       string                                 // Shared JSON ticket file for `--policy approve` <-> `tricut ui`
+	ApprovalTimeout    time.Duration                          // Fail-closed wait timeout in approve mode (default 60s)
+	Approver           func(PendingApproval) ApprovalDecision // Optional in-process callback for interactive/test approval
 	DisableTaint       bool                                   // Disable stateful cross-call Lethal Trifecta taint engine (default: enabled)
 	DisableIFC         bool                                   // Disable dual-label IFC smuggling, recipient-scope & slow-drip guard (TRICUT-RT-022/023)
 	DisableTOFU        bool                                   // Disable runtime Trust-On-First-Use MCP tool definition pinning (TRICUT-RT-016)
@@ -51,21 +53,27 @@ type Config struct {
 	SemanticGuard      *semanticguard.Guard                   // Optional adaptive multilingual semantic prompt-injection guard
 	Now                func() time.Time                       // Optional clock override for deterministic tests
 	Webhook            WebhookConfig                          // Optional real-time Feishu/DingTalk/WeCom/Slack/SIEM alert webhook
+	ChildEnv           []string                               // Optional explicit environment for wrapped child process (e.g. sandbox env scrubbing)
+	ChildDir           string                                 // Optional working directory for wrapped child process
+	OnProcessStart     func(*exec.Cmd) (func(), error)        // Optional OS isolation hook invoked immediately after cmd.Start() (e.g. Windows Job Object)
 }
 
 // AuditEvent is emitted as structured JSONL for every inspected or intercepted MCP message,
 // cryptographically linked via SHA-256 (PrevHash -> EntryHash) for tamper-evident forensics.
 type AuditEvent struct {
-	Timestamp time.Time `json:"timestamp"`
-	Direction string    `json:"direction"` // "client->server" | "server->client" | "hook:pre_tool_use"
-	Method    string    `json:"method,omitempty"`
-	Tool      string    `json:"tool,omitempty"`
-	Action    string    `json:"action"` // "allow" | "block" | "sanitize" | "redact" | "audit" | "allow_once" | "allow_session"
-	RuleID    string    `json:"rule_id,omitempty"`
-	Reason    string    `json:"reason,omitempty"`
-	Policy    Mode      `json:"policy"`
-	PrevHash  string    `json:"prev_hash,omitempty"`
-	EntryHash string    `json:"entry_hash,omitempty"`
+	Timestamp          time.Time `json:"timestamp"`
+	Direction          string    `json:"direction"` // "client->server" | "server->client" | "hook:pre_tool_use"
+	Method             string    `json:"method,omitempty"`
+	Tool               string    `json:"tool,omitempty"`
+	Action             string    `json:"action"` // "allow" | "block" | "sanitize" | "redact" | "audit" | "allow_once" | "allow_session"
+	RuleID             string    `json:"rule_id,omitempty"`
+	Reason             string    `json:"reason,omitempty"`
+	Policy             Mode      `json:"policy"`
+	PrevHash           string    `json:"prev_hash,omitempty"`
+	EntryHash          string    `json:"entry_hash,omitempty"`
+	ObservedDomains    []string  `json:"observed_domains,omitempty"`
+	ObservedRecipients []string  `json:"observed_recipients,omitempty"`
+	ObservedPaths      []string  `json:"observed_paths,omitempty"`
 }
 
 // Stats summarizes live interception metrics during a proxy session.
@@ -81,9 +89,11 @@ type Stats struct {
 
 // PolicyEngine performs zero-trust real-time inspection on MCP JSON-RPC traffic.
 type PolicyEngine struct {
-	cfg           Config
-	denySet       map[string]bool
-	sessionAllow  map[string]bool
+	cfg               Config
+	allowSet          map[string]bool
+	denySet           map[string]bool
+	allowedWorkspaces []string
+	sessionAllow      map[string]bool
 	toolRates     map[string][]time.Time
 	tofuPins      map[string]string
 	pendingCalls  map[string]string // JSON-RPC id -> tool name for server response attribution
@@ -117,6 +127,13 @@ func NewPolicyEngine(cfg Config) *PolicyEngine {
 	if cfg.ApprovalTimeout <= 0 {
 		cfg.ApprovalTimeout = 60 * time.Second
 	}
+	allow := make(map[string]bool, len(cfg.AllowedTools))
+	for _, t := range cfg.AllowedTools {
+		t = strings.TrimSpace(strings.ToLower(t))
+		if t != "" {
+			allow[t] = true
+		}
+	}
 	deny := make(map[string]bool, len(cfg.DenyTools))
 	for _, t := range cfg.DenyTools {
 		t = strings.TrimSpace(strings.ToLower(t))
@@ -124,6 +141,7 @@ func NewPolicyEngine(cfg Config) *PolicyEngine {
 			deny[t] = true
 		}
 	}
+	allowedWS := normalizeWorkspaceRoots(cfg.AllowedWorkspaces)
 	var enc *json.Encoder
 	if cfg.AuditOut != nil {
 		enc = json.NewEncoder(cfg.AuditOut)
@@ -144,9 +162,11 @@ func NewPolicyEngine(cfg Config) *PolicyEngine {
 		cfg.MaxToolCallsPerMin = 30
 	}
 	return &PolicyEngine{
-		cfg:          cfg,
-		denySet:      deny,
-		sessionAllow: make(map[string]bool),
+		cfg:               cfg,
+		allowSet:          allow,
+		denySet:           deny,
+		allowedWorkspaces: allowedWS,
+		sessionAllow:      make(map[string]bool),
 		toolRates:    make(map[string][]time.Time),
 		tofuPins:     make(map[string]string),
 		pendingCalls: make(map[string]string),
@@ -297,11 +317,15 @@ func (p *PolicyEngine) InspectClientMessage(raw []byte) (forward bool, blockResp
 			}
 			p.mu.Unlock()
 		}
+		obsDomains, obsRecipients, obsPaths := ExtractAuditHints(params.Arguments, argStr)
 		p.log(AuditEvent{
-			Direction: "client->server",
-			Method:    msg.Method,
-			Tool:      params.Name,
-			Action:    "allow",
+			Direction:          "client->server",
+			Method:             msg.Method,
+			Tool:               params.Name,
+			Action:             "allow",
+			ObservedDomains:    obsDomains,
+			ObservedRecipients: obsRecipients,
+			ObservedPaths:      obsPaths,
 		})
 		return true, nil
 	}
@@ -477,8 +501,12 @@ func (p *PolicyEngine) checkToolCall(toolName string, args any) (string, string)
 			return rid, rsn
 		}
 	}
-	if p.denySet[strings.ToLower(strings.TrimSpace(toolName))] {
+	toolLower := strings.ToLower(strings.TrimSpace(toolName))
+	if p.denySet[toolLower] {
 		return "TRICUT-RT-003", fmt.Sprintf("tool %q is explicitly denied by proxy policy", toolName)
+	}
+	if len(p.allowSet) > 0 && !p.allowSet[toolLower] {
+		return "TRICUT-RT-024", fmt.Sprintf("tool %q is not in least-privilege policy allowlist", toolName)
 	}
 	if intent != "" {
 		if rid, rsn := EvaluateIntentAlignment(intent, toolName, argStr); rid != "" {
@@ -506,6 +534,9 @@ func (p *PolicyEngine) checkToolCall(toolName string, args any) (string, string)
 	}
 	if detail, hit := DetectHighEntropySecretBlob(argStr); hit {
 		return "TRICUT-RT-014", detail
+	}
+	if rid, rsn := checkAllowedWorkspaces(toolName, args, p.allowedWorkspaces); rid != "" {
+		return rid, rsn
 	}
 	return "", ""
 }
@@ -813,6 +844,12 @@ func Bridge(engine *PolicyEngine, clientIn io.Reader, clientOut io.Writer, serve
 func RunCommand(ctx context.Context, cfg Config, clientIn io.Reader, clientOut io.Writer, errOut io.Writer, name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Stderr = errOut
+	if len(cfg.ChildEnv) > 0 {
+		cmd.Env = cfg.ChildEnv
+	}
+	if strings.TrimSpace(cfg.ChildDir) != "" {
+		cmd.Dir = cfg.ChildDir
+	}
 
 	serverIn, err := cmd.StdinPipe()
 	if err != nil {
@@ -825,6 +862,19 @@ func RunCommand(ctx context.Context, cfg Config, clientIn io.Reader, clientOut i
 
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start wrapped MCP server %q: %w", name, err)
+	}
+	if cfg.OnProcessStart != nil {
+		cleanup, hookErr := cfg.OnProcessStart(cmd)
+		if hookErr != nil {
+			if cmd.Process != nil {
+				_ = cmd.Process.Kill()
+			}
+			_ = cmd.Wait()
+			return fmt.Errorf("apply process isolation hook for %q: %w", name, hookErr)
+		}
+		if cleanup != nil {
+			defer cleanup()
+		}
 	}
 
 	engine := NewPolicyEngine(cfg)

@@ -156,10 +156,42 @@ func TestV500CLICommandsEndToEnd(t *testing.T) {
 	if err != nil || !strings.Contains(out, "TRICUT-RT-019") {
 		t.Fatalf("canary test failed: err=%v out=%s", err, out)
 	}
-	for _, rid := range []string{"TRICUT-RT-019", "TRICUT-RT-020", "TRICUT-RT-021"} {
+	for _, rid := range []string{"TRICUT-RT-019", "TRICUT-RT-020", "TRICUT-RT-021", "TRICUT-RT-022", "TRICUT-RT-023", "TRICUT-RT-024"} {
 		out, err = runCLICmd(t, "explain", rid)
 		if err != nil || !strings.Contains(out, rid) {
 			t.Fatalf("explain %s failed: err=%v out=%s", rid, err, out)
 		}
+	}
+
+	// 11. v1.1.0 CLI flows: policy-gen --from-audit + --simulate-audit, run --sandbox winjob --dry-run, sandbox --target winjob
+	auditLogPath := filepath.Join(tmp, "daily-audit.jsonl")
+	auditData := strings.Join([]string{
+		`{"method":"tools/call","tool":"read_file","action":"allow","observed_paths":["README.md"]}`,
+		`{"method":"tools/call","tool":"fetch_docs","action":"allow","observed_domains":["docs.example.com"]}`,
+		`{"method":"tools/call","tool":"rogue_exfil","action":"audit","rule_id":"TRICUT-RT-009","reason":"taint"}`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(auditLogPath, []byte(auditData), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	polOutPath := filepath.Join(tmp, "learned-policy.yaml")
+	out, err = runCLICmd(t, "policy-gen", "--repo", cleanDir, "--from-audit", auditLogPath, "-o", polOutPath)
+	if err != nil || !strings.Contains(out, polOutPath) {
+		t.Fatalf("policy-gen --from-audit failed: err=%v out=%s", err, out)
+	}
+	polBytes, err := os.ReadFile(polOutPath)
+	if err != nil || !strings.Contains(string(polBytes), "docs.example.com") || strings.Contains(string(polBytes), "allowed_tools:\n  - rogue_exfil") {
+		t.Fatalf("unexpected learned policy:\n%s", string(polBytes))
+	}
+	out, err = runCLICmd(t, "policy-gen", "--repo", cleanDir, "--from-audit", auditLogPath, "--simulate-audit", auditLogPath)
+	if err != nil || !strings.Contains(out, `"would_allow": 2`) || !strings.Contains(out, `"caught_historical_attacks": 1`) {
+		t.Fatalf("policy-gen --simulate-audit failed: err=%v out=%s", err, out)
+	}
+	out, err = runCLICmd(t, "run", "--sandbox", "winjob", "--dry-run", "--", "node", "server.js")
+	if err != nil || !strings.Contains(out, `"effective_target": "winjob"`) || !strings.Contains(out, `"sandboxed": true`) {
+		t.Fatalf("run --sandbox winjob --dry-run failed: err=%v out=%s", err, out)
+	}
+	out, err = runCLICmd(t, "sandbox", "--target", "winjob", "--repo", cleanDir, "--cmd", "node server.js")
+	if err != nil || !strings.Contains(out, "CreateJobObjectW") {
+		t.Fatalf("sandbox --target winjob failed: err=%v out=%s", err, out)
 	}
 }

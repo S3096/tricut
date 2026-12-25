@@ -75,6 +75,8 @@ func BuildLaunchPlan(opts RunOptions) (LaunchPlan, error) {
 			} else {
 				resolved = TargetNone
 			}
+		case "windows":
+			resolved = TargetWinJob
 		default:
 			resolved = TargetNone
 		}
@@ -141,6 +143,17 @@ func BuildLaunchPlan(opts RunOptions) (LaunchPlan, error) {
 			Note:            fmt.Sprintf("Linux Bubblewrap kernel namespace isolation mounted on %s (allowNetwork=%v)", ws, opts.AllowNetwork),
 		}, nil
 
+	case TargetWinJob:
+		prof := generateWinJob(ws, strings.Join(opts.Command, " "), opts.AllowNetwork, "live-wrapped", 0)
+		return LaunchPlan{
+			EffectiveTarget: TargetWinJob,
+			Sandboxed:       true,
+			Binary:          opts.Command[0],
+			Args:            append([]string(nil), opts.Command[1:]...),
+			ProfileContent:  prof.Content,
+			Note:            prof.Summary,
+		}, nil
+
 	case TargetDocker:
 		netFlag := "--network=none"
 		if opts.AllowNetwork {
@@ -174,7 +187,7 @@ func BuildLaunchPlan(opts RunOptions) (LaunchPlan, error) {
 		}, nil
 
 	default:
-		return LaunchPlan{}, fmt.Errorf("unsupported sandbox target %q (choose: auto | seatbelt | bwrap | docker | none)", resolved)
+		return LaunchPlan{}, fmt.Errorf("unsupported sandbox target %q (choose: auto | seatbelt | bwrap | winjob | docker | none)", resolved)
 	}
 }
 
@@ -206,6 +219,30 @@ func RunWithProxy(ctx context.Context, opts RunOptions, proxyCfg proxy.Config, c
 		// Replace placeholder argument with actual temp profile file path.
 		if len(args) >= 2 && args[0] == "-f" {
 			args[1] = cleanupPath
+		}
+	}
+	if plan.EffectiveTarget == TargetWinJob {
+		ws := strings.TrimSpace(opts.WorkspaceDir)
+		if ws == "" {
+			ws = "."
+		}
+		if abs, err := filepath.Abs(ws); err == nil {
+			ws = abs
+		}
+		proxyCfg.ChildEnv = SanitizeSandboxEnv(os.Environ(), ws)
+		if info, statErr := os.Stat(ws); statErr == nil && info.IsDir() {
+			proxyCfg.ChildDir = ws
+		}
+		if windowsJobSupported() {
+			limits := DefaultWinJobLimits()
+			proxyCfg.OnProcessStart = func(cmd *exec.Cmd) (func(), error) {
+				if cmd == nil || cmd.Process == nil {
+					return nil, fmt.Errorf("cannot attach Windows Job Object: child process not started")
+				}
+				return attachWindowsJobObject(cmd.Process.Pid, limits)
+			}
+		} else if opts.RequireSandbox {
+			return fmt.Errorf("Windows Job Object isolation (--sandbox winjob) requires a Windows host (current OS: %s)", runtime.GOOS)
 		}
 	}
 

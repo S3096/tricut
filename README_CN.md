@@ -193,7 +193,7 @@ tricut redteam --lang zh     # 内存演练 80 组零风险攻防测试（<20 ms
 - **慢速滴漏与子域名隐写重组（`TRICUT-RT-023`）**：按独立通道（URL Query、JSON 字段、子域名）滑动窗口重组跨多次调用的碎片外泄，拦断拆分 4–8 次的慢速窃密与高熵子域名隧道。
 - **主动蜜罐（`RT-019`）、零密钥凭证代理（`RT-020`）与意图对齐（`RT-021`）**：埋设业务代码绝不触碰的 `0600` 诱饵文件（一碰即 0% 误报熔断会话）；模型全程只拿 `tricut://secret/*` 假句柄，真实密钥仅在白名单出站注入并抹除回显；通过 `--intent` 锚定任务意图，阻断只读任务中被注入诱导的 Shell/写入/发信调用。
 - **TOFU 防中途变脸、ANSI/参数注入拦截与跨调用污点（`RT-009/015/016/017/018`）**：握手时计算 `tools/list` SHA-256 指纹防范会话中途改工具描述，剥离终端隐蔽 ANSI 转义，阻断 `find -exec` / `git --upload-pack` 参数注入（`CVE-2026-25130`），隔离工具返回值内嵌的提示词覆盖载荷。
-- **HITL 网页审批、OS 内核沙箱、大模型 SSE 脱敏与 Ed25519 回执**：高危调用挂起等待浏览器一键放行/拒绝（超时 fail-closed 自动拒绝）；通过 `tricut run` 一键套上 **macOS Seatbelt / Linux `bwrap` / 只读 Docker**；通过 `tricut llm-proxy` 脱敏云端大模型出站密钥与 SSE 流图片外泄并熔断死循环；所有动作写入 SHA-256 哈希链与 Ed25519 签名回执（`tricut audit-verify`）。
+- **HITL 网页审批、全平台 OS 沙箱、零摩擦策略学习与 Ed25519 回执**：高危调用挂起等待浏览器一键放行/拒绝（超时 fail-closed 自动拒绝）；支持从日常审计日志防投毒自动学习并回放校验最小权限策略（`tricut policy-gen --from-audit` -> `--policy-file`，`TRICUT-RT-024`）；通过 `tricut run` 一键套上 **macOS Seatbelt / Linux `bwrap` / Windows 原生 Job Object（`winjob`）/ 只读 Docker**；通过 `tricut llm-proxy` 脱敏云端大模型出站密钥与 SSE 流图片外泄并熔断死循环；所有动作写入 SHA-256 哈希链与 Ed25519 签名回执（`tricut audit-verify`）。
 
 ### 5. 80 项零风险红队靶场、持续漂移监控与环境诊断（`redteam` / `watch` / `doctor`）
 
@@ -266,8 +266,13 @@ tricut up --repo . --proxy-log .tricut/proxy-audit.jsonl --approval-file .tricut
 ### 3. 内核沙箱 + 零密钥凭证代理（`run` / `proxy`）
 
 ```bash
-# 一条命令同时开启 OS 内核沙箱（Seatbelt / bwrap / Docker）+ 七层代理
+# 一条命令同时开启 OS 内核沙箱（Seatbelt / bwrap / Windows Job Object / Docker）+ 七层代理
 tricut run --sandbox auto --policy approve -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
+
+# 从日常审计日志防投毒自动学习最小权限策略、零破坏回放验证并实时生效
+tricut policy-gen --repo . --from-audit .tricut/proxy-audit.jsonl --simulate-audit .tricut/proxy-audit.jsonl
+tricut policy-gen --repo . --from-audit .tricut/proxy-audit.jsonl -o .tricut/policy.yaml
+tricut run --sandbox auto --policy-file .tricut/policy.yaml -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
 
 # 启用用户意图对齐 + 零密钥代理 + 收件人作用域锚定
 tricut proxy --policy strict \
@@ -375,7 +380,7 @@ tricut hub --data-dir .tricut/hub-data --rbac-config rbac.yaml --listen 0.0.0.0:
 | **准入加固** | `tricut fix` / `restore` | 22 项自动修复（含 `--min-cut`），Diff 预览并支持字节级快照回滚 |
 | **准入加固** | `tricut lock` / `verify` | Ed25519 签名 SHA-256 + 能力锁文件，拦截 MCP 静默 Rug-Pull |
 | **实时防线** | `tricut proxy` / `wrap` | `stdio` / HTTP 零信任防火墙（IFC、慢速滴漏、蜜罐、零密钥、意图对齐、HITL、回执） |
-| **实时防线** | `tricut run` | 一条命令同时套上 Seatbelt / `bwrap` / Docker 沙箱与七层 `tricut proxy` |
+| **实时防线** | `tricut run` | 一条命令同时套上 Seatbelt / `bwrap` / Windows `winjob` / Docker 沙箱与七层 `tricut proxy` |
 | **实时防线** | `tricut redteam` | 内存演练 80 组全栈攻防载荷，自证静态、运行时与 Hub 防线（`80/80`） |
 
 <details>
@@ -393,12 +398,12 @@ tricut hub --data-dir .tricut/hub-data --rbac-config rbac.yaml --listen 0.0.0.0:
 | `tricut bundle` | 导出含 SHA-256 `manifest.json` 的离线审计 `.tar.gz` 完整证据包 |
 | `tricut attest` / `verify-attest` | 生成并验签 Ed25519 In-Toto v1 / SLSA DSSE 安全态势证明 |
 | `tricut compliance` | 可验证证据链七大合规评估（NIST AI RMF、ISO 42001、EU AI Act、SOC 2、等保 TC260、OWASP ASI、ATLAS™） |
-| `tricut policy-gen` | 合成并模拟演练（`--simulate`）最小权限 MCP 与沙箱白名单 |
+| `tricut policy-gen` | 从审计日志防投毒学习（`--from-audit`）并回放模拟（`--simulate-audit`）最小权限 `--policy-file` |
 | `tricut bom` | 导出含真实 PURL 与攻击图依赖边的 CycloneDX 1.6 AI-BOM |
 | `tricut hook` | 原生 `PreToolUse` 与 Git pre-commit 护栏（`<5 ms`） |
 | `tricut audit-verify` | 校验 SHA-256 哈希链与 Ed25519 动作回执，导出 ArcSight CEF 与 OTel OTLP/JSON |
 | `tricut doctor` | 1 秒诊断本机防护、`$PATH`、企业代理与自定义根证书（`TRICUT_CA_BUNDLE`） |
-| `tricut sandbox` | 生成独立 Seatbelt、Bubblewrap 或只读 Docker 最小权限配置 |
+| `tricut sandbox` | 生成独立 Seatbelt、Bubblewrap、Windows Job Object（`winjob`）或只读 Docker 最小权限配置 |
 | `tricut mcp-server` | 将 Tricut 暴露为只读 MCP Server 供 AI 编程助手自检 |
 | `tricut diff` | 与历史 JSON 或 SARIF 基线比对，仅阻断新增回归风险 |
 | `tricut batch` | 并发批量扫描多仓库并生成 HTML 组织排行榜 |

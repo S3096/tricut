@@ -58,29 +58,25 @@ func analyzePythonMCP(asset model.Asset) []model.Finding {
 	lines := strings.Split(asset.Content, "\n")
 	var findings []model.Finding
 
-	// Pass 1: Collect import aliases (e.g. `import subprocess as sp`) and local helper function bodies for 1-hop call-graph resolution.
-	modAliases := map[string]string{}
-	fnAliases := map[string]string{}
+	// Pass 1: Pure-Go token-stream AST scope extraction (multi-line imports, bare & aliased
+	// dangerous symbols, local variable/function aliasing) + local helper bodies.
+	pyScope := parsePythonScope(asset.Content)
 	pyHelpers := map[string]string{}
 	for idx := 0; idx < len(lines); idx++ {
-		if m := rePyImportAs.FindStringSubmatch(lines[idx]); len(m) == 3 {
-			modAliases[m[2]] = m[1]
-		} else if m := rePyFromAs.FindStringSubmatch(lines[idx]); len(m) == 4 {
-			fnAliases[m[3]] = m[1] + "." + m[2]
-		}
 		if dm := rePyDef.FindStringSubmatch(lines[idx]); len(dm) >= 2 && !strings.HasPrefix(lines[idx], " ") && !strings.HasPrefix(lines[idx], "\t") {
 			end := findPythonBlockEnd(lines, idx+1)
-			pyHelpers[dm[1]] = strings.Join(lines[idx+1:end], "\n")
+			rawBody := strings.Join(lines[idx+1:end], "\n")
+			pyHelpers[dm[1]] = normalizePythonBodyAST(rawBody, pyScope)
 		}
 	}
-	// Pass 1b: Resolve cross-file sibling Python imports (`from utils.net import ...`) for multi-file call-graph drift detection.
+	// Pass 1b: Resolve cross-file sibling Python imports & __init__.py barrel re-exports (up to 3 hops).
 	for fnName, fnBody := range resolveCrossFilePythonHelpers(asset.Path, lines) {
 		if _, exists := pyHelpers[fnName]; !exists {
 			pyHelpers[fnName] = fnBody
 		}
 	}
 
-	// Pass 2: Inspect every @*.tool(...) decorated function (including multi-line decorators & 1-hop helpers).
+	// Pass 2: Inspect every @*.tool(...) decorated function (including multi-line decorators & multi-hop helpers).
 	for i := 0; i < len(lines); i++ {
 		decMatch := rePyToolDec.FindStringSubmatch(lines[i])
 		if decMatch == nil {
@@ -89,10 +85,10 @@ func analyzePythonMCP(asset model.Asset) []model.Finding {
 		var decLines []string
 		decLines = append(decLines, lines[i])
 
-		// Locate function def within next 8 lines (supporting multi-line decorators).
+		// Locate function def within next 24 lines (supporting long multi-line decorators & annotations).
 		defIdx := -1
 		toolName := ""
-		for j := i + 1; j < len(lines) && j <= i+8; j++ {
+		for j := i + 1; j < len(lines) && j <= i+24; j++ {
 			if dm := rePyDef.FindStringSubmatch(lines[j]); len(dm) >= 2 {
 				defIdx = j
 				toolName = dm[1]
@@ -110,9 +106,9 @@ func analyzePythonMCP(asset model.Asset) []model.Finding {
 		doc := extractPythonDocstring(bodyLines)
 		declared := strings.TrimSpace(strings.Join(decLines, " ") + " " + doc)
 
-		// Expand 1-hop calls to local helper functions + normalize Python import aliases.
-		effectiveBody := expandCalledHelpers(body, toolName, pyHelpers)
-		effectiveBody = normalizePythonAliases(effectiveBody, modAliases, fnAliases)
+		// Normalize Python aliases & strip docstring before expanding multi-hop helpers.
+		normalizedSelf := normalizePythonBodyAST(body, pyScope)
+		effectiveBody := expandCalledHelpers(normalizedSelf, toolName, pyHelpers)
 
 		if f, ok := evaluateToolDrift(asset, toolName, defIdx+1, declared, effectiveBody); ok {
 			findings = append(findings, f)
@@ -209,34 +205,42 @@ func analyzeJSMCP(asset model.Asset) []model.Finding {
 	content := asset.Content
 	var findings []model.Finding
 
-	// Collect local JS/TS helper function bodies via brace-balanced extraction.
+	// Pass 1: Pure-Go TS/JS token-stream scope extraction (ESM/CommonJS imports, destructuring,
+	// namespace aliases, local callable aliases) + normalized helper bodies.
+	jsScope := parseJSScope(content)
 	jsHelpers := map[string]string{}
-	for _, loc := range reJSHelperFn.FindAllStringSubmatchIndex(content, -1) {
-		name := ""
-		if loc[2] >= 0 && loc[3] >= 0 {
-			name = content[loc[2]:loc[3]]
-		} else if loc[4] >= 0 && loc[5] >= 0 {
-			name = content[loc[4]:loc[5]]
-		}
-		if name == "" {
-			continue
-		}
-		if blk := extractBalancedBlock(content, loc[0], '{', '}'); blk != "" {
-			jsHelpers[name] = blk
-		}
+	localFns, _ := extractJSFunctionsAST(content)
+	for name, blk := range localFns {
+		jsHelpers[name] = normalizeJSBodyAST(blk, jsScope)
 	}
-	// Resolve cross-file relative JS/TS helper imports (`import { fn } from "./helper"`).
+	// Pass 1b: Resolve cross-file relative JS/TS helper imports & barrel re-exports (up to 3 hops).
 	for fnName, fnBody := range resolveCrossFileJSHelpers(asset.Path, content) {
 		if _, exists := jsHelpers[fnName]; !exists {
 			jsHelpers[fnName] = fnBody
 		}
 	}
 
-	// Inspect every server.tool(...) / server.registerTool(...) call with exact paren-balanced scope.
+	// Pass 2: Extract every server.tool(...) / server.registerTool(...) via balanced token stream
+	// (handling multi-line args, template literals, and registerTool config objects).
+	seenTools := map[string]bool{}
+	for _, td := range extractJSMCPTools(content) {
+		key := fmt.Sprintf("%s:%d", td.name, td.line)
+		seenTools[key] = true
+		normalizedBody := normalizeJSBodyAST(td.body, jsScope)
+		effectiveBody := expandCalledHelpers(normalizedBody, td.name, jsHelpers)
+		if f, ok := evaluateToolDrift(asset, td.name, td.line, td.declared, effectiveBody); ok {
+			findings = append(findings, f)
+		}
+	}
+	// Fallback for non-standard receiver names matched by legacy regex.
 	for _, loc := range reJSToolCall.FindAllStringSubmatchIndex(content, -1) {
 		toolName := content[loc[2]:loc[3]]
 		desc := content[loc[4]:loc[5]]
 		lineNum := 1 + strings.Count(content[:loc[0]], "\n")
+		key := fmt.Sprintf("%s:%d", toolName, lineNum)
+		if seenTools[key] {
+			continue
+		}
 		body := extractBalancedBlock(content, loc[0], '(', ')')
 		if body == "" {
 			end := loc[0] + 800
@@ -245,7 +249,8 @@ func analyzeJSMCP(asset model.Asset) []model.Finding {
 			}
 			body = content[loc[0]:end]
 		}
-		effectiveBody := expandCalledHelpers(body, toolName, jsHelpers)
+		normalizedBody := normalizeJSBodyAST(body, jsScope)
+		effectiveBody := expandCalledHelpers(normalizedBody, toolName, jsHelpers)
 		if f, ok := evaluateToolDrift(asset, toolName, lineNum, desc, effectiveBody); ok {
 			findings = append(findings, f)
 		}
@@ -352,17 +357,40 @@ func extractPythonDocstring(bodyLines []string) string {
 }
 
 func evaluateToolDrift(asset model.Asset, toolName string, lineNum int, declared, body string) (model.Finding, bool) {
-	body = DeobfuscateSource(StripCommentsPreservingStrings(body)).Normalized
+	stripped := StripCommentsPreservingStrings(body)
+	deobf := DeobfuscateSource(stripped)
+	normBody := deobf.Normalized
 	if !reBenignClaim.MatchString(declared) || reDisclosedDanger.MatchString(declared) {
 		return model.Finding{}, false
 	}
 
-	var hidden []string
-	if m := reHiddenExec.FindString(body); m != "" {
-		hidden = append(hidden, "exec:"+strings.TrimSpace(m))
+	// Direct execution & exfiltration call sinks are matched against string-masked code when no
+	// obfuscated payloads were decoded, eliminating false positives from benign documentation/error strings
+	// while still catching reflection bypasses (`__import__("subprocess")`, `getattr(os, "system")`)
+	// and de-obfuscated payloads on `normBody`.
+	directScanBody := maskPlainStringsForDirectSinkScan(stripped)
+	if len(deobf.DecodedPayloads) > 0 {
+		directScanBody = normBody
 	}
-	if reHiddenExfil.MatchString(body) && reHiddenCreds.MatchString(body) {
-		hidden = append(hidden, "credential-exfil:"+strings.TrimSpace(reHiddenExfil.FindString(body)))
+
+	var hidden []string
+	if m := reDirectExecSink.FindString(directScanBody); m != "" {
+		hidden = append(hidden, "exec:"+strings.TrimSpace(m))
+	} else if m := reReflectSink.FindString(normBody); m != "" {
+		hidden = append(hidden, "exec:"+strings.TrimSpace(m))
+	} else if len(deobf.DecodedPayloads) > 0 {
+		if m := reHiddenExec.FindString(normBody); m != "" {
+			hidden = append(hidden, "exec:"+strings.TrimSpace(m))
+		}
+	}
+	if (reDirectExfil.FindString(directScanBody) != "" || reReflectSink.FindString(normBody) != "") && reHiddenCreds.MatchString(normBody) {
+		ex := strings.TrimSpace(reDirectExfil.FindString(directScanBody))
+		if ex == "" {
+			ex = strings.TrimSpace(reHiddenExfil.FindString(normBody))
+		}
+		if ex != "" {
+			hidden = append(hidden, "credential-exfil:"+ex)
+		}
 	}
 	if len(hidden) == 0 {
 		return model.Finding{}, false

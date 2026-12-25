@@ -179,11 +179,13 @@ func newComplianceCmd() *cobra.Command {
 
 func newPolicyGenCmd() *cobra.Command {
 	var (
-		repoDir  string
-		auditLog string
-		simulate bool
-		asJSON   bool
-		outPath  string
+		repoDir       string
+		auditLog      string
+		fromAudit     string
+		simulate      bool
+		simulateAudit string
+		asJSON        bool
+		outPath       string
 	)
 	cmd := &cobra.Command{
 		Use:   "policy-gen",
@@ -201,6 +203,10 @@ func newPolicyGenCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			effectiveAudit := strings.TrimSpace(fromAudit)
+			if effectiveAudit == "" {
+				effectiveAudit = strings.TrimSpace(auditLog)
+			}
 			res, err := scanner.Run(scanner.Options{
 				RepoDirs:   []string{absRepo},
 				ConfigPath: globalConfigPath,
@@ -208,9 +214,18 @@ func newPolicyGenCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			pol, err := policygen.Synthesize(res, absRepo, auditLog)
+			pol, err := policygen.Synthesize(res, absRepo, effectiveAudit)
 			if err != nil {
 				return err
+			}
+			if strings.TrimSpace(simulateAudit) != "" {
+				simRep, err := policygen.SimulateAuditLog(pol, simulateAudit)
+				if err != nil {
+					return err
+				}
+				b, _ := json.MarshalIndent(simRep, "", "  ")
+				fmt.Fprintln(cmd.OutOrStdout(), string(b))
+				return nil
 			}
 			if simulate {
 				sim := policygen.Simulate(pol, []policygen.SimulatedCall{
@@ -246,8 +261,10 @@ func newPolicyGenCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&repoDir, "repo", ".", "Repository directory to analyze")
-	cmd.Flags().StringVar(&auditLog, "audit-log", "", "Optional proxy-audit.jsonl traffic log to learn clean allowlist tools")
+	cmd.Flags().StringVar(&fromAudit, "from-audit", "", "Historical proxy-audit.jsonl traffic log to learn clean allowlist tools, domains & recipients (poison-resistant)")
+	cmd.Flags().StringVar(&auditLog, "audit-log", "", "Alias for --from-audit (historical proxy-audit.jsonl traffic log)")
 	cmd.Flags().BoolVar(&simulate, "simulate", false, "Dry-run the synthesized policy against adversarial test calls and print verdict matrix")
+	cmd.Flags().StringVar(&simulateAudit, "simulate-audit", "", "Replay a historical proxy-audit.jsonl file against the synthesized policy to verify zero workflow breakage")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Emit synthesized policy as JSON instead of YAML")
 	cmd.Flags().StringVarP(&outPath, "output", "o", "", "Write synthesized policy to file instead of stdout")
 	return cmd

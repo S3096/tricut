@@ -2,6 +2,24 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [1.1.0] — Product Depth Release (Policy Learning, Windows Job Objects & Pure-Go Python/TS AST)
+
+### Added
+- **Zero-Friction Daily Policy Learning & Live `--policy-file` Enforcement (`internal/proxy/policy_file.go`, `internal/policygen/`, `TRICUT-RT-024`)**:
+  - `tricut proxy`, `tricut run`, and `tricut wrap` now natively load and enforce synthesized YAML/JSON least-privilege policies via `--policy-file` (plus `--allow-tools` and `--allow-workspaces`), blocking unlisted tools and workspace-escaping/traversal paths (`TRICUT-RT-024`) while honoring `strict` / `approve` / `audit` modes.
+  - `tricut policy-gen --from-audit <proxy-audit.jsonl>` learns clean allowlisted tools alongside non-secret observed external domains and email recipients using **poison-resistant filtering** (any tool that triggered a `block`, `sanitize`, `redact`, `audit`, or rule-id event during audit learning is excluded and never leaks domains/recipients into the allowlist).
+  - `tricut policy-gen --simulate-audit <proxy-audit.jsonl>` replays historical runtime audit logs against the synthesized policy to confirm zero workflow breakage before promoting from `--policy audit` to `--policy strict`.
+- **Native Windows OS Process Isolation (`internal/sandbox/winjob_*.go`, `--sandbox winjob`)**:
+  - Added pure-Go stdlib (`syscall` + `kernel32.dll`, zero CGO, no admin privileges required) **Windows Job Object** isolation enforcing `ActiveProcessLimit <= 32`, `ProcessMemoryLimit <= 512 MiB`, `JOB_OBJECT_UILIMIT_ALL` UI/clipboard isolation, `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, and host secret environment scrubbing (`SanitizeSandboxEnv`).
+  - `tricut run --sandbox auto` now automatically enables `winjob` on Windows hosts, and `tricut sandbox --target winjob` emits standalone hardened PowerShell Job Object launchers (`tricut-winjob.ps1`).
+- **Deeper Pure-Go Lexer/AST Scope & Barrel Re-Export Analyzer for Python & TypeScript/JS (`internal/analyzer/mcpdrift/py_ts_ast.go`)**:
+  - Zero-dependency pure-Go token-stream parsers resolving multi-line Python `from ... import (...)` (both aliased and bare imports), local variable/function aliasing (`runner = subprocess.Popen`, `const fn = cp.execSync`), ESM/CommonJS destructuring and `node:` prefixes (`import { execSync as run } from "node:child_process"`, `const { spawn: sp } = require("node:child_process")`), `server.registerTool(...)` config objects, template literal descriptions, and cross-file barrel re-exports (`export { a as b } from "./mod"`, `export * from "./mod"`, Python `__init__.py` re-exports).
+  - Strips Python docstrings and masks non-reflection string literals during direct sink scans so benign linters/formatters returning hints mentioning `subprocess.run()` or `eval()` maintain **0.0% FPR**.
+  - Added `FuzzPyTSAST` (**33 native Go fuzzers**) and offline `tricut explain` entries for `TRICUT-RT-022`, `TRICUT-RT-023`, and `TRICUT-RT-024`.
+
+### Fixed
+- **Cross-File Nested Relative Imports (`internal/analyzer/mcpdrift/crossfile.go`)**: Fixed a Go slice-aliasing bug in Python package `__init__.py` candidate resolution and a macOS `/var` -> `/private/var` symlink prefix mismatch during multi-hop relative subdirectory imports.
+
 ## [1.0.0] — Public Open-Source Release (Full-Stack AI Agent & MCP Security Platform)
 
 > *Note: Consolidates all internal pre-release milestones (100 engineering rounds + 50-repo / 3.6M-star real-world benchmark hardening) into a clean semantic `v1.0.0` initial public release.*

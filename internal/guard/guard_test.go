@@ -65,6 +65,36 @@ func TestWrapAndUnwrapIdempotent(t *testing.T) {
 	}
 }
 
+func TestWrapAndUnwrapWithPolicyFile(t *testing.T) {
+	ws := t.TempDir()
+	mcpPath := filepath.Join(ws, ".mcp.json")
+	orig := `{"mcpServers":{"fs":{"command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","."]}}}` + "\n"
+	if err := os.WriteFile(mcpPath, []byte(orig), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Wrap(WrapOptions{
+		RepoDir:    ws,
+		Policy:     "strict",
+		PolicyFile: ".tricut/policy.yaml",
+		DryRun:     false,
+	})
+	if err != nil || res.TotalServers != 1 {
+		t.Fatalf("wrap with policy-file failed: err=%v res=%+v", err, res)
+	}
+	raw, _ := os.ReadFile(mcpPath)
+	if !strings.Contains(string(raw), `"--policy-file"`) || !strings.Contains(string(raw), `".tricut/policy.yaml"`) {
+		t.Fatalf("expected --policy-file in wrapped config, got:\n%s", string(raw))
+	}
+	unres, err := Unwrap(WrapOptions{RepoDir: ws, DryRun: false})
+	if err != nil || unres.TotalServers != 1 {
+		t.Fatalf("unwrap after policy-file wrap failed: err=%v res=%+v", err, unres)
+	}
+	rawAfter, _ := os.ReadFile(mcpPath)
+	if strings.Contains(string(rawAfter), "--policy-file") || !strings.Contains(string(rawAfter), `"npx"`) {
+		t.Fatalf("expected clean unwrap stripping --policy-file, got:\n%s", string(rawAfter))
+	}
+}
+
 func TestEvalHookPayloadAndInstallHookAndAuditChain(t *testing.T) {
 	tmp := t.TempDir()
 	auditPath := filepath.Join(tmp, "hook-audit.jsonl")

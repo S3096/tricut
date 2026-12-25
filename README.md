@@ -193,7 +193,7 @@ Static scanning catches misconfigurations before you start; **Runtime Shield** s
 - **Slow-drip & DNS-subdomain stego guard (`TRICUT-RT-023`)**: Reassembles chunked exfiltration fragments across sequential calls (per query, JSON field, and subdomain channel) and blocks high-entropy subdomain tunneling bursts.
 - **Active Canary Traps (`RT-019`), Zero-Secret Broker (`RT-020`) & Intent Guard (`RT-021`)**: Plants `0600` decoy files (0% FPR session quarantine on first touch), replaces real secrets with `tricut://secret/*` handles injected strictly at allowlisted outbound hosts (with echo scrubbing), and pins user task intent (`--intent`) to block hijacked shell/write/email calls.
 - **TOFU Rug-Pull pinning, ANSI/Arg-Injection guards & cross-call taint (`RT-009/015/016/017/018`)**: Fingerprints `tools/list` on handshake to catch mid-session tool mutations, strips terminal escape smuggling, blocks `find -exec` / `git --upload-pack` argument injection (`CVE-2026-25130`), and isolates prompt overrides in tool outputs.
-- **HITL web approvals, OS kernel sandboxes, LLM SSE DLP & Ed25519 receipts**: Suspends risky tool calls for 1-click browser approval (`--policy approve`, fail-closed on timeout), wraps MCP servers in **macOS Seatbelt / Linux `bwrap` / Docker** (`tricut run`), redacts cloud LLM SSE streams & breaks runaway loops (`tricut llm-proxy`), and seals every action in SHA-256 hash chains + Ed25519 signed receipts (`tricut audit-verify`).
+- **HITL web approvals, OS kernel sandboxes, learned `--policy-file` & Ed25519 receipts**: Suspends risky tool calls for 1-click browser approval (`--policy approve`, fail-closed on timeout), enforces poison-resistant learned allowlists & workspace boundaries (`tricut policy-gen --from-audit` -> `--policy-file`, `TRICUT-RT-024`), wraps MCP servers in **macOS Seatbelt / Linux `bwrap` / Windows Job Objects (`winjob`) / Docker** (`tricut run`), redacts cloud LLM SSE streams & breaks runaway loops (`tricut llm-proxy`), and seals every action in SHA-256 hash chains + Ed25519 signed receipts (`tricut audit-verify`).
 
 ### 5. Red-Team Arena, Continuous Drift Watch & Diagnostics (`redteam` / `watch` / `doctor`)
 
@@ -266,8 +266,13 @@ tricut up --repo . --proxy-log .tricut/proxy-audit.jsonl --approval-file .tricut
 ### 3. Kernel Sandbox + Zero-Secret Proxy (`run` / `proxy`)
 
 ```bash
-# Launch an MCP server inside OS sandbox (Seatbelt / bwrap / Docker) + Layer-7 firewall
+# Launch an MCP server inside OS sandbox (Seatbelt / bwrap / WinJob / Docker) + Layer-7 firewall
 tricut run --sandbox auto --policy approve -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
+
+# Learn a poison-resistant least-privilege policy from daily audit traffic & enforce live
+tricut policy-gen --repo . --from-audit .tricut/proxy-audit.jsonl --simulate-audit .tricut/proxy-audit.jsonl
+tricut policy-gen --repo . --from-audit .tricut/proxy-audit.jsonl -o .tricut/policy.yaml
+tricut run --sandbox auto --policy-file .tricut/policy.yaml -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
 
 # Or run with Intent Alignment + Zero-Secret Credential Broker + Ed25519 Action Receipts
 tricut proxy --policy strict \
@@ -375,7 +380,7 @@ Start with these **9 core commands**:
 | **Vet & Harden** | `tricut fix` / `restore` | 22 deterministic autofixers (incl. `--min-cut`) with diff preview & byte-exact snapshot rollback |
 | **Vet & Harden** | `tricut lock` / `verify` | Ed25519-signed SHA-256 + capability lockfile catching silent MCP rug-pulls |
 | **Defend Live** | `tricut proxy` / `wrap` | Zero-trust stdio/HTTP MCP firewall (IFC, slow-drip, canary, zero-secret broker, intent, HITL, receipts) |
-| **Defend Live** | `tricut run` | Launch any MCP server inside Seatbelt / `bwrap` / Docker + Layer-7 `tricut proxy` |
+| **Defend Live** | `tricut run` | Launch any MCP server inside Seatbelt / `bwrap` / Windows `winjob` / Docker + Layer-7 `tricut proxy` |
 | **Defend Live** | `tricut redteam` | Run 80 zero-risk in-memory attacks across static, runtime & hub defenses (`80/80`) |
 
 <details>
@@ -393,12 +398,12 @@ Start with these **9 core commands**:
 | `tricut bundle` | Export air-gapped `.tar.gz` auditor package with SHA-256 `manifest.json` |
 | `tricut attest` / `verify-attest` | Ed25519 In-Toto v1 / SLSA DSSE posture attestations for release gates |
 | `tricut compliance` | Evidence-backed 7-framework audit (NIST AI RMF, ISO 42001, EU AI Act, SOC 2, TC260, OWASP ASI, ATLAS™) |
-| `tricut policy-gen` | Synthesize & simulate (`--simulate`) least-privilege MCP & OS sandbox allowlists |
+| `tricut policy-gen` | Synthesize (`--from-audit`) & replay-simulate (`--simulate-audit`) least-privilege `--policy-file` allowlists |
 | `tricut bom` | CycloneDX 1.6 AI-BOM with real npm/PyPI/Go/Cargo PURLs & attack-graph dependencies |
 | `tricut hook` | Native `PreToolUse` & Git pre-commit guardrails (`<5 ms`) |
 | `tricut audit-verify` | Verify SHA-256 hash chains & Ed25519 receipts; export ArcSight CEF & OTel OTLP/JSON |
 | `tricut doctor` | 1-second workstation, PATH, proxy & custom root CA (`TRICUT_CA_BUNDLE`) check |
-| `tricut sandbox` | Generate standalone Seatbelt, Bubblewrap, or hardened read-only Docker profiles |
+| `tricut sandbox` | Generate standalone Seatbelt, Bubblewrap, Windows Job Object (`winjob`), or read-only Docker profiles |
 | `tricut mcp-server` | Run Tricut itself as a read-only stdio MCP server |
 | `tricut diff` | Compare against a JSON or SARIF baseline to gate PRs strictly on new regressions |
 | `tricut batch` | Concurrently audit multiple repos and render an HTML health leaderboard |

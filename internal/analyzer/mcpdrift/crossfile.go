@@ -62,14 +62,10 @@ func resolvePythonImportsRecursive(rootDir, curDir string, lines []string, visit
 		return out
 	}
 
-	for _, line := range lines {
-		m := rePyLocalFrom.FindStringSubmatch(line)
-		if len(m) != 3 {
-			continue
-		}
-		rawMod := strings.TrimSpace(m[1])
-		isRel := strings.HasPrefix(rawMod, ".")
-		modSpec := strings.TrimPrefix(rawMod, ".")
+	src := strings.Join(lines, "\n")
+	scope := parsePythonScope(src)
+	for _, imp := range scope.localImports {
+		modSpec := strings.TrimSpace(imp.module)
 		if modSpec == "" || strings.Contains(modSpec, "..") {
 			continue
 		}
@@ -77,18 +73,13 @@ func resolvePythonImportsRecursive(rootDir, curDir string, lines []string, visit
 			continue
 		}
 		searchDir := rootDir
-		if isRel {
+		if imp.isRel {
 			searchDir = curDir
 		}
 		relParts := strings.Split(modSpec, ".")
-		candidates := []string{
-			filepath.Join(append([]string{searchDir}, append(relParts[:len(relParts)-1], relParts[len(relParts)-1]+".py")...)...),
-			filepath.Join(append([]string{searchDir}, append(relParts, "__init__.py")...)...),
-		}
+		candidates := pyModuleCandidates(searchDir, relParts)
 		if searchDir != curDir {
-			candidates = append(candidates,
-				filepath.Join(append([]string{curDir}, append(relParts[:len(relParts)-1], relParts[len(relParts)-1]+".py")...)...),
-			)
+			candidates = append(candidates, pyModuleCandidates(curDir, relParts)...)
 		}
 		realFile, content := readSafeLocalFileWithPath(rootDir, candidates)
 		if content == "" || visited[realFile] {
@@ -96,17 +87,18 @@ func resolvePythonImportsRecursive(rootDir, curDir string, lines []string, visit
 		}
 		visited[realFile] = true
 		helperLines := strings.Split(content, "\n")
+		helperScope := parsePythonScope(content)
 
-		// Recursively resolve downstream imports inside this helper module (2nd & 3rd hop!)
+		// Recursively resolve downstream imports & __init__.py barrel re-exports (2nd & 3rd hop!)
 		nestedHelpers := resolvePythonImportsRecursive(rootDir, filepath.Dir(realFile), helperLines, visited, depth-1)
 		modFns := map[string]string{}
 		for idx := 0; idx < len(helperLines); idx++ {
 			if dm := rePyDef.FindStringSubmatch(helperLines[idx]); len(dm) >= 2 && !strings.HasPrefix(helperLines[idx], " ") && !strings.HasPrefix(helperLines[idx], "\t") {
 				end := findPythonBlockEnd(helperLines, idx+1)
-				modFns[dm[1]] = strings.Join(helperLines[idx+1:end], "\n")
+				modFns[dm[1]] = normalizePythonBodyAST(strings.Join(helperLines[idx+1:end], "\n"), helperScope)
 			}
 		}
-		// Merge sibling + downstream helpers so calling another function inside this file propagates sinks!
+		// Merge re-exported/nested helpers + local functions so __init__.py barrels export downstream symbols seamlessly!
 		combined := map[string]string{}
 		for k, v := range nestedHelpers {
 			combined[k] = v
@@ -115,18 +107,15 @@ func resolvePythonImportsRecursive(rootDir, curDir string, lines []string, visit
 			combined[k] = v
 		}
 
-		for _, rawSpec := range strings.Split(m[2], ",") {
-			spec := strings.TrimSpace(rawSpec)
-			if spec == "" {
-				continue
+		if imp.star {
+			for fnName, body := range combined {
+				out[fnName] = expandCalledHelpers(body, fnName, combined)
 			}
-			orig, alias := spec, spec
-			if parts := strings.Split(spec, " as "); len(parts) == 2 {
-				orig = strings.TrimSpace(parts[0])
-				alias = strings.TrimSpace(parts[1])
-			}
-			if body, ok := modFns[orig]; ok {
-				out[alias] = expandCalledHelpers(body, orig, combined)
+			continue
+		}
+		for _, it := range imp.items {
+			if body, ok := combined[it.orig]; ok {
+				out[it.alias] = expandCalledHelpers(body, it.orig, combined)
 			}
 		}
 	}
@@ -155,47 +144,44 @@ func resolveJSImportsRecursive(rootDir, curDir, content string, visited map[stri
 		return out
 	}
 
-	var matches [][]string
-	matches = append(matches, reJSLocalImport.FindAllStringSubmatch(content, -1)...)
-	matches = append(matches, reJSLocalRequire.FindAllStringSubmatch(content, -1)...)
+	scope := parseJSScope(content)
+	allSpecs := make([]jsLocalImport, 0, len(scope.localImports)+len(scope.reExports))
+	allSpecs = append(allSpecs, scope.localImports...)
+	allSpecs = append(allSpecs, scope.reExports...)
 
-	for _, m := range matches {
-		if len(m) != 3 {
-			continue
-		}
-		rel := strings.TrimSpace(m[2])
-		if strings.Contains(rel, "..") {
+	for _, imp := range allSpecs {
+		rel := strings.TrimSpace(imp.specPath)
+		if rel == "" || strings.Contains(rel, "..") {
 			continue
 		}
 		candidates := []string{
 			filepath.Join(curDir, rel),
 			filepath.Join(curDir, rel+".ts"),
+			filepath.Join(curDir, rel+".tsx"),
 			filepath.Join(curDir, rel+".js"),
 			filepath.Join(curDir, rel+".mjs"),
 			filepath.Join(curDir, rel, "index.ts"),
 			filepath.Join(curDir, rel, "index.js"),
+			filepath.Join(curDir, rel, "index.mjs"),
 		}
 		realFile, modSrc := readSafeLocalFileWithPath(rootDir, candidates)
 		if modSrc == "" || visited[realFile] {
 			continue
 		}
 		visited[realFile] = true
+		modScope := parseJSScope(modSrc)
 		nestedHelpers := resolveJSImportsRecursive(rootDir, filepath.Dir(realFile), modSrc, visited, depth-1)
+		rawModFns, defaultBody := extractJSFunctionsAST(modSrc)
+
 		modFns := map[string]string{}
-		for _, loc := range reJSHelperFn.FindAllStringSubmatchIndex(modSrc, -1) {
-			name := ""
-			if loc[2] >= 0 && loc[3] >= 0 {
-				name = modSrc[loc[2]:loc[3]]
-			} else if loc[4] >= 0 && loc[5] >= 0 {
-				name = modSrc[loc[4]:loc[5]]
-			}
-			if name == "" {
-				continue
-			}
-			if blk := extractBalancedBlock(modSrc, loc[0], '{', '}'); blk != "" {
-				modFns[name] = blk
-			}
+		for name, blk := range rawModFns {
+			modFns[name] = normalizeJSBodyAST(blk, modScope)
 		}
+		if defaultBody != "" {
+			defaultBody = normalizeJSBodyAST(defaultBody, modScope)
+		}
+
+		// Merge re-exported/nested helpers + local functions so barrel files (`index.ts`) propagate cleanly.
 		combined := map[string]string{}
 		for k, v := range nestedHelpers {
 			combined[k] = v
@@ -203,21 +189,28 @@ func resolveJSImportsRecursive(rootDir, curDir, content string, visited map[stri
 		for k, v := range modFns {
 			combined[k] = v
 		}
-		for _, rawSpec := range strings.Split(m[1], ",") {
-			spec := strings.TrimSpace(rawSpec)
-			if spec == "" {
+
+		if imp.star {
+			for name, body := range combined {
+				out[name] = expandCalledHelpers(body, name, combined)
+			}
+			continue
+		}
+		if imp.defaultAs != "" && defaultBody != "" {
+			out[imp.defaultAs] = expandCalledHelpers(defaultBody, imp.defaultAs, combined)
+		}
+		if imp.nsAs != "" {
+			for name, body := range combined {
+				out[imp.nsAs+"."+name] = expandCalledHelpers(body, name, combined)
+			}
+		}
+		for _, it := range imp.items {
+			if it.orig == "default" && defaultBody != "" {
+				out[it.alias] = expandCalledHelpers(defaultBody, it.alias, combined)
 				continue
 			}
-			orig, alias := spec, spec
-			if parts := strings.Split(spec, " as "); len(parts) == 2 {
-				orig = strings.TrimSpace(parts[0])
-				alias = strings.TrimSpace(parts[1])
-			} else if parts := strings.Split(spec, ":"); len(parts) == 2 {
-				orig = strings.TrimSpace(parts[0])
-				alias = strings.TrimSpace(parts[1])
-			}
-			if body, ok := modFns[orig]; ok {
-				out[alias] = expandCalledHelpers(body, orig, combined)
+			if body, ok := combined[it.orig]; ok {
+				out[it.alias] = expandCalledHelpers(body, it.orig, combined)
 			}
 		}
 	}
@@ -227,6 +220,26 @@ func resolveJSImportsRecursive(rootDir, curDir, content string, visited map[stri
 func readSafeLocalFile(baseDir string, candidates []string) string {
 	_, content := readSafeLocalFileWithPath(baseDir, candidates)
 	return content
+}
+
+func pyModuleCandidates(base string, relParts []string) []string {
+	if len(relParts) == 0 {
+		return nil
+	}
+	fileElems := make([]string, 0, len(relParts)+1)
+	fileElems = append(fileElems, base)
+	fileElems = append(fileElems, relParts[:len(relParts)-1]...)
+	fileElems = append(fileElems, relParts[len(relParts)-1]+".py")
+
+	pkgElems := make([]string, 0, len(relParts)+2)
+	pkgElems = append(pkgElems, base)
+	pkgElems = append(pkgElems, relParts...)
+	pkgElems = append(pkgElems, "__init__.py")
+
+	return []string{
+		filepath.Join(fileElems...),
+		filepath.Join(pkgElems...),
+	}
 }
 
 func readSafeLocalFileWithPath(baseDir string, candidates []string) (string, string) {
@@ -242,7 +255,7 @@ func readSafeLocalFileWithPath(baseDir string, candidates []string) (string, str
 	realPrefix := realBase + string(filepath.Separator)
 	for _, p := range candidates {
 		abs, err := filepath.Abs(p)
-		if err != nil || !strings.HasPrefix(abs, absPrefix) {
+		if err != nil || (!strings.HasPrefix(abs, absPrefix) && !strings.HasPrefix(abs, realPrefix)) {
 			continue
 		}
 		// Resolve symlinks to block malicious repo symlinks escaping baseDir (e.g. utils/net.py -> /etc/passwd).

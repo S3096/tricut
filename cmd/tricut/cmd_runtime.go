@@ -31,6 +31,9 @@ import (
 func newProxyCmd() *cobra.Command {
 	var (
 		policyMode      string
+		policyFile      string
+		allowTools      []string
+		allowWorkspaces []string
 		denyTools       []string
 		auditLog        string
 		approvalFile    string
@@ -118,7 +121,9 @@ func newProxyCmd() *cobra.Command {
 			}
 			cfg := proxy.Config{
 				Mode:               mode,
+				AllowedTools:       allowTools,
 				DenyTools:          denyTools,
+				AllowedWorkspaces:  allowWorkspaces,
 				AuditOut:           auditWriter,
 				InitialPrevHash:    proxy.ResolveChainHead(auditLog),
 				ReceiptKey:         receiptKey,
@@ -140,6 +145,16 @@ func newProxyCmd() *cobra.Command {
 					Format: proxy.WebhookFormat(strings.ToLower(strings.TrimSpace(webhookFormat))),
 				},
 			}
+			if strings.TrimSpace(policyFile) != "" {
+				pf, perr := proxy.LoadPolicyFile(policyFile)
+				if perr != nil {
+					return perr
+				}
+				proxy.ApplyPolicyFile(&cfg, pf, cmd.Flags().Changed("policy"))
+				if cfg.Mode == proxy.ModeApprove && strings.TrimSpace(cfg.ApprovalFile) == "" {
+					cfg.ApprovalFile = ".tricut-approvals.json"
+				}
+			}
 			if strings.TrimSpace(upstream) != "" {
 				addr := strings.TrimSpace(httpListen)
 				if addr == "" {
@@ -154,6 +169,9 @@ func newProxyCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&policyMode, "policy", "strict", "Enforcement policy: strict (block/sanitize) | audit (log-only) | approve (HITL human approval)")
+	cmd.Flags().StringVar(&policyFile, "policy-file", "", "Optional YAML/JSON least-privilege policy file synthesized by `tricut policy-gen`")
+	cmd.Flags().StringSliceVar(&allowTools, "allow-tools", nil, "Comma-separated least-privilege MCP tool allowlist (TRICUT-RT-024)")
+	cmd.Flags().StringSliceVar(&allowWorkspaces, "allow-workspaces", nil, "Comma-separated workspace roots confining file-path arguments (TRICUT-RT-024)")
 	cmd.Flags().StringSliceVar(&denyTools, "deny-tools", nil, "Comma-separated MCP tool names to block unconditionally")
 	cmd.Flags().StringVar(&auditLog, "audit-log", "", "Optional path to write structured JSONL runtime interception events")
 	cmd.Flags().StringVar(&approvalFile, "approval-file", "", "Shared JSON approval queue file for --policy approve (default .tricut-approvals.json)")
@@ -277,6 +295,9 @@ func newRunCmd() *cobra.Command {
 		requireSandbox  bool
 		dockerImage     string
 		policyMode      string
+		policyFile      string
+		allowTools      []string
+		allowWorkspaces []string
 		denyTools       []string
 		auditLog        string
 		approvalFile    string
@@ -335,27 +356,42 @@ func newRunCmd() *cobra.Command {
 				approvalFile = ".tricut-approvals.json"
 			}
 			cfg := proxy.Config{
-				Mode:            mode,
-				DenyTools:       denyTools,
-				AuditOut:        auditWriter,
-				InitialPrevHash: proxy.ResolveChainHead(auditLog),
-				ApprovalFile:    approvalFile,
-				ApprovalTimeout: time.Duration(approvalTimeout) * time.Second,
-				DisableTaint:    disableTaint,
+				Mode:              mode,
+				AllowedTools:      allowTools,
+				DenyTools:         denyTools,
+				AllowedWorkspaces: allowWorkspaces,
+				AuditOut:          auditWriter,
+				InitialPrevHash:   proxy.ResolveChainHead(auditLog),
+				ApprovalFile:      approvalFile,
+				ApprovalTimeout:   time.Duration(approvalTimeout) * time.Second,
+				DisableTaint:      disableTaint,
 				Webhook: proxy.WebhookConfig{
 					URL:    strings.TrimSpace(webhookURL),
 					Format: proxy.WebhookFormat(strings.ToLower(strings.TrimSpace(webhookFormat))),
 				},
 			}
+			if strings.TrimSpace(policyFile) != "" {
+				pf, perr := proxy.LoadPolicyFile(policyFile)
+				if perr != nil {
+					return perr
+				}
+				proxy.ApplyPolicyFile(&cfg, pf, cmd.Flags().Changed("policy"))
+				if cfg.Mode == proxy.ModeApprove && strings.TrimSpace(cfg.ApprovalFile) == "" {
+					cfg.ApprovalFile = ".tricut-approvals.json"
+				}
+			}
 			return sandbox.RunWithProxy(cmd.Context(), runOpts, cfg, os.Stdin, os.Stdout, os.Stderr)
 		},
 	}
-	cmd.Flags().StringVar(&sandboxTarget, "sandbox", "auto", "OS sandbox target: auto | seatbelt (macOS) | bwrap (Linux) | docker | none")
+	cmd.Flags().StringVar(&sandboxTarget, "sandbox", "auto", "OS sandbox target: auto | seatbelt (macOS) | bwrap (Linux) | winjob (Windows) | docker | none")
 	cmd.Flags().StringVar(&repoDir, "repo", ".", "Workspace directory accessible inside the sandbox")
 	cmd.Flags().BoolVar(&allowNetwork, "allow-network", false, "Allow outbound HTTPS/network inside sandbox (default: denied)")
 	cmd.Flags().BoolVar(&requireSandbox, "require-sandbox", false, "Fail closed if native OS sandbox runtime is unavailable")
 	cmd.Flags().StringVar(&dockerImage, "docker-image", "node:22-alpine", "Container image when --sandbox docker is selected")
 	cmd.Flags().StringVar(&policyMode, "policy", "strict", "Layer-7 proxy policy: strict | audit | approve")
+	cmd.Flags().StringVar(&policyFile, "policy-file", "", "Optional YAML/JSON least-privilege policy file synthesized by `tricut policy-gen`")
+	cmd.Flags().StringSliceVar(&allowTools, "allow-tools", nil, "Comma-separated least-privilege MCP tool allowlist (TRICUT-RT-024)")
+	cmd.Flags().StringSliceVar(&allowWorkspaces, "allow-workspaces", nil, "Comma-separated workspace roots confining file-path arguments (TRICUT-RT-024)")
 	cmd.Flags().StringSliceVar(&denyTools, "deny-tools", nil, "Comma-separated MCP tool names to block unconditionally")
 	cmd.Flags().StringVar(&auditLog, "audit-log", "", "Optional hash-chained JSONL audit log path")
 	cmd.Flags().StringVar(&approvalFile, "approval-file", "", "Shared JSON approval queue file for --policy approve")
@@ -411,16 +447,16 @@ func newSandboxCmd() *cobra.Command {
 				if err := os.WriteFile(outPath, []byte(prof.Content), 0o644); err != nil {
 					return err
 				}
-				fmt.Fprintf(os.Stderr, "%s -> %s\n", i18n.Pick(lang, prof.Summary, prof.SummaryZH), outPath)
-				fmt.Fprintf(os.Stderr, "Run: %s\n", prof.LaunchCmd)
+				fmt.Fprintf(cmd.ErrOrStderr(), "%s -> %s\n", i18n.Pick(lang, prof.Summary, prof.SummaryZH), outPath)
+				fmt.Fprintf(cmd.ErrOrStderr(), "Run: %s\n", prof.LaunchCmd)
 				return nil
 			}
-			fmt.Print(prof.Content)
+			fmt.Fprint(cmd.OutOrStdout(), prof.Content)
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&repoDir, "repo", ".", "Workspace directory to isolate")
-	cmd.Flags().StringVar(&target, "target", "seatbelt", "Sandbox runtime target: seatbelt (macOS) | bwrap (Linux) | docker")
+	cmd.Flags().StringVar(&target, "target", "seatbelt", "Sandbox runtime target: seatbelt (macOS) | bwrap (Linux) | winjob (Windows) | docker")
 	cmd.Flags().StringVar(&commandStr, "cmd", "", "MCP server command to wrap inside the sandbox")
 	cmd.Flags().BoolVar(&allowNetwork, "allow-network", false, "Allow restricted outbound HTTPS/network access inside sandbox (default: denied)")
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Write generated sandbox profile/script to file instead of stdout")
@@ -432,6 +468,7 @@ func newWrapCmd() *cobra.Command {
 		repoDir      string
 		hostMode     bool
 		policyMode   string
+		policyFile   string
 		auditLog     string
 		approvalFile string
 		apply        bool
@@ -448,6 +485,7 @@ func newWrapCmd() *cobra.Command {
 				RepoDir:      repoDir,
 				HostMode:     hostMode,
 				Policy:       policyMode,
+				PolicyFile:   policyFile,
 				AuditLog:     auditLog,
 				ApprovalFile: approvalFile,
 				DryRun:       !apply,
@@ -479,6 +517,7 @@ func newWrapCmd() *cobra.Command {
 	cmd.Flags().StringVar(&repoDir, "repo", "", "Repository directory containing MCP configs")
 	cmd.Flags().BoolVar(&hostMode, "host", false, "Also wrap user-level workstation MCP configs")
 	cmd.Flags().StringVar(&policyMode, "policy", "approve", "Proxy policy mode: approve (HITL) | strict | audit")
+	cmd.Flags().StringVar(&policyFile, "policy-file", "", "Optional YAML/JSON least-privilege policy file enforced by wrapped `tricut proxy`")
 	cmd.Flags().StringVar(&auditLog, "audit-log", ".tricut/proxy-audit.jsonl", "Hash-chained JSONL audit log path")
 	cmd.Flags().StringVar(&approvalFile, "approval-file", ".tricut/approvals.json", "HITL approval ticket JSON path")
 	cmd.Flags().BoolVar(&apply, "apply", false, "Write changes to disk (default: dry-run preview)")
