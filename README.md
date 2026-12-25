@@ -9,6 +9,7 @@ Single zero-CGO Go binary (`v1.1.0`) · 2 direct dependencies · 0 telemetry · 
 <p>
   <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://github.com/S3096/tricut/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
   <a href="https://github.com/S3096/tricut/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/release-v1.1.0-3B82F6?style=flat-square" alt="Release v1.1.0" /></a>
+  <a href="https://www.npmjs.com/package/tricut"><img src="https://img.shields.io/npm/v/tricut?style=flat-square&color=CB3837&logo=npm&logoColor=white" alt="npm tricut" /></a>
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 License" /></a>
   <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/WASM-Live%20Playground-8B5CF6?style=flat-square" alt="Live WASM Playground" /></a>
@@ -64,16 +65,19 @@ Even when every single file passes normal secret scanning with **0 vulnerabiliti
 ### Install
 
 ```bash
-# 1. Homebrew (macOS & Linux)
+# 1. Zero-install via npx (macOS / Linux / Windows, SHA-256 verified binary)
+npx tricut scan --host
+
+# 2. Homebrew (macOS & Linux)
 brew install S3096/tap/tricut
 
-# 2. One-line SHA-256 verified binary installer (macOS & Linux)
+# 3. One-line SHA-256 verified binary installer (macOS & Linux)
 curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh | sh
 
-# 3. Docker (multi-arch scratch image, 0 OS CVEs)
+# 4. Docker (multi-arch scratch image, 0 OS CVEs)
 docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo
 
-# 4. Go install (Go 1.24+) or prebuilt zips (Windows / macOS / Linux)
+# 5. Go install (Go 1.24+), GitHub Action (`uses: S3096/tricut@v1`), or prebuilt zips
 go install github.com/S3096/tricut/cmd/tricut@latest
 # Releases: https://github.com/S3096/tricut/releases/tag/v1.1.0
 ```

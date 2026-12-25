@@ -9,6 +9,7 @@
 <p>
   <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://github.com/S3096/tricut/actions/workflows/ci.yml/badge.svg" alt="CI 状态" /></a>
   <a href="https://github.com/S3096/tricut/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/release-v1.1.0-3B82F6?style=flat-square" alt="版本 v1.1.0" /></a>
+  <a href="https://www.npmjs.com/package/tricut"><img src="https://img.shields.io/npm/v/tricut?style=flat-square&color=CB3837&logo=npm&logoColor=white" alt="npm tricut" /></a>
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 协议" /></a>
   <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/WASM-在线实时靶场-8B5CF6?style=flat-square" alt="浏览器 WASM 在线靶场" /></a>
@@ -64,16 +65,19 @@
 ### 安装
 
 ```bash
-# 1. Homebrew 一键安装（macOS & Linux）
+# 1. npx 免安装直跑（macOS / Linux / Windows，自动 SHA-256 校验）
+npx tricut scan --host
+
+# 2. Homebrew 一键安装（macOS & Linux）
 brew install S3096/tap/tricut
 
-# 2. SHA-256 校验一键安装脚本（macOS & Linux）
+# 3. SHA-256 校验一键安装脚本（macOS & Linux）
 curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh | sh
 
-# 3. Docker 极简镜像（多架构 scratch，零系统 CVE）
+# 4. Docker 极简镜像（多架构 scratch，零系统 CVE）
 docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo
 
-# 4. Go 安装（需要 Go 1.24+）或直接下载全平台预编译包
+# 5. Go 安装（Go 1.24+）、GitHub Action（`uses: S3096/tricut@v1`）或全平台预编译包
 go install github.com/S3096/tricut/cmd/tricut@latest
 # 预编译包：https://github.com/S3096/tricut/releases/tag/v1.1.0
 ```
