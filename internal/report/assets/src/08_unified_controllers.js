@@ -559,7 +559,11 @@ async function runLiveRedTeam() {
     } else {
       await ensureRedTeamWasm();
       const raw = window.tricutRedTeamRun();
-      REDTEAM_DATA = JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.ok === false || !Array.isArray(parsed.scenarios)) {
+        throw new Error((parsed && parsed.error) || "Go WASM redteam execution returned invalid payload");
+      }
+      REDTEAM_DATA = parsed;
     }
     await streamRedTeamConsole(REDTEAM_DATA);
     renderRedTeam();

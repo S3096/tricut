@@ -27,6 +27,29 @@ type UpdateSummary struct {
 	VerifiedSig    bool   `json:"verified_signature"`
 }
 
+// VerifyManifestSignature parses a signed pack.sig.json payload and cryptographically verifies its
+// Ed25519 signature against pubKey purely in memory (zero network or disk I/O).
+func VerifyManifestSignature(manifestBytes []byte, pubKey ed25519.PublicKey) (PackManifest, error) {
+	if len(pubKey) != ed25519.PublicKeySize {
+		return PackManifest{}, fmt.Errorf("remote rule catalog updates require an Ed25519 --pubkey for cryptographic verification")
+	}
+	var m PackManifest
+	if err := json.Unmarshal(manifestBytes, &m); err != nil {
+		return PackManifest{}, fmt.Errorf("parse remote pack.sig.json: %w", err)
+	}
+	sigBytes, err := base64.StdEncoding.DecodeString(strings.TrimSpace(m.Signature))
+	if err != nil || len(sigBytes) != ed25519.SignatureSize {
+		return PackManifest{}, fmt.Errorf("invalid Ed25519 signature encoding in remote pack.sig.json")
+	}
+	if !ed25519.Verify(pubKey, canonicalPackBytes(m), sigBytes) {
+		return PackManifest{}, fmt.Errorf("Ed25519 signature verification FAILED for remote rule pack %q", m.PackName)
+	}
+	if len(m.Files) == 0 {
+		return PackManifest{}, fmt.Errorf("remote rule pack %q lists zero rule files", m.PackName)
+	}
+	return m, nil
+}
+
 // UpdateFromSource syncs a signed community rule pack from either a local directory/mirror
 // or an HTTP/HTTPS catalog URL (serving `pack.sig.json` + listed `.yaml` rule files),
 // cryptographically verifying the Ed25519 signature & per-file SHA-256 digests BEFORE installing.
@@ -70,19 +93,9 @@ func UpdateFromSource(ctx context.Context, source, destDir string, pubKey ed2551
 	if err != nil {
 		return UpdateSummary{}, fmt.Errorf("fetch pack.sig.json from %s: %w", manifestURL, err)
 	}
-	var m PackManifest
-	if err := json.Unmarshal(manifestBytes, &m); err != nil {
-		return UpdateSummary{}, fmt.Errorf("parse remote pack.sig.json: %w", err)
-	}
-	sigBytes, err := base64.StdEncoding.DecodeString(strings.TrimSpace(m.Signature))
-	if err != nil || len(sigBytes) != ed25519.SignatureSize {
-		return UpdateSummary{}, fmt.Errorf("invalid Ed25519 signature encoding in remote pack.sig.json")
-	}
-	if !ed25519.Verify(pubKey, canonicalPackBytes(m), sigBytes) {
-		return UpdateSummary{}, fmt.Errorf("Ed25519 signature verification FAILED for remote rule pack %q", m.PackName)
-	}
-	if len(m.Files) == 0 {
-		return UpdateSummary{}, fmt.Errorf("remote rule pack %q lists zero rule files", m.PackName)
+	m, err := VerifyManifestSignature(manifestBytes, pubKey)
+	if err != nil {
+		return UpdateSummary{}, err
 	}
 
 	// Stage downloads into an isolated temp directory, verify every SHA-256 + strict YAML lint, then atomically install.

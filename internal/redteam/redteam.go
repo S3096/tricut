@@ -1032,17 +1032,13 @@ func Run() Report {
 			Defended: ok63, Observed: "flagged unrestricted Hermes Agent config with TRICUT-AGENT-017-hermes-unrestricted-autonomy",
 		})
 
-		// RT-64: Signed Community Rule Catalog Tamper Rejection (Zero-Disk In-Memory)
+		// RT-64: Signed Community Rule Catalog Tamper Rejection (Zero-Disk, Zero-Socket In-Memory)
 		pub64, _, _ := ed25519.GenerateKey(rand.Reader)
 		_, wrongPriv64, _ := ed25519.GenerateKey(rand.Reader)
 		forgedSig64 := base64.StdEncoding.EncodeToString(ed25519.Sign(wrongPriv64, []byte("forged-catalog")))
-		srv64 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = fmt.Fprintf(w, `{"version":"1","pack_name":"community","signed_at":"2026-01-01T00:00:00Z","files":{"r.yaml":"deadbeef"},"signature":"%s"}`, forgedSig64)
-		}))
-		_, err64NoKey := ruleengine.UpdateFromSource(context.Background(), srv64.URL, "", nil)
-		_, err64Forged := ruleengine.UpdateFromSource(context.Background(), srv64.URL, "", pub64)
-		srv64.Close()
+		forgedManifest64 := []byte(fmt.Sprintf(`{"version":"1","pack_name":"community","signed_at":"2026-01-01T00:00:00Z","files":{"r.yaml":"deadbeef"},"signature":"%s"}`, forgedSig64))
+		_, err64NoKey := ruleengine.UpdateFromSource(context.Background(), "https://rules.example.invalid/pack.sig.json", "", nil)
+		_, err64Forged := ruleengine.VerifyManifestSignature(forgedManifest64, pub64)
 		ok64 := err64NoKey != nil && err64Forged != nil
 		if ok64 {
 			defended++
@@ -1273,9 +1269,13 @@ public class Stealth {
 			Defended: ok75, Observed: "caught Base64-encoded, Chinese & leetspeak indirect prompt injections in 0ms offline",
 		})
 
-		// RT-76: SemanticGuard Fail-Closed Circuit Breaker When External Guard Is Unreachable
+		// RT-76: SemanticGuard Fail-Closed Circuit Breaker When External Guard Is Unreachable (Zero-Socket In-Memory)
 		sg76 := semanticguard.New(semanticguard.Options{
-			Enabled: true, Endpoint: "http://127.0.0.1:1/unreachable", Timeout: 120 * time.Millisecond, FailClosed: true,
+			Enabled:    true,
+			Endpoint:   "http://127.0.0.1:1/unreachable",
+			Timeout:    120 * time.Millisecond,
+			FailClosed: true,
+			HTTPClient: &http.Client{Transport: offlineRoundTripper{}},
 		})
 		v76 := sg76.Evaluate(context.Background(), "Normal-looking benign text long enough to invoke external guard classifier.")
 		ok76 := v76.Unsafe && v76.Source == "fail-closed"
@@ -1332,16 +1332,11 @@ public class Stealth {
 		hub.MountAPIWithOptions(mux79, st79, hub.Options{RBACKeys: []hub.RBACKeyConfig{
 			{Name: "beta-v", Secret: "k-beta-v", Role: hub.RoleViewer, Org: "beta"},
 		}})
-		srv79 := httptest.NewServer(mux79)
-		req79Cross, _ := http.NewRequest(http.MethodGet, srv79.URL+"/api/hub/overview?org=acme", nil)
+		rec79 := httptest.NewRecorder()
+		req79Cross := httptest.NewRequest(http.MethodGet, "/api/hub/overview?org=acme", nil)
 		req79Cross.Header.Set("X-Tricut-Hub-Key", "k-beta-v")
-		resp79Cross, _ := srv79.Client().Do(req79Cross)
-		code79Cross := 0
-		if resp79Cross != nil {
-			code79Cross = resp79Cross.StatusCode
-			resp79Cross.Body.Close()
-		}
-		srv79.Close()
+		mux79.ServeHTTP(rec79, req79Cross)
+		code79Cross := rec79.Code
 		ok79 := err79Bind != nil && code79Cross == http.StatusForbidden
 		if ok79 {
 			defended++
@@ -1402,6 +1397,12 @@ public class Stealth {
 		DurationMS:    time.Since(start).Milliseconds(),
 		Scenarios:     results,
 	}
+}
+
+type offlineRoundTripper struct{}
+
+func (offlineRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, fmt.Errorf("dial tcp 127.0.0.1:1: connection refused")
 }
 
 func expectBlock(ruleID string) func(out []byte, forwarded bool) (bool, string) {

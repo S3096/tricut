@@ -31,6 +31,7 @@ type Options struct {
 	CacheSize  int           // default 1024
 	CacheTTL   time.Duration // default 10m
 	FailClosed bool          // if true, unreachable guard endpoint blocks suspicious payloads
+	HTTPClient *http.Client  // optional custom HTTP client (e.g. in-memory transport for tests/WASM)
 }
 
 // Verdict is the structured classification result returned by Evaluate.
@@ -160,9 +161,13 @@ func New(opts Options) *Guard {
 	if strings.TrimSpace(opts.Model) == "" {
 		opts.Model = "llama-guard3:1b"
 	}
+	cli := opts.HTTPClient
+	if cli == nil {
+		cli = netutil.NewHTTPClient(opts.Timeout)
+	}
 	return &Guard{
 		opts:   opts,
-		client: netutil.NewHTTPClient(opts.Timeout),
+		client: cli,
 		cache:  make(map[string]cacheEntry, opts.CacheSize),
 	}
 }

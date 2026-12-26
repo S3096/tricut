@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"syscall/js"
 
 	"github.com/S3096/tricut/internal/compliance"
@@ -19,7 +20,13 @@ type wasmEnvelope struct {
 	Compliance compliance.Report `json:"compliance,omitempty"`
 }
 
-func scanJS(_ js.Value, args []js.Value) any {
+func scanJS(_ js.Value, args []js.Value) (ret any) {
+	defer func() {
+		if r := recover(); r != nil {
+			b, _ := json.Marshal(wasmEnvelope{OK: false, Error: fmt.Sprintf("wasm scan panic: %v", r)})
+			ret = string(b)
+		}
+	}()
 	if len(args) < 1 {
 		b, _ := json.Marshal(wasmEnvelope{OK: false, Error: "expected JSON array of {path, content} virtual files"})
 		return string(b)
@@ -43,7 +50,13 @@ func scanJS(_ js.Value, args []js.Value) any {
 	return string(b)
 }
 
-func redTeamRunJS(_ js.Value, _ []js.Value) any {
+func redTeamRunJS(_ js.Value, _ []js.Value) (ret any) {
+	defer func() {
+		if r := recover(); r != nil {
+			out, _ := json.Marshal(map[string]any{"ok": false, "error": fmt.Sprintf("wasm redteam panic: %v", r)})
+			ret = string(out)
+		}
+	}()
 	rep := redteam.Run()
 	rep.EngineRuntime = "go-wasm (in-browser)"
 	b, err := json.Marshal(rep)
@@ -54,7 +67,13 @@ func redTeamRunJS(_ js.Value, _ []js.Value) any {
 	return string(b)
 }
 
-func inspectFrameJS(_ js.Value, args []js.Value) any {
+func inspectFrameJS(_ js.Value, args []js.Value) (ret any) {
+	defer func() {
+		if r := recover(); r != nil {
+			b, _ := json.Marshal(redteam.InspectResult{OK: false, Error: fmt.Sprintf("wasm inspect panic: %v", r)})
+			ret = string(b)
+		}
+	}()
 	if len(args) < 1 {
 		b, _ := json.Marshal(redteam.InspectResult{OK: false, Error: "expected JSON InspectRequest"})
 		return string(b)
