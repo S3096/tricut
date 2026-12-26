@@ -179,7 +179,10 @@ const I18N = {
     historyDelta: (a, b, d) => `Trend ${a} → ${b} (${d >= 0 ? "+" : ""}${d})`,
     historyPointFmt: (c, s, g, ch) => `Commit ${c || "scan"} · Score ${s}/100 (${g}) · ${ch} Lethal Chains`,
     taintBadge: "Cross-Call Taint Firewall Active (TRICUT-RT-009)",
-    compHeading: "Six-Framework Governance & Compliance Matrix (NIST · ISO 42001 · EU AI Act · SOC 2 · MLPS/TC260 · OWASP)",
+    compHeading: "Seven-Framework Governance & Compliance Matrix (NIST · ISO 42001 · EU AI Act · SOC 2 · MLPS/TC260 · OWASP · MITRE ATLAS)",
+    navPlayground: "WASM Playground",
+    navRadar: "Security Radar",
+    mapLabel: "MAP",
     exportCompMd: "Export Compliance Markdown",
     exportExecBrief: "Export Executive Brief",
     exportedExecBrief: "Downloaded CISO Executive Board Brief (tricut-executive-brief.md)",
@@ -260,8 +263,8 @@ const I18N = {
     kpiTrifecta: "Active Trifecta Chains",
     kpiMincut: "Min-Cut Actions",
     kpiElapsed: "Elapsed",
-    kpiAutoFix: "auto-fixable via tricut fix",
-    kpiCutAll: "minimal edits sever all chains",
+    kpiAutoFix: "auto-fixable (tricut fix)",
+    kpiCutAll: n => n === 1 ? "minimal edit severs all chains" : "minimal edits sever all chains",
     kpiCleanChains: "All attack chains severed!",
     priorityHeadline: "Top Priority Min-Cut Recommendation",
     priorityClean: "Zero Lethal Trifecta chains detected — workstation & repository posture is healthy.",
@@ -369,7 +372,7 @@ const I18N = {
     exportBadge: "导出安全徽章 SVG",
     exportGraphML: "导出 GraphML (Gephi / Cytoscape)",
     exportCytoscape: "导出 Cytoscape.js JSON",
-    chokeLabel: "关键结构瓶颈 (Choke Points)",
+    chokeLabel: "关键结构瓶颈",
     exportedGraphML: "已下载 GraphML 1.0 攻击面图文件",
     exportedCytoscape: "已下载 Cytoscape.js JSON 图数据",
     tooltipCentrality: (cb, bl) => `介数中心性 ${cb} · 爆炸半径 ${bl}`,
@@ -390,12 +393,15 @@ const I18N = {
     baselineLoaded: (n, r) => `已完成基线对比：新增 ${n} 项回归风险，已修复 ${r} 项`,
     baselineInvalid: "无效的 Tricut 基线 JSON 文件",
     baselineClear: "清除对比",
-    tabShield: "实时防线",
+    tabShield: "运行时防线",
     historyHeading: "安全态势评分演化曲线",
     historyDelta: (a, b, d) => `趋势 ${a} → ${b} (${d >= 0 ? "+" : ""}${d})`,
     historyPointFmt: (c, s, g, ch) => `提交 ${c || "扫描"} · 评分 ${s}/100 (${g}) · ${ch} 条致命链`,
     taintBadge: "跨调用致命三要素污点防火墙已启用 (TRICUT-RT-009)",
-    compHeading: "六大安全合规治理矩阵（NIST · ISO 42001 · 欧盟 AI 法案 · SOC 2 · 中国等保/TC260 · OWASP）",
+    compHeading: "七大安全合规治理矩阵（NIST · ISO 42001 · 欧盟 AI 法案 · SOC 2 · 等保/TC260 · OWASP · MITRE ATLAS）",
+    navPlayground: "WASM 试用",
+    navRadar: "安全雷达榜",
+    mapLabel: "缩略图",
     exportCompMd: "导出合规 Markdown 报告",
     exportExecBrief: "导出管理层简报",
     exportedExecBrief: "已下载 CISO 管理层安全与合规简报 (tricut-executive-brief.md)",
@@ -471,7 +477,7 @@ const I18N = {
     tabToolkit: "工具箱",
     tabInventory: "资产规则",
     navGrpPosture: "态势与图谱",
-    navGrpDefense: "实时防线",
+    navGrpDefense: "实时防护",
     navGrpSupply: "供应链与资产",
     navCollapse: "收起导航",
     targetCustomOpt: "输入自定义仓库路径...",
@@ -581,8 +587,8 @@ const I18N = {
     kpiTrifecta: "活跃致命三角链",
     kpiMincut: "最小割加固项",
     kpiElapsed: "耗时",
-    kpiAutoFix: "项支持 tricut fix 一键加固",
-    kpiCutAll: "项最小改动可斩断全部攻击链",
+    kpiAutoFix: "项支持 tricut fix 加固",
+    kpiCutAll: n => "项最小改动斩断全部链",
     kpiCleanChains: "全部致命攻击链已切断！",
     priorityHeadline: "首要最小割加固洞察（性价比最高）",
     priorityClean: "未发现跨工具致命三角攻击链，当前智能体安全边界隔离良好。",
@@ -917,6 +923,9 @@ function switchTab(id) {
   if (id === "toolkit") renderToolkit();
   if (id === "hub") renderUnifiedHub();
   if (id === "redteam") renderRedTeam();
+  if (window.scrollY > 220) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
   requestAnimationFrame(positionTabIndicator);
 }
 
@@ -1064,7 +1073,7 @@ function renderHeroAndKPIs() {
   if (simChecked.size > 0 && sim.displayScore > DATA.score) {
     boostEl.innerHTML = `<span class="boost-chip">▲ +${sim.displayScore - DATA.score} (${DATA.score} → ${sim.displayScore})</span>`;
   } else if (DATA.min_cut_plan && DATA.min_cut_plan.score_after > DATA.score) {
-    boostEl.innerHTML = `<span class="boost-chip">Min-Cut → ${DATA.min_cut_plan.score_after}/100</span>`;
+    boostEl.innerHTML = `<span class="boost-chip">${LANG === "zh" ? "最小割" : "Min-Cut"} → ${DATA.min_cut_plan.score_after}/100</span>`;
   } else {
     boostEl.innerHTML = "";
   }
@@ -1108,7 +1117,7 @@ function renderHeroAndKPIs() {
         </span>
       </div>
       <div class="kpi-val" style="color:${sim.remainingPaths ? "var(--g-red)" : "var(--g-green)"}">${sim.remainingPaths}<span style="font-size:15px;color:var(--muted);font-weight:500"> / ${DATA.summary.trifecta_path_count}</span></div>
-      <div class="kpi-foot">${sim.remainingPaths === 0 && DATA.summary.trifecta_path_count > 0 ? t.kpiCleanChains : (sim.cutPathIDs.size ? t.cutsLabel(sim.cutPathIDs.size) : "Lethal Trifecta")}</div>
+      <div class="kpi-foot">${sim.remainingPaths === 0 && DATA.summary.trifecta_path_count > 0 ? t.kpiCleanChains : (sim.cutPathIDs.size ? t.cutsLabel(sim.cutPathIDs.size) : (LANG === "zh" ? "致命三连链" : "Lethal Trifecta"))}</div>
     </div>
     <div class="kpi-tile aurora-spot stagger" style="--tile-grad:linear-gradient(90deg,#1e8e3e,#00c896,#4285f4);">
       <div class="kpi-top"><span class="kpi-lbl">${t.kpiMincut}</span>
@@ -1117,7 +1126,7 @@ function renderHeroAndKPIs() {
         </span>
       </div>
       <div class="kpi-val" style="color:var(--g-green)">${actionsCount}</div>
-      <div class="kpi-foot">${actionsCount} ${t.kpiCutAll}</div>
+      <div class="kpi-foot">${actionsCount} ${typeof t.kpiCutAll === "function" ? t.kpiCutAll(actionsCount) : t.kpiCutAll}</div>
     </div>
   `;
 
@@ -1197,7 +1206,7 @@ function renderHistoryTrend() {
       <div class="history-readout" id="history-readout">${esc(t.historyPointFmt(last.commit, last.score, last.grade, last.trifecta_chains || 0))}</div>
     </div>
     <div class="history-chart-wrap">
-      <svg class="history-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <svg class="history-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
         <defs>
           <linearGradient id="hist-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#ea4335"/>

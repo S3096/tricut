@@ -772,6 +772,7 @@
   .brand-sub { font-size: 12px; color: var(--muted); }
 
   .appbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .demo-suite-link { text-decoration: none; white-space: nowrap; }
 
   /* M3 Export Menu Dropdown */
   .m3-menu-wrap { position: relative; display: inline-flex; }
@@ -851,7 +852,7 @@
     position: relative; z-index: 1;
   }
   .sidebar {
-    width: 230px; flex-shrink: 0; position: sticky; top: 59px; height: calc(100vh - 59px);
+    width: 230px; flex-shrink: 0; position: sticky; top: 59px; height: calc(100vh - 59px); z-index: 15;
     padding: 16px 11px 14px;
     background: var(--surface-sidebar);
     backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
@@ -1040,15 +1041,17 @@
     margin-bottom: 8px;
   }
   .history-title { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; }
-  .history-chart-wrap { position: relative; width: 100%; height: 118px; }
+  .history-chart-wrap { position: relative; width: 100%; height: 118px; overflow-x: auto; }
   .history-svg { width: 100%; height: 118px; overflow: visible; display: block; }
+  @media (max-width: 680px) {
+    .history-svg { min-width: 540px; }
+  }
   .history-dot { cursor: pointer; transition: r 0.18s ease, stroke-width 0.18s ease; }
   .history-dot:hover { r: 6.5; stroke-width: 3; }
   .history-readout { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-  /* Multi-Framework Compliance Matrix Cards (6 Frameworks: 3x2 Desktop Grid) */
-  .comp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
-  @media (max-width: 1040px) { .comp-grid { grid-template-columns: repeat(2, 1fr); } }
+  /* Multi-Framework Compliance Matrix Cards (Auto-Balanced Grid) */
+  .comp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(248px, 1fr)); gap: 12px; margin-bottom: 14px; }
   @media (max-width: 640px) { .comp-grid { grid-template-columns: 1fr; } }
   .comp-card {
     background: var(--surface-container); border: 1.5px solid var(--outline-subtle); border-radius: 18px;
@@ -1105,24 +1108,22 @@
 
   /* Graph Studio Workspace */
   .graph-layout { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(355px, 1fr); gap: 18px; align-items: start; }
-  @media (max-width: 1160px) { .graph-layout { grid-template-columns: 1fr; } }
+  .graph-layout > * { min-width: 0; max-width: 100%; }
+  @media (max-width: 1160px) { .graph-layout { grid-template-columns: minmax(0, 1fr); } }
 
   .sec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
   .sec-title { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; letter-spacing: -0.01em; }
 
   .graph-controls-bar {
-    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: nowrap;
-    margin-bottom: 10px; padding: 6px 8px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 7px 8px; flex-wrap: wrap;
+    margin-bottom: 10px; padding: 7px 9px; border-radius: 14px;
     background: var(--surface-container); border: 1px solid var(--outline-subtle);
   }
-  .graph-controls-left, .graph-controls-right { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; min-width: 0; }
-  .graph-controls-bar .m3-filter-chip { height: 28px; padding: 0 9px; font-size: 11.5px; white-space: nowrap; }
-  .graph-controls-bar .g-search-sm { height: 28px; font-size: 11.5px; }
-  @media (max-width: 1260px) {
-    .graph-controls-bar, .graph-controls-left, .graph-controls-right { flex-wrap: wrap; }
-  }
+  .graph-controls-left, .graph-controls-right { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+  .graph-controls-bar .m3-filter-chip { height: 28px; padding: 0 10px; font-size: 11.5px; white-space: nowrap; flex-shrink: 0; }
+  .graph-controls-bar .g-search-sm { height: 28px; font-size: 11.5px; width: 162px; min-width: 136px; }
   .graph-zoom-group {
-    display: inline-flex; align-items: center; gap: 2px;
+    display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
     background: var(--surface); border: 1px solid var(--outline);
     border-radius: 999px; padding: 2px 4px;
   }
@@ -1136,6 +1137,13 @@
   }
   .graph-stage:active { cursor: grabbing; }
   .graph-stage > #graph-svg { width: 100%; height: clamp(560px, 64vh, 660px); display: block; user-select: none; }
+  @media (max-width: 680px) {
+    .graph-stage { overflow-x: auto; min-height: 360px; max-width: 100%; }
+    .graph-stage > #graph-svg { min-width: 680px; height: 370px; }
+    .graph-minimap { display: none; }
+    .graph-bottom-left { max-width: calc(100% - 24px); }
+    .graph-zoom-group { flex-wrap: wrap; border-radius: 14px; }
+  }
 
   /* Fullscreen Attack Graph Studio Mode (keeps Side Drawer z=61, Dialog z=70, Snackbar z=80, CmdK z=95 on top!) */
   body.graph-fs-active { overflow: hidden; }
@@ -1166,6 +1174,7 @@
     height: 26px; min-width: 26px; padding: 0 8px; border-radius: 999px;
     font-size: 12px; font-weight: 600; cursor: pointer;
     display: inline-flex; align-items: center; gap: 4px;
+    white-space: nowrap; flex-shrink: 0;
     transition: background-color 0.16s ease, color 0.16s ease;
   }
   .gt-btn:hover { background: var(--surface-container); color: var(--g-blue); }
@@ -1391,7 +1400,7 @@
 
   /* Search & Filter Toolbar */
   .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
-  .g-search-wrap { position: relative; flex: 1; min-width: 230px; display: flex; align-items: center; }
+  .g-search-wrap { position: relative; flex: 1 1 268px; min-width: 248px; display: flex; align-items: center; }
   .g-search-ico { position: absolute; left: 13px; color: var(--muted); pointer-events: none; display: inline-flex; }
   .g-search {
     width: 100%; height: 38px; padding: 0 14px 0 38px; border-radius: 999px;
@@ -1401,7 +1410,7 @@
   .g-search:focus { background: var(--surface); border-color: var(--g-blue); box-shadow: 0 0 0 3px var(--g-blue-tonal); }
   .g-search-sm { height: 32px; font-size: 12px; width: 190px; min-width: 140px; flex: 0 1 auto; }
   .g-select {
-    appearance: none; -webkit-appearance: none;
+    appearance: none; -webkit-appearance: none; -moz-appearance: none;
     height: 38px; line-height: 36px; padding: 0 34px 0 14px; border-radius: 999px;
     border: 1px solid var(--outline); background-color: var(--surface); color: var(--text);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='%235f6368'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
@@ -1409,8 +1418,14 @@
     font-size: 12.5px; font-weight: 600; outline: none; cursor: pointer;
     vertical-align: middle;
   }
-  [data-theme="dark"] .g-select {
+  [data-theme="dark"] .g-select,
+  [data-theme="cyber"] .g-select,
+  [data-theme="tokyo"] .g-select,
+  [data-theme="nordic"] .g-select {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='%239aa0a6'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+  }
+  @media (max-width: 640px) {
+    .g-search-wrap { min-width: 100%; }
   }
   .m3-filter-chip {
     height: 32px; padding: 0 12px; border-radius: 9px;
@@ -1692,6 +1707,16 @@
     </div>
 
     <div class="appbar-actions">
+      {{if .DemoMode}}
+      <a class="m3-btn m3-btn-tonal demo-suite-link ripple-host" href="../playground/">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg>
+        <span data-i18n="navPlayground">WASM Playground</span>
+      </a>
+      <a class="m3-btn m3-btn-tonal demo-suite-link ripple-host" href="../radar/">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14a6 6 0 106 6h-2a4 4 0 11-4-4V6zm0 4a2 2 0 102 2 2 2 0 00-2-2z"/></svg>
+        <span data-i18n="navRadar">Security Radar</span>
+      </a>
+      {{end}}
       <button class="cmdk-trigger" onclick="openCmdK()" aria-label="Open Command Palette" title="Command Palette (⌘K / Ctrl+K)">
         <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
         <span class="cmdk-kbd">⌘K</span>
@@ -1892,7 +1917,7 @@
 
         <div class="graph-controls-bar">
           <div class="graph-controls-left">
-            <div class="g-search-wrap" style="min-width:128px;max-width:152px;flex:0 1 142px;">
+            <div class="g-search-wrap" style="min-width:136px;max-width:168px;flex:0 1 162px;">
               <span class="g-search-ico"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
               <input class="g-search g-search-sm" id="graph-node-search" type="search" oninput="renderGraph()" />
             </div>
@@ -1932,7 +1957,7 @@
             <div id="graph-status-pill"></div>
           </div>
           <div class="graph-minimap" id="graph-minimap" title="Click or drag to pan">
-            <span class="mm-label">MAP</span>
+            <span class="mm-label" data-i18n="mapLabel">MAP</span>
             <svg id="minimap-svg" viewBox="0 0 1460 580" preserveAspectRatio="xMidYMid meet"></svg>
           </div>
           <div class="graph-tooltip" id="graph-tooltip"></div>
@@ -2601,7 +2626,10 @@ const I18N = {
     historyDelta: (a, b, d) => `Trend ${a} → ${b} (${d >= 0 ? "+" : ""}${d})`,
     historyPointFmt: (c, s, g, ch) => `Commit ${c || "scan"} · Score ${s}/100 (${g}) · ${ch} Lethal Chains`,
     taintBadge: "Cross-Call Taint Firewall Active (TRICUT-RT-009)",
-    compHeading: "Six-Framework Governance & Compliance Matrix (NIST · ISO 42001 · EU AI Act · SOC 2 · MLPS/TC260 · OWASP)",
+    compHeading: "Seven-Framework Governance & Compliance Matrix (NIST · ISO 42001 · EU AI Act · SOC 2 · MLPS/TC260 · OWASP · MITRE ATLAS)",
+    navPlayground: "WASM Playground",
+    navRadar: "Security Radar",
+    mapLabel: "MAP",
     exportCompMd: "Export Compliance Markdown",
     exportExecBrief: "Export Executive Brief",
     exportedExecBrief: "Downloaded CISO Executive Board Brief (tricut-executive-brief.md)",
@@ -2682,8 +2710,8 @@ const I18N = {
     kpiTrifecta: "Active Trifecta Chains",
     kpiMincut: "Min-Cut Actions",
     kpiElapsed: "Elapsed",
-    kpiAutoFix: "auto-fixable via tricut fix",
-    kpiCutAll: "minimal edits sever all chains",
+    kpiAutoFix: "auto-fixable (tricut fix)",
+    kpiCutAll: n => n === 1 ? "minimal edit severs all chains" : "minimal edits sever all chains",
     kpiCleanChains: "All attack chains severed!",
     priorityHeadline: "Top Priority Min-Cut Recommendation",
     priorityClean: "Zero Lethal Trifecta chains detected — workstation & repository posture is healthy.",
@@ -2791,7 +2819,7 @@ const I18N = {
     exportBadge: "导出安全徽章 SVG",
     exportGraphML: "导出 GraphML (Gephi / Cytoscape)",
     exportCytoscape: "导出 Cytoscape.js JSON",
-    chokeLabel: "关键结构瓶颈 (Choke Points)",
+    chokeLabel: "关键结构瓶颈",
     exportedGraphML: "已下载 GraphML 1.0 攻击面图文件",
     exportedCytoscape: "已下载 Cytoscape.js JSON 图数据",
     tooltipCentrality: (cb, bl) => `介数中心性 ${cb} · 爆炸半径 ${bl}`,
@@ -2812,12 +2840,15 @@ const I18N = {
     baselineLoaded: (n, r) => `已完成基线对比：新增 ${n} 项回归风险，已修复 ${r} 项`,
     baselineInvalid: "无效的 Tricut 基线 JSON 文件",
     baselineClear: "清除对比",
-    tabShield: "实时防线",
+    tabShield: "运行时防线",
     historyHeading: "安全态势评分演化曲线",
     historyDelta: (a, b, d) => `趋势 ${a} → ${b} (${d >= 0 ? "+" : ""}${d})`,
     historyPointFmt: (c, s, g, ch) => `提交 ${c || "扫描"} · 评分 ${s}/100 (${g}) · ${ch} 条致命链`,
     taintBadge: "跨调用致命三要素污点防火墙已启用 (TRICUT-RT-009)",
-    compHeading: "六大安全合规治理矩阵（NIST · ISO 42001 · 欧盟 AI 法案 · SOC 2 · 中国等保/TC260 · OWASP）",
+    compHeading: "七大安全合规治理矩阵（NIST · ISO 42001 · 欧盟 AI 法案 · SOC 2 · 等保/TC260 · OWASP · MITRE ATLAS）",
+    navPlayground: "WASM 试用",
+    navRadar: "安全雷达榜",
+    mapLabel: "缩略图",
     exportCompMd: "导出合规 Markdown 报告",
     exportExecBrief: "导出管理层简报",
     exportedExecBrief: "已下载 CISO 管理层安全与合规简报 (tricut-executive-brief.md)",
@@ -2893,7 +2924,7 @@ const I18N = {
     tabToolkit: "工具箱",
     tabInventory: "资产规则",
     navGrpPosture: "态势与图谱",
-    navGrpDefense: "实时防线",
+    navGrpDefense: "实时防护",
     navGrpSupply: "供应链与资产",
     navCollapse: "收起导航",
     targetCustomOpt: "输入自定义仓库路径...",
@@ -3003,8 +3034,8 @@ const I18N = {
     kpiTrifecta: "活跃致命三角链",
     kpiMincut: "最小割加固项",
     kpiElapsed: "耗时",
-    kpiAutoFix: "项支持 tricut fix 一键加固",
-    kpiCutAll: "项最小改动可斩断全部攻击链",
+    kpiAutoFix: "项支持 tricut fix 加固",
+    kpiCutAll: n => "项最小改动斩断全部链",
     kpiCleanChains: "全部致命攻击链已切断！",
     priorityHeadline: "首要最小割加固洞察（性价比最高）",
     priorityClean: "未发现跨工具致命三角攻击链，当前智能体安全边界隔离良好。",
@@ -3339,6 +3370,9 @@ function switchTab(id) {
   if (id === "toolkit") renderToolkit();
   if (id === "hub") renderUnifiedHub();
   if (id === "redteam") renderRedTeam();
+  if (window.scrollY > 220) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
   requestAnimationFrame(positionTabIndicator);
 }
 
@@ -3486,7 +3520,7 @@ function renderHeroAndKPIs() {
   if (simChecked.size > 0 && sim.displayScore > DATA.score) {
     boostEl.innerHTML = `<span class="boost-chip">▲ +${sim.displayScore - DATA.score} (${DATA.score} → ${sim.displayScore})</span>`;
   } else if (DATA.min_cut_plan && DATA.min_cut_plan.score_after > DATA.score) {
-    boostEl.innerHTML = `<span class="boost-chip">Min-Cut → ${DATA.min_cut_plan.score_after}/100</span>`;
+    boostEl.innerHTML = `<span class="boost-chip">${LANG === "zh" ? "最小割" : "Min-Cut"} → ${DATA.min_cut_plan.score_after}/100</span>`;
   } else {
     boostEl.innerHTML = "";
   }
@@ -3530,7 +3564,7 @@ function renderHeroAndKPIs() {
         </span>
       </div>
       <div class="kpi-val" style="color:${sim.remainingPaths ? "var(--g-red)" : "var(--g-green)"}">${sim.remainingPaths}<span style="font-size:15px;color:var(--muted);font-weight:500"> / ${DATA.summary.trifecta_path_count}</span></div>
-      <div class="kpi-foot">${sim.remainingPaths === 0 && DATA.summary.trifecta_path_count > 0 ? t.kpiCleanChains : (sim.cutPathIDs.size ? t.cutsLabel(sim.cutPathIDs.size) : "Lethal Trifecta")}</div>
+      <div class="kpi-foot">${sim.remainingPaths === 0 && DATA.summary.trifecta_path_count > 0 ? t.kpiCleanChains : (sim.cutPathIDs.size ? t.cutsLabel(sim.cutPathIDs.size) : (LANG === "zh" ? "致命三连链" : "Lethal Trifecta"))}</div>
     </div>
     <div class="kpi-tile aurora-spot stagger" style="--tile-grad:linear-gradient(90deg,#1e8e3e,#00c896,#4285f4);">
       <div class="kpi-top"><span class="kpi-lbl">${t.kpiMincut}</span>
@@ -3539,7 +3573,7 @@ function renderHeroAndKPIs() {
         </span>
       </div>
       <div class="kpi-val" style="color:var(--g-green)">${actionsCount}</div>
-      <div class="kpi-foot">${actionsCount} ${t.kpiCutAll}</div>
+      <div class="kpi-foot">${actionsCount} ${typeof t.kpiCutAll === "function" ? t.kpiCutAll(actionsCount) : t.kpiCutAll}</div>
     </div>
   `;
 
@@ -3619,7 +3653,7 @@ function renderHistoryTrend() {
       <div class="history-readout" id="history-readout">${esc(t.historyPointFmt(last.commit, last.score, last.grade, last.trifecta_chains || 0))}</div>
     </div>
     <div class="history-chart-wrap">
-      <svg class="history-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <svg class="history-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
         <defs>
           <linearGradient id="hist-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#ea4335"/>
@@ -4165,7 +4199,7 @@ function renderGraph() {
       <span class="m-kv">${t.mDensity}: <strong>${(gm.attack_surface_density || 0).toFixed(3)}</strong></span>
       <span class="m-kv">${t.mBlast}: <strong>${gm.max_blast_radius || 0}</strong></span>
       <span class="m-kv">${LANG === "zh" ? "信任越界边" : "Trust Crossings"}: <strong>${gm.trust_boundary_crossings || 0}</strong></span>
-      ${(DATA.min_cut_plan && DATA.min_cut_plan.roi && DATA.min_cut_plan.roi.compression_ratio > 0) ? `<span class="m-kv">ROI: <strong>${Number(DATA.min_cut_plan.roi.compression_ratio).toFixed(1)}:1</strong> (${Number(DATA.min_cut_plan.roi.effort_saved_pct || 0).toFixed(0)}% saved)</span>` : ""}
+      ${(DATA.min_cut_plan && DATA.min_cut_plan.roi && DATA.min_cut_plan.roi.compression_ratio > 0) ? `<span class="m-kv">ROI: <strong>${Number(DATA.min_cut_plan.roi.compression_ratio).toFixed(1)}:1</strong> (${LANG === "zh" ? `降噪 ${Number(DATA.min_cut_plan.roi.effort_saved_pct || 0).toFixed(0)}%` : `${Number(DATA.min_cut_plan.roi.effort_saved_pct || 0).toFixed(0)}% saved`})</span>` : ""}
       <span class="m-kv">${t.mSolver}: <span class="code-chip">${esc(gm.solver_algorithm || "exact")} (${gm.solver_duration_us || 0}µs)</span></span>
     </div>
     <button class="m3-filter-chip ripple-host" style="flex-shrink:0;" onclick="copyMermaid()">${t.copyMermaid}</button>`;
@@ -4652,7 +4686,7 @@ function renderFindings() {
       <td style="white-space:nowrap;"><span class="chip sev-${esc(f.severity)}">${esc(t.sev[f.severity] || f.severity)}</span>${isNew ? ' <span class="chip sev-critical">NEW</span>' : ""}</td>
       <td style="min-width:190px;max-width:240px;"><div class="chip-row">${tags}</div></td>
       <td style="min-width:220px;"><strong>${esc(pick(f.title, f.title_zh))}</strong><div class="brand-sub" style="margin-top:3px;word-break:break-word;">${esc(f.evidence)}</div></td>
-      <td style="max-width:205px;"><span class="code-chip" title="${esc(fullLoc)}" style="word-break:break-all;">${esc(dispLoc)}</span></td>
+      <td style="min-width:195px;max-width:265px;"><span class="code-chip" title="${esc(fullLoc)}" style="display:inline-block;max-width:100%;overflow-wrap:break-word;word-break:normal;white-space:normal;line-height:1.45;">${esc(dispLoc).replace(/\//g, "/<wbr>")}</span></td>
       <td style="min-width:190px;max-width:260px;font-size:12.5px;">${esc(pick(f.remediation, f.remediation_zh))} ${f.autofix_id ? '<span class="chip sev-ok">--fix</span>' : ""}</td>
     </tr>`;
   }).join("");
@@ -4691,6 +4725,8 @@ function renderComplianceMatrix() {
   if (!grid || !detail || !COMPLIANCE_DATA || !Array.isArray(COMPLIANCE_DATA.frameworks)) return;
   const t = T();
   const fws = COMPLIANCE_DATA.frameworks;
+  const owaspBadge = document.getElementById("badge-owasp");
+  if (owaspBadge) owaspBadge.textContent = String(fws.length);
   if (!fws.some(f => f.id === activeCompFramework) && fws.length) {
     activeCompFramework = fws[0].id;
   }

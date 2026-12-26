@@ -35,7 +35,7 @@ function renderFindings() {
       <td style="white-space:nowrap;"><span class="chip sev-${esc(f.severity)}">${esc(t.sev[f.severity] || f.severity)}</span>${isNew ? ' <span class="chip sev-critical">NEW</span>' : ""}</td>
       <td style="min-width:190px;max-width:240px;"><div class="chip-row">${tags}</div></td>
       <td style="min-width:220px;"><strong>${esc(pick(f.title, f.title_zh))}</strong><div class="brand-sub" style="margin-top:3px;word-break:break-word;">${esc(f.evidence)}</div></td>
-      <td style="max-width:205px;"><span class="code-chip" title="${esc(fullLoc)}" style="word-break:break-all;">${esc(dispLoc)}</span></td>
+      <td style="min-width:195px;max-width:265px;"><span class="code-chip" title="${esc(fullLoc)}" style="display:inline-block;max-width:100%;overflow-wrap:break-word;word-break:normal;white-space:normal;line-height:1.45;">${esc(dispLoc).replace(/\//g, "/<wbr>")}</span></td>
       <td style="min-width:190px;max-width:260px;font-size:12.5px;">${esc(pick(f.remediation, f.remediation_zh))} ${f.autofix_id ? '<span class="chip sev-ok">--fix</span>' : ""}</td>
     </tr>`;
   }).join("");
@@ -74,6 +74,8 @@ function renderComplianceMatrix() {
   if (!grid || !detail || !COMPLIANCE_DATA || !Array.isArray(COMPLIANCE_DATA.frameworks)) return;
   const t = T();
   const fws = COMPLIANCE_DATA.frameworks;
+  const owaspBadge = document.getElementById("badge-owasp");
+  if (owaspBadge) owaspBadge.textContent = String(fws.length);
   if (!fws.some(f => f.id === activeCompFramework) && fws.length) {
     activeCompFramework = fws[0].id;
   }

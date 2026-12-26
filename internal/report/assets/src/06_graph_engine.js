@@ -337,7 +337,7 @@ function renderGraph() {
       <span class="m-kv">${t.mDensity}: <strong>${(gm.attack_surface_density || 0).toFixed(3)}</strong></span>
       <span class="m-kv">${t.mBlast}: <strong>${gm.max_blast_radius || 0}</strong></span>
       <span class="m-kv">${LANG === "zh" ? "信任越界边" : "Trust Crossings"}: <strong>${gm.trust_boundary_crossings || 0}</strong></span>
-      ${(DATA.min_cut_plan && DATA.min_cut_plan.roi && DATA.min_cut_plan.roi.compression_ratio > 0) ? `<span class="m-kv">ROI: <strong>${Number(DATA.min_cut_plan.roi.compression_ratio).toFixed(1)}:1</strong> (${Number(DATA.min_cut_plan.roi.effort_saved_pct || 0).toFixed(0)}% saved)</span>` : ""}
+      ${(DATA.min_cut_plan && DATA.min_cut_plan.roi && DATA.min_cut_plan.roi.compression_ratio > 0) ? `<span class="m-kv">ROI: <strong>${Number(DATA.min_cut_plan.roi.compression_ratio).toFixed(1)}:1</strong> (${LANG === "zh" ? `降噪 ${Number(DATA.min_cut_plan.roi.effort_saved_pct || 0).toFixed(0)}%` : `${Number(DATA.min_cut_plan.roi.effort_saved_pct || 0).toFixed(0)}% saved`})</span>` : ""}
       <span class="m-kv">${t.mSolver}: <span class="code-chip">${esc(gm.solver_algorithm || "exact")} (${gm.solver_duration_us || 0}µs)</span></span>
     </div>
     <button class="m3-filter-chip ripple-host" style="flex-shrink:0;" onclick="copyMermaid()">${t.copyMermaid}</button>`;
