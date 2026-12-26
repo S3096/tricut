@@ -167,7 +167,7 @@ func toolDefinitions() []toolSpec {
 				"type": "object",
 				"properties": map[string]any{
 					"repo": map[string]any{"type": "string", "description": "Repository directory to analyze"},
-					"lang": map[string]any{"type": "string", "enum": []string{"en", "zh"}},
+					"lang": map[string]any{"type": "string", "enum": []string{"en", "zh"}, "description": "Language for Min-Cut action titles and summaries"},
 				},
 			},
 		},

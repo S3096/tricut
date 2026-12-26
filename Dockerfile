@@ -20,4 +20,4 @@ COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /out/tricut /tricut
 USER 65532:65532
 ENTRYPOINT ["/tricut"]
-CMD ["--help"]
+CMD ["mcp-server"]
