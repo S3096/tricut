@@ -1822,11 +1822,11 @@
           <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2L4 5.5v6.1C4 16.5 7.4 20.1 12 21.5c4.6-1.4 8-5 8-9.9V5.5L12 2z"/></svg>
           <span data-i18n="navDemo">Live Demo</span>
         </a>
-        <a class="suite-pill tricut-nav-link" href="../playground/" data-route-idx="1">
+        <a class="suite-pill tricut-nav-link" href="./playground/" data-suite-target="playground" data-route-idx="1">
           <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg>
           <span data-i18n="navPlayground">WASM Playground</span>
         </a>
-        <a class="suite-pill tricut-nav-link" href="../radar/" data-route-idx="2">
+        <a class="suite-pill tricut-nav-link" href="./radar/" data-suite-target="radar" data-route-idx="2">
           <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14a6 6 0 106 6h-2a4 4 0 11-4-4V6zm0 4a2 2 0 102 2 2 2 0 00-2-2z"/></svg>
           <span data-i18n="navRadar">Security Radar</span>
         </a>
@@ -3545,8 +3545,17 @@ function switchTab(id) {
   requestAnimationFrame(positionTabIndicator);
 }
 
+function suiteRouteHref(sub) {
+  const p = (window.location && window.location.pathname) || "/";
+  return (/\/demo(\/index\.html|\/)?$/i.test(p) ? "../" : "./") + sub;
+}
+
 // Dynamic Smooth Gradient Cross-Page Transition Orchestrator (Demo <-> Playground <-> Radar)
 (function initSuiteRouteTransitions() {
+  document.querySelectorAll("a[data-suite-target]").forEach((a) => {
+    const target = a.getAttribute("data-suite-target");
+    if (target) a.setAttribute("href", suiteRouteHref(target + "/"));
+  });
   const CUR_IDX = 0;
   const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const veil = document.getElementById("tricut-route-veil");
@@ -7315,19 +7324,21 @@ function buildCmdKCatalog() {
   tabs.forEach(([id, lbl, grp]) => out.push({ grp, title: lbl, sub: `Open ${lbl}`, kbd: "TAB", run: () => switchTab(id) }));
 
   if (DEMO_MODE) {
+    const pgUrl = suiteRouteHref("playground/");
+    const rdUrl = suiteRouteHref("radar/");
     out.push({
       grp: LANG === "zh" ? "TRICUT 套件" : "TRICUT Suite",
       title: LANG === "zh" ? "前往 WASM 浏览器试用沙箱" : "Open WASM Live Playground",
       sub: LANG === "zh" ? "100% 本地 Go WebAssembly 实时审计" : "100% client-side Go WebAssembly auditor",
       kbd: "APP",
-      run: () => window.tricutNavigateWithFx ? window.tricutNavigateWithFx("../playground/", 1) : (window.location.href = "../playground/")
+      run: () => window.tricutNavigateWithFx ? window.tricutNavigateWithFx(pgUrl, 1) : (window.location.href = pgUrl)
     });
     out.push({
       grp: LANG === "zh" ? "TRICUT 套件" : "TRICUT Suite",
       title: LANG === "zh" ? "前往开源 MCP 安全雷达榜" : "Open Live MCP Security Radar",
       sub: LANG === "zh" ? "50 个旗舰开源仓库 (360 万 Star) 态势榜" : "50 flagship open-source repos (3.6M+ stars)",
       kbd: "APP",
-      run: () => window.tricutNavigateWithFx ? window.tricutNavigateWithFx("../radar/", 2) : (window.location.href = "../radar/")
+      run: () => window.tricutNavigateWithFx ? window.tricutNavigateWithFx(rdUrl, 2) : (window.location.href = rdUrl)
     });
   }
 

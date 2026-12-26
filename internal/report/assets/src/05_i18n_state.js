@@ -980,8 +980,17 @@ function switchTab(id) {
   requestAnimationFrame(positionTabIndicator);
 }
 
+function suiteRouteHref(sub) {
+  const p = (window.location && window.location.pathname) || "/";
+  return (/\/demo(\/index\.html|\/)?$/i.test(p) ? "../" : "./") + sub;
+}
+
 // Dynamic Smooth Gradient Cross-Page Transition Orchestrator (Demo <-> Playground <-> Radar)
 (function initSuiteRouteTransitions() {
+  document.querySelectorAll("a[data-suite-target]").forEach((a) => {
+    const target = a.getAttribute("data-suite-target");
+    if (target) a.setAttribute("href", suiteRouteHref(target + "/"));
+  });
   const CUR_IDX = 0;
   const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const veil = document.getElementById("tricut-route-veil");
