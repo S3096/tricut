@@ -303,7 +303,7 @@
 
   /* Dynamic Smooth Gradient Cross-Page Veil */
   .tricut-route-veil {
-    position: fixed; inset: 0; z-index: 260; pointer-events: none;
+    position: fixed; inset: 0; z-index: 260; pointer-events: none; overflow: hidden;
     opacity: 0; transform: translate3d(0, 0, 0);
     background:
       radial-gradient(900px 520px at 18% 20%, rgba(59, 130, 246, 0.34), transparent 62%),
@@ -330,10 +330,10 @@
 
   body.route-exiting-fwd .app-shell { opacity: 0; transform: translate3d(-18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
   body.route-exiting-bwd .app-shell { opacity: 0; transform: translate3d(18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
-  body.route-arrived-fwd .app-shell { animation: tricutArriveFwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  body.route-arrived-bwd .app-shell { animation: tricutArriveBwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  @keyframes tricutArriveFwd { from { opacity: 0; transform: translate3d(20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
-  @keyframes tricutArriveBwd { from { opacity: 0; transform: translate3d(-20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+  body.route-arrived-fwd .app-shell { animation: tricutArriveFwd 380ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  body.route-arrived-bwd .app-shell { animation: tricutArriveBwd 380ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  @keyframes tricutArriveFwd { from { opacity: 0; transform: translate3d(20px, 0, 0) scale(0.992); } to { opacity: 1; transform: none; } }
+  @keyframes tricutArriveBwd { from { opacity: 0; transform: translate3d(-20px, 0, 0) scale(0.992); } to { opacity: 1; transform: none; } }
 
   /* Unified Suite Segmented Switcher (Demo Mode) */
   .suite-switcher {
@@ -740,13 +740,13 @@
   }
   .tab-btn.active .tab-count { background: color-mix(in srgb, var(--g-blue) 18%, transparent); color: var(--g-blue-on-tonal); }
 
-  .tab-panel { display: none; position: relative; }
+  .tab-panel { display: none; position: relative; overflow-x: clip; }
   .tab-panel.active {
     display: block;
-    animation: panelGlideUp 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: panelGlideUp 340ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
   .tab-panel.active.dir-up {
-    animation: panelGlideDown 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: panelGlideDown 340ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
   .tab-panel.active::after {
     content: ""; position: absolute; top: -2px; left: 0; right: 0; height: 2px; border-radius: 999px;
@@ -756,11 +756,11 @@
   }
   @keyframes panelGlideUp {
     from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.994); }
-    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    to   { opacity: 1; transform: none; }
   }
   @keyframes panelGlideDown {
     from { opacity: 0; transform: translate3d(0, -14px, 0) scale(0.994); }
-    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    to   { opacity: 1; transform: none; }
   }
   @keyframes panelBeamSweep {
     0%   { opacity: 0; transform: translate3d(-24%, 0, 0) scaleX(0.45); }
@@ -814,6 +814,12 @@
 
   /* Fullscreen Attack Graph Studio Mode (keeps Side Drawer z=61, Dialog z=70, Snackbar z=80, CmdK z=95 on top!) */
   body.graph-fs-active { overflow: hidden; }
+  body.graph-fs-active .app-shell,
+  body.graph-fs-active .tab-panel.active {
+    animation: none !important;
+    transform: none !important;
+    overflow: visible !important;
+  }
   body.graph-fs-active .app-shell,
   body.graph-fs-active .container { z-index: 55; }
   body.graph-fs-active .appbar,

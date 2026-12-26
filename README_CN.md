@@ -126,6 +126,18 @@ tricut redteam --lang zh     # 内存演练 80 组零风险攻防测试（<20 ms
       <sub>SSE 实时拦截流 · SHA-256 哈希链 · 一键放行/拒绝</sub>
     </td>
   </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/radar-dashboard.png" alt="50 大开源项目周更 MCP 安全雷达榜" width="100%" />
+      <br /><strong>50 仓实时 MCP 安全雷达榜</strong><br />
+      <sub>360 万+ Star 实扫 · 即时筛选 · <code>⌘K</code> 全局跳转</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/radar-drawer.png" alt="MCP 安全雷达单仓检出与复现抽屉" width="100%" />
+      <br /><strong>雷达单仓详情与一键复现抽屉</strong><br />
+      <sub>精确 Commit 检出信号 · 一键复制只读 <code>npx tricut</code> 复现命令</sub>
+    </td>
+  </tr>
 </table>
 
 <details>

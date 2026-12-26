@@ -126,6 +126,18 @@ Defaults to English with instant **`EN / 中文`** switching, **Fullscreen Attac
       <sub>Live SSE interception · SHA-256 chain · 1-click Allow/Deny</sub>
     </td>
   </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/radar-dashboard.png" alt="Weekly Live MCP Security Radar across 50 Flagship Repos" width="100%" />
+      <br /><strong>Live 50-Repo MCP Security Radar</strong><br />
+      <sub>3.6M+ stars audited · instant filter · <code>⌘K</code> quick jump</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/radar-drawer.png" alt="Live MCP Security Radar Repo Inspection Drawer" width="100%" />
+      <br /><strong>Radar Findings &amp; Repro Drawer</strong><br />
+      <sub>Commit-pinned signals · copyable read-only <code>npx tricut</code> repro</sub>
+    </td>
+  </tr>
 </table>
 
 <details>
