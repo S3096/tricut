@@ -90,9 +90,11 @@ go install github.com/S3096/tricut/cmd/tricut@latest
 ### Run in 10 Seconds
 
 ```bash
-tricut scan --host      # Read-only audit of your local AI agents & MCP configs
-tricut up --demo        # Launch local web console (press F for fullscreen graph, T for themes)
-tricut redteam          # Run 80 zero-risk in-memory attacks (<20 ms)
+tricut scan --host                    # Read-only audit of your local AI agents & MCP configs
+tricut hook install --all --apply     # One-line native hooks for Claude Code & Cursor (zero proxy wrapping)
+tricut hook test                      # Verify 7 live hook defenses incl. cross-turn Lethal Trifecta (<20 ms)
+tricut up --demo                      # Launch local web console (press F for fullscreen graph, T for themes)
+tricut redteam                        # Run 80 zero-risk in-memory attacks (<20 ms)
 ```
 
 > [!NOTE]

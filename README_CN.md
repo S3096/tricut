@@ -90,9 +90,11 @@ go install github.com/S3096/tricut/cmd/tricut@latest
 ### 10 秒上手
 
 ```bash
-tricut scan --host           # 只读体检本机所有 AI 助手与 MCP 配置
-tricut up --demo --lang zh   # 打开本地控制台（按 F 全屏攻击图，按 T 切主题）
-tricut redteam --lang zh     # 内存演练 80 组零风险攻防测试（<20 ms）
+tricut scan --host                    # 只读体检本机所有 AI 助手与 MCP 配置
+tricut hook install --all --apply     # 一行接管 Claude Code & Cursor 原生 Hooks（零代理包装实时拦截）
+tricut hook test                      # 演练 7 组原生 Hook 攻防（含跨轮次致命三角与 Base64 走私）
+tricut up --demo --lang zh            # 打开本地控制台（按 F 全屏攻击图，按 T 切主题）
+tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试（<20 ms）
 ```
 
 > [!NOTE]

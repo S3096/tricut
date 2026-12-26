@@ -28,7 +28,7 @@ var (
 	reLocalhost   = regexp.MustCompile(`(?i)^https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:/|$)`)
 
 	untrustedToolKeywords = []string{
-		"web_fetch", "fetch_url", "fetch_page", "web_search", "search_web",
+		"web_fetch", "webfetch", "fetch_url", "fetch_page", "web_search", "websearch", "search_web",
 		"browse", "scrape", "crawl", "http_get", "read_issue", "get_issue",
 		"get_pr", "get_pull_request", "read_email", "get_email", "fetch_email",
 		"read_webpage", "fetch_webpage", "read_comment", "list_issues",
@@ -45,7 +45,7 @@ var (
 		"send_slack", "post_slack", "slack_post", "send_email", "send_mail",
 		"http_post", "post_url", "http_request", "webhook", "send_webhook",
 		"create_gist", "post_comment", "create_comment", "comment_issue",
-		"upload", "publish", "send_message", "web_fetch", "fetch_url",
+		"upload", "publish", "send_message", "web_fetch", "webfetch", "fetch_url",
 		"run_shell", "bash", "exec", "shell", "execute_command", "run_command", "curl", "wget",
 	}
 )
@@ -146,8 +146,11 @@ func isPrivateDataCall(toolName, argStr string) bool {
 		return true
 	}
 	lower := strings.ToLower(strings.TrimSpace(toolName))
+	if lower == "read" || lower == "grep" || lower == "glob" {
+		return true
+	}
 	return (strings.Contains(lower, "read") || strings.Contains(lower, "query")) &&
-		(strings.Contains(argStr, "\"path\"") || strings.Contains(argStr, "\"sql\"") || strings.Contains(argStr, "\"query\""))
+		(strings.Contains(argStr, "\"path\"") || strings.Contains(argStr, "\"file_path\"") || strings.Contains(argStr, "\"sql\"") || strings.Contains(argStr, "\"query\""))
 }
 
 // isExfilOrExecSink returns true if the tool call can exfiltrate data externally or execute commands.

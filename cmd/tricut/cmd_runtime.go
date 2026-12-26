@@ -574,58 +574,107 @@ func newUnwrapCmd() *cobra.Command {
 func newHookCmd() *cobra.Command {
 	hookCmd := &cobra.Command{
 		Use:   "hook",
-		Short: "Native AI Agent PreToolUse lifecycle guardrail (`eval` / `install`) for Claude Code, Cursor & WorkBuddy",
+		Short: "Native Claude Code & Cursor lifecycle hooks (`install` / `uninstall` / `status` / `eval` / `test`)",
+		Long: `One-line zero-friction integration with native Claude Code (PreToolUse / PostToolUse / UserPromptSubmit)
+and Cursor (beforeShellExecution / beforeMCPExecution / beforeReadFile / afterMCPExecution) hooks.
+Persists zero-plaintext SHA-256 session taint & IFC fingerprints across hook invocations to block
+.env leaks, shell RCE, SSRF, indirect prompt injection, and cross-tool Lethal Trifecta attacks.`,
 	}
 
+	// ---- 1. `tricut hook eval` ----
 	var (
-		auditLog      string
-		denyTools     []string
-		webhookURL    string
-		webhookFormat string
+		evalClient        string
+		evalPolicy        string
+		evalPolicyFile    string
+		evalAuditLog      string
+		evalStateDir      string
+		evalDenyTools     []string
+		evalAllowTools    []string
+		evalWorkspaces    []string
+		evalDisableTaint  bool
+		evalFailOpen      bool
+		evalWebhookURL    string
+		evalWebhookFormat string
 	)
 	evalCmd := &cobra.Command{
 		Use:   "eval",
-		Short: "Evaluate a PreToolUse hook JSON payload from stdin in <5ms (blocks unsafe calls with exit code 2)",
+		Short: "Evaluate a Claude Code, Cursor, or generic hook JSON payload from stdin in <5ms",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			raw, err := io.ReadAll(io.LimitReader(cmd.InOrStdin(), 2*1024*1024))
 			if err != nil {
 				return err
 			}
 			v := guard.EvalHookPayloadWithOptions(raw, guard.EvalHookOptions{
-				AuditLogPath: auditLog,
-				DenyTools:    denyTools,
+				Client:            guard.HookClient(evalClient),
+				Policy:            guard.HookPolicy(evalPolicy),
+				PolicyFile:        evalPolicyFile,
+				AuditLogPath:      evalAuditLog,
+				StateDir:          evalStateDir,
+				DenyTools:         evalDenyTools,
+				AllowedTools:      evalAllowTools,
+				AllowedWorkspaces: evalWorkspaces,
+				DisableTaint:      evalDisableTaint,
+				FailOpen:          evalFailOpen,
 				Webhook: proxy.WebhookConfig{
-					URL:    strings.TrimSpace(webhookURL),
-					Format: proxy.WebhookFormat(strings.ToLower(strings.TrimSpace(webhookFormat))),
+					URL:    strings.TrimSpace(evalWebhookURL),
+					Format: proxy.WebhookFormat(strings.ToLower(strings.TrimSpace(evalWebhookFormat))),
 				},
 			})
-			b, _ := json.Marshal(v)
-			fmt.Fprintln(cmd.OutOrStdout(), string(b))
-			if !v.Allowed {
-				return fmt.Errorf("%s", v.Reason)
+			outBytes, exitCode := guard.FormatHookResponse(v)
+			fmt.Fprintln(cmd.OutOrStdout(), string(outBytes))
+			if exitCode != 0 {
+				return &exitCodeError{
+					code:   exitCode,
+					silent: true,
+					err:    fmt.Errorf("%s", v.Reason),
+				}
 			}
 			return nil
 		},
 	}
-	evalCmd.Flags().StringVar(&auditLog, "audit-log", "", "Optional hash-chained JSONL audit log path")
-	evalCmd.Flags().StringSliceVar(&denyTools, "deny-tools", nil, "Comma-separated tool names to deny unconditionally")
-	evalCmd.Flags().StringVar(&webhookURL, "webhook", "", "Optional Feishu/DingTalk/WeCom/Slack/SIEM webhook URL for block alerts")
-	evalCmd.Flags().StringVar(&webhookFormat, "webhook-format", "auto", "Webhook payload format: auto | feishu | dingtalk | wecom | slack | generic")
+	evalCmd.Flags().StringVar(&evalClient, "client", "auto", "Hook wire format: auto | claude-code | cursor | generic")
+	evalCmd.Flags().StringVar(&evalPolicy, "policy", "strict", "Enforcement policy: strict (deny) | ask (prompt user) | audit (log only)")
+	evalCmd.Flags().StringVar(&evalPolicyFile, "policy-file", "", "Optional YAML/JSON least-privilege runtime policy file")
+	evalCmd.Flags().StringVar(&evalAuditLog, "audit-log", "", "Optional SHA-256 hash-chained JSONL audit log path")
+	evalCmd.Flags().StringVar(&evalStateDir, "state-dir", "", "Optional directory for zero-plaintext cross-turn session taint files")
+	evalCmd.Flags().StringSliceVar(&evalDenyTools, "deny-tools", nil, "Comma-separated tool names to deny unconditionally")
+	evalCmd.Flags().StringSliceVar(&evalAllowTools, "allow-tools", nil, "Optional least-privilege tool allowlist")
+	evalCmd.Flags().StringSliceVar(&evalWorkspaces, "workspace", nil, "Allowed workspace root(s) confining file-path arguments")
+	evalCmd.Flags().BoolVar(&evalDisableTaint, "disable-taint", false, "Disable cross-invocation session Lethal Trifecta taint persistence")
+	evalCmd.Flags().BoolVar(&evalFailOpen, "fail-open", false, "Allow execution on malformed hook JSON (default: fail-closed in strict mode)")
+	evalCmd.Flags().StringVar(&evalWebhookURL, "webhook", "", "Optional Feishu/DingTalk/WeCom/Slack/SIEM webhook URL for block alerts")
+	evalCmd.Flags().StringVar(&evalWebhookFormat, "webhook-format", "auto", "Webhook payload format: auto | feishu | dingtalk | wecom | slack | generic")
 
+	// ---- 2. `tricut hook install` ----
 	var (
-		targetFile string
-		installLog string
-		gitMode    bool
-		gitRepoDir string
-		gitFailOn  string
-		apply      bool
+		instClaude     bool
+		instCursor     bool
+		instAll        bool
+		instScope      string
+		instPolicy     string
+		instPolicyFile string
+		instWorkspaces []string
+		instBin        string
+		instFile       string
+		instAuditLog   string
+		instForce      bool
+		instGitMode    bool
+		instRepoDir    string
+		instGitFailOn  string
+		instApply      bool
+		instJSON       bool
 	)
 	installCmd := &cobra.Command{
 		Use:   "install",
-		Short: "Install Tricut's native PreToolUse guardrail (~/.claude/settings.json) or Git pre-commit gate (--git)",
+		Short: "One-line install of native Tricut security hooks for Claude Code, Cursor, or Git pre-commit",
+		Long: `Installs Tricut's native lifecycle guardrails atomically (with .tricut.bak backup and full preservation of existing hooks):
+  tricut hook install --claude-code --apply              # ~/.claude/settings.json (PreToolUse + PostToolUse + UserPromptSubmit)
+  tricut hook install --cursor --apply                   # ~/.cursor/hooks.json (beforeShell + beforeMCP + beforeReadFile + afterMCP)
+  tricut hook install --all --scope project --apply      # Project-local .claude/ & .cursor/ hooks
+  tricut hook install --git --apply                      # Fast .git/hooks/pre-commit security gate`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if gitMode {
-				res, err := guard.InstallGitPreCommitHook(gitRepoDir, gitFailOn, !apply)
+			if instGitMode {
+				res, err := guard.InstallGitPreCommitHook(instRepoDir, instGitFailOn, !instApply)
 				if err != nil {
 					return err
 				}
@@ -633,48 +682,244 @@ func newHookCmd() *cobra.Command {
 					fmt.Fprintf(cmd.OutOrStdout(), "Tricut Git pre-commit guard already installed in %s\n", res.HookPath)
 					return nil
 				}
-				if !apply {
+				if !instApply {
 					fmt.Fprintf(cmd.OutOrStdout(), "[DRY-RUN] Would install `%s` into %s (re-run with --apply)\n", res.Command, res.HookPath)
 					return nil
 				}
 				fmt.Fprintf(cmd.OutOrStdout(), "[INSTALLED] Git pre-commit security gate written to %s\n", res.HookPath)
 				return nil
 			}
-			if targetFile == "" {
-				home, err := os.UserHomeDir()
-				if err != nil {
-					return err
+
+			var clients []guard.HookClient
+			if instAll {
+				clients = []guard.HookClient{guard.HookClientClaudeCode, guard.HookClientCursor}
+			} else {
+				if instClaude {
+					clients = append(clients, guard.HookClientClaudeCode)
 				}
-				targetFile = filepath.Join(home, ".claude", "settings.json")
+				if instCursor {
+					clients = append(clients, guard.HookClientCursor)
+				}
 			}
-			res, err := guard.InstallPreToolUseHook(guard.HookInstallOptions{
-				TargetFile: targetFile,
-				AuditLog:   installLog,
-				DryRun:     !apply,
+			if len(clients) == 0 {
+				// Preserve legacy default (`tricut hook install [--file ...]`) targeting Claude Code.
+				clients = []guard.HookClient{guard.HookClientClaudeCode}
+			}
+			if strings.TrimSpace(instFile) != "" && len(clients) > 1 {
+				return fmt.Errorf("--file can only be used with a single client (--claude-code or --cursor)")
+			}
+
+			scope := guard.ScopeUser
+			if strings.EqualFold(strings.TrimSpace(instScope), "project") {
+				scope = guard.ScopeProject
+			}
+			results, err := guard.InstallNativeHooks(guard.NativeHookInstallOptions{
+				Clients:           clients,
+				Scope:             scope,
+				RepoDir:           instRepoDir,
+				TargetFile:        instFile,
+				TricutBin:         instBin,
+				Policy:            guard.HookPolicy(instPolicy),
+				PolicyFile:        instPolicyFile,
+				AllowedWorkspaces: instWorkspaces,
+				AuditLog:          instAuditLog,
+				Force:             instForce,
+				DryRun:            !instApply,
 			})
 			if err != nil {
 				return err
 			}
-			if res.AlreadySet {
-				fmt.Fprintf(cmd.OutOrStdout(), "Tricut PreToolUse guardrail already installed in %s\n", res.TargetFile)
+			if instJSON {
+				b, _ := json.MarshalIndent(results, "", "  ")
+				fmt.Fprintln(cmd.OutOrStdout(), string(b))
 				return nil
 			}
-			if !apply {
-				fmt.Fprintf(cmd.OutOrStdout(), "[DRY-RUN] Would install `%s` into %s (re-run with --apply)\n", res.Command, res.TargetFile)
-				return nil
+			for _, r := range results {
+				evStr := strings.Join(r.Events, ", ")
+				switch {
+				case r.AlreadySet:
+					fmt.Fprintf(cmd.OutOrStdout(), "[OK] %s (%s) already protected in %s (re-run with --force to update)\n", r.Client, r.Scope, r.TargetFile)
+				case !instApply:
+					fmt.Fprintf(cmd.OutOrStdout(), "[DRY-RUN] %s (%s): would wire [%s] -> `%s` in %s (re-run with --apply)\n", r.Client, r.Scope, evStr, r.Command, r.TargetFile)
+				default:
+					verb := "INSTALLED"
+					if r.Updated {
+						verb = "UPDATED"
+					}
+					fmt.Fprintf(cmd.OutOrStdout(), "[%s] %s (%s): wired [%s] in %s\n", verb, r.Client, r.Scope, evStr, r.TargetFile)
+					if r.BackupFile != "" {
+						fmt.Fprintf(cmd.OutOrStdout(), "  Backup saved: %s\n", r.BackupFile)
+					}
+				}
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "[INSTALLED] PreToolUse guardrail `%s` written to %s\n", res.Command, res.TargetFile)
 			return nil
 		},
 	}
-	installCmd.Flags().StringVar(&targetFile, "file", "", "Target settings.json path (defaults to user-level ~/.claude/settings.json)")
-	installCmd.Flags().StringVar(&installLog, "audit-log", "", "Optional hash-chained audit log path recorded by hook eval")
-	installCmd.Flags().BoolVar(&gitMode, "git", false, "Install a fast native .git/hooks/pre-commit security gate in the repository")
-	installCmd.Flags().StringVar(&gitRepoDir, "repo", ".", "Repository path when installing with --git")
-	installCmd.Flags().StringVar(&gitFailOn, "fail-on", "high", "Severity threshold for --git pre-commit gate (critical|high|medium|low)")
-	installCmd.Flags().BoolVar(&apply, "apply", false, "Write hook config to disk (default: dry-run)")
+	installCmd.Flags().BoolVar(&instClaude, "claude-code", false, "Install native Claude Code hooks (PreToolUse + PostToolUse + UserPromptSubmit)")
+	installCmd.Flags().BoolVar(&instCursor, "cursor", false, "Install native Cursor hooks (beforeShellExecution + beforeMCPExecution + beforeReadFile + afterMCPExecution)")
+	installCmd.Flags().BoolVar(&instAll, "all", false, "Install native hooks for both Claude Code and Cursor")
+	installCmd.Flags().StringVar(&instScope, "scope", "user", "Installation scope: user (~/.claude, ~/.cursor) | project (.claude, .cursor)")
+	installCmd.Flags().StringVar(&instPolicy, "policy", "strict", "Hook enforcement mode: strict | ask | audit")
+	installCmd.Flags().StringVar(&instPolicyFile, "policy-file", "", "Optional YAML/JSON least-privilege policy file to enforce in hooks")
+	installCmd.Flags().StringSliceVar(&instWorkspaces, "workspace", nil, "Optional workspace root(s) confining file-path arguments")
+	installCmd.Flags().StringVar(&instBin, "bin", "", "Optional explicit path to tricut binary (defaults to PATH or running executable)")
+	installCmd.Flags().StringVar(&instFile, "file", "", "Explicit target settings.json / hooks.json path override")
+	installCmd.Flags().StringVar(&instAuditLog, "audit-log", "", "Optional SHA-256 hash-chained audit log path recorded by hook eval")
+	installCmd.Flags().BoolVar(&instForce, "force", false, "Update existing Tricut-managed hook entries in place")
+	installCmd.Flags().BoolVar(&instGitMode, "git", false, "Install a fast native .git/hooks/pre-commit security gate in the repository")
+	installCmd.Flags().StringVar(&instRepoDir, "repo", ".", "Repository path for --scope project or --git")
+	installCmd.Flags().StringVar(&instGitFailOn, "fail-on", "high", "Severity threshold for --git pre-commit gate (critical|high|medium|low)")
+	installCmd.Flags().BoolVar(&instApply, "apply", false, "Write hook config to disk (default: dry-run)")
+	installCmd.Flags().BoolVar(&instJSON, "json", false, "Emit JSON output")
 
-	hookCmd.AddCommand(evalCmd, installCmd)
+	// ---- 3. `tricut hook uninstall` ----
+	var (
+		unClaude  bool
+		unCursor  bool
+		unAll     bool
+		unScope   string
+		unRepoDir string
+		unFile    string
+		unApply   bool
+		unJSON    bool
+	)
+	uninstallCmd := &cobra.Command{
+		Use:   "uninstall",
+		Short: "Surgically remove Tricut-managed hooks while preserving all user-authored hooks",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var clients []guard.HookClient
+			if unAll || (!unClaude && !unCursor) {
+				clients = []guard.HookClient{guard.HookClientClaudeCode, guard.HookClientCursor}
+			} else {
+				if unClaude {
+					clients = append(clients, guard.HookClientClaudeCode)
+				}
+				if unCursor {
+					clients = append(clients, guard.HookClientCursor)
+				}
+			}
+			if strings.TrimSpace(unFile) != "" && len(clients) > 1 {
+				return fmt.Errorf("--file can only be used with a single client (--claude-code or --cursor)")
+			}
+			scope := guard.ScopeUser
+			if strings.EqualFold(strings.TrimSpace(unScope), "project") {
+				scope = guard.ScopeProject
+			}
+			results, err := guard.UninstallNativeHooks(guard.NativeHookInstallOptions{
+				Clients:    clients,
+				Scope:      scope,
+				RepoDir:    unRepoDir,
+				TargetFile: unFile,
+				DryRun:     !unApply,
+			})
+			if err != nil {
+				return err
+			}
+			if unJSON {
+				b, _ := json.MarshalIndent(results, "", "  ")
+				fmt.Fprintln(cmd.OutOrStdout(), string(b))
+				return nil
+			}
+			for _, r := range results {
+				switch {
+				case r.NotFound:
+					fmt.Fprintf(cmd.OutOrStdout(), "[SKIP] No Tricut hooks found in %s (%s)\n", r.TargetFile, r.Client)
+				case !unApply:
+					fmt.Fprintf(cmd.OutOrStdout(), "[DRY-RUN] Would remove Tricut hooks [%s] from %s (re-run with --apply)\n", strings.Join(r.Events, ", "), r.TargetFile)
+				default:
+					fmt.Fprintf(cmd.OutOrStdout(), "[REMOVED] Cleaned Tricut hooks [%s] from %s\n", strings.Join(r.Events, ", "), r.TargetFile)
+					if r.BackupFile != "" {
+						fmt.Fprintf(cmd.OutOrStdout(), "  Backup saved: %s\n", r.BackupFile)
+					}
+				}
+			}
+			return nil
+		},
+	}
+	uninstallCmd.Flags().BoolVar(&unClaude, "claude-code", false, "Uninstall Claude Code hooks")
+	uninstallCmd.Flags().BoolVar(&unCursor, "cursor", false, "Uninstall Cursor hooks")
+	uninstallCmd.Flags().BoolVar(&unAll, "all", false, "Uninstall hooks from both Claude Code and Cursor")
+	uninstallCmd.Flags().StringVar(&unScope, "scope", "user", "Target scope: user | project")
+	uninstallCmd.Flags().StringVar(&unRepoDir, "repo", ".", "Repository path when --scope project")
+	uninstallCmd.Flags().StringVar(&unFile, "file", "", "Explicit target config path override")
+	uninstallCmd.Flags().BoolVar(&unApply, "apply", false, "Write changes to disk (default: dry-run)")
+	uninstallCmd.Flags().BoolVar(&unJSON, "json", false, "Emit JSON output")
+
+	// ---- 4. `tricut hook status` ----
+	var (
+		stRepoDir string
+		stJSON    bool
+	)
+	statusCmd := &cobra.Command{
+		Use:   "status",
+		Short: "Inspect live Tricut hook protection status across Claude Code and Cursor (user & project scopes)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			statuses := guard.InspectNativeHookStatus(stRepoDir, "")
+			if stJSON {
+				b, _ := json.MarshalIndent(statuses, "", "  ")
+				fmt.Fprintln(cmd.OutOrStdout(), string(b))
+				return nil
+			}
+			fmt.Fprintln(cmd.OutOrStdout(), "TRICUT NATIVE IDE HOOKS STATUS")
+			fmt.Fprintln(cmd.OutOrStdout(), strings.Repeat("─", 78))
+			for _, st := range statuses {
+				badge := "NOT INSTALLED"
+				if st.ParseError != "" {
+					badge = "CORRUPT JSON "
+				} else if st.Installed {
+					if st.BinaryOK {
+						badge = "PROTECTED    "
+					} else {
+						badge = "BIN MISSING  "
+					}
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "  [%s] %-11s %-7s  %s\n", badge, st.Client, "("+string(st.Scope)+")", st.TargetFile)
+				if st.Installed {
+					fmt.Fprintf(cmd.OutOrStdout(), "                 policy=%-6s events=[%s]\n", st.Policy, strings.Join(st.Events, ", "))
+				} else if st.ParseError != "" {
+					fmt.Fprintf(cmd.OutOrStdout(), "                 error: %s\n", st.ParseError)
+				}
+			}
+			return nil
+		},
+	}
+	statusCmd.Flags().StringVar(&stRepoDir, "repo", ".", "Repository path to inspect for project-level hooks")
+	statusCmd.Flags().BoolVar(&stJSON, "json", false, "Emit JSON status report")
+
+	// ---- 5. `tricut hook test` ----
+	var testJSON bool
+	testCmd := &cobra.Command{
+		Use:   "test",
+		Short: "Run 7 live native hook self-test scenarios (Claude Code, Cursor & cross-turn Lethal Trifecta)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			rep := guard.RunHookSelfTest("")
+			if testJSON {
+				b, _ := json.MarshalIndent(rep, "", "  ")
+				fmt.Fprintln(cmd.OutOrStdout(), string(b))
+			} else {
+				fmt.Fprintf(cmd.OutOrStdout(), "TRICUT NATIVE HOOKS SELF-TEST (%d/%d passed)\n", rep.Passed, rep.Total)
+				fmt.Fprintln(cmd.OutOrStdout(), strings.Repeat("─", 78))
+				for _, tc := range rep.Cases {
+					tag := "PASS"
+					if !tc.Passed {
+						tag = "FAIL"
+					}
+					rule := ""
+					if tc.RuleID != "" {
+						rule = " [" + tc.RuleID + "]"
+					}
+					fmt.Fprintf(cmd.OutOrStdout(), "  [%s] %s (%s/%s) %s -> %s%s\n", tag, tc.ID, tc.Client, tc.Event, tc.Scenario, tc.Actual, rule)
+				}
+			}
+			if rep.Passed != rep.Total {
+				return fmt.Errorf("hook self-test failed: %d/%d passed", rep.Passed, rep.Total)
+			}
+			return nil
+		},
+	}
+	testCmd.Flags().BoolVar(&testJSON, "json", false, "Emit JSON self-test report")
+
+	hookCmd.AddCommand(evalCmd, installCmd, uninstallCmd, statusCmd, testCmd)
 	return hookCmd
 }
 

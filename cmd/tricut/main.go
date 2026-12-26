@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -13,6 +14,21 @@ import (
 	"github.com/S3096/tricut/internal/i18n"
 	"github.com/S3096/tricut/internal/version"
 )
+
+type exitCodeError struct {
+	code   int
+	silent bool
+	err    error
+}
+
+func (e *exitCodeError) Error() string {
+	if e.err != nil {
+		return e.err.Error()
+	}
+	return fmt.Sprintf("exit status %d", e.code)
+}
+
+func (e *exitCodeError) Unwrap() error { return e.err }
 
 var (
 	globalLangFlag   string
@@ -27,6 +43,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := newRootCmd().ExecuteContext(ctx); err != nil {
+		var ec *exitCodeError
+		if errors.As(err, &ec) {
+			if !ec.silent && ec.err != nil {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", ec.err)
+			}
+			os.Exit(ec.code)
+		}
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}

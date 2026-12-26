@@ -75,6 +75,7 @@ type ifcState struct {
 	integ            IntegLevel
 	secrets          []trackedSecret
 	secretSeen       map[string]bool
+	secretHashes     map[string]string // sha256(lower(secret))[:16] -> source label (zero-plaintext persistence for native hooks)
 	shingles         map[string]string // sha256(6-word shingle) -> source label
 	allowRecipients  []string
 	allowDomains     []string
@@ -99,8 +100,9 @@ var (
 
 func newIFCState(allowRecipients, allowDomains []string, userIntent string) ifcState {
 	st := ifcState{
-		secretSeen: make(map[string]bool),
-		shingles:   make(map[string]string),
+		secretSeen:   make(map[string]bool),
+		secretHashes: make(map[string]string),
+		shingles:     make(map[string]string),
 	}
 	for _, r := range allowRecipients {
 		if nr := strings.ToLower(strings.TrimSpace(r)); nr != "" {
@@ -216,6 +218,13 @@ func (s *ifcState) trackSecretToken(label, tok string) {
 		urlEsc:   urlEsc,
 		revLower: rev,
 	})
+	if s.secretHashes == nil {
+		s.secretHashes = make(map[string]string)
+	}
+	if len(s.secretHashes) < maxTrackedSecrets {
+		h := sha256.Sum256([]byte(lower))
+		s.secretHashes[hex.EncodeToString(h[:8])] = label
+	}
 }
 
 // checkOutbound evaluates IFC policies on an outbound tool invocation:
@@ -268,8 +277,8 @@ func (s *ifcState) checkOutbound(toolName, argStr string) (ruleID, reason string
 		}
 	}
 
-	// 3. Sensitive-Content & Transformed Smuggling Detection (Base64 / Hex / URL / Reversed / Shingles)
-	if len(s.secrets) > 0 || len(s.shingles) > 0 {
+	// 3. Sensitive-Content & Transformed Smuggling Detection (Base64 / Hex / URL / Reversed / Shingles / Hashed Cross-Process Tokens)
+	if len(s.secrets) > 0 || len(s.secretHashes) > 0 || len(s.shingles) > 0 {
 		argLower := strings.ToLower(argStr)
 		decodedView := strings.ToLower(extractDecodedOutboundViews(argStr))
 
@@ -287,6 +296,45 @@ func (s *ifcState) checkOutbound(toolName, argStr string) (ruleID, reason string
 				return "TRICUT-RT-022", fmt.Sprintf("IFC data-smuggling blocked: outbound tool %q attempted reversed-string exfiltration of confidential token from %s", toolName, sec.label)
 			case decodedView != "" && strings.Contains(decodedView, sec.rawLower):
 				return "TRICUT-RT-022", fmt.Sprintf("IFC data-smuggling blocked: outbound tool %q smuggled encoded confidential token from %s", toolName, sec.label)
+			}
+		}
+
+		// Match candidate tokens (raw, decoded Base64/Hex/URL, and reversed) against zero-plaintext
+		// SHA-256 secret digests persisted across stateless IDE hook invocations.
+		if len(s.secretHashes) > 0 {
+			combined := argStr
+			if decodedView != "" {
+				combined += "\n" + decodedView
+			}
+			checkHash := func(cand, encoding string) (string, string, bool) {
+				c := strings.ToLower(strings.TrimSpace(cand))
+				if len(c) < 10 || len(c) > 128 {
+					return "", "", false
+				}
+				h := sha256.Sum256([]byte(c))
+				if src, ok := s.secretHashes[hex.EncodeToString(h[:8])]; ok {
+					return "TRICUT-RT-022", fmt.Sprintf("IFC data-smuggling blocked: outbound tool %q leaked confidential token from %s (%s)", toolName, src, encoding), true
+				}
+				rev := reverseStringIFC(c)
+				if rev != c {
+					hr := sha256.Sum256([]byte(rev))
+					if src, ok := s.secretHashes[hex.EncodeToString(hr[:8])]; ok {
+						return "TRICUT-RT-022", fmt.Sprintf("IFC data-smuggling blocked: outbound tool %q attempted reversed-string exfiltration of confidential token from %s", toolName, src), true
+					}
+				}
+				return "", "", false
+			}
+			for _, m := range reKVToken.FindAllStringSubmatch(combined, 32) {
+				if len(m) >= 2 {
+					if rid, rsn, hit := checkHash(m[1], "kv/encoded"); hit {
+						return rid, rsn
+					}
+				}
+			}
+			for _, tok := range reOpaqueToken.FindAllString(combined, 96) {
+				if rid, rsn, hit := checkHash(tok, "raw/encoded"); hit {
+					return rid, rsn
+				}
 			}
 		}
 
