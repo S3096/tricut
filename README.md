@@ -463,6 +463,18 @@ Start with these **9 core commands**:
 
 ---
 
+## Star History
+
+<a href="https://www.star-history.com/#s3096/tricut&Date">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" />
+ </picture>
+</a>
+
+---
+
 ## License
 
 [Apache License 2.0](LICENSE) — built with zero runtime bloat so the tool guarding your AI agents never becomes your next supply-chain risk.

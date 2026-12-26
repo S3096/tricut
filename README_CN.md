@@ -463,6 +463,18 @@ tricut hub --data-dir .tricut/hub-data --rbac-config rbac.yaml --listen 0.0.0.0:
 
 ---
 
+## Star History
+
+<a href="https://www.star-history.com/#s3096/tricut&Date">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" />
+ </picture>
+</a>
+
+---
+
 ## 开源协议
 
 [Apache License 2.0](LICENSE) —— 零重型运行时依赖，让守护你 AI 智能体的工具本身，绝不会成为下一个供应链风险点。
