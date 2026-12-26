@@ -106,7 +106,16 @@ func (e *Engine) Discover(ctx adapter.Context) ([]model.Asset, error) {
 		}
 	}
 
-	// Deduplicate by ID and sort deterministically.
+	// Sort deterministically BEFORE deduplicating so concurrent adapter outputs never race on collisions.
+	sort.SliceStable(assets, func(i, j int) bool {
+		if assets[i].Adapter != assets[j].Adapter {
+			return assets[i].Adapter < assets[j].Adapter
+		}
+		if assets[i].ID != assets[j].ID {
+			return assets[i].ID < assets[j].ID
+		}
+		return assets[i].Path < assets[j].Path
+	})
 	seen := make(map[string]bool, len(assets))
 	dedup := make([]model.Asset, 0, len(assets))
 	for _, a := range assets {
@@ -116,12 +125,6 @@ func (e *Engine) Discover(ctx adapter.Context) ([]model.Asset, error) {
 		seen[a.ID] = true
 		dedup = append(dedup, a)
 	}
-	sort.Slice(dedup, func(i, j int) bool {
-		if dedup[i].Adapter != dedup[j].Adapter {
-			return dedup[i].Adapter < dedup[j].Adapter
-		}
-		return dedup[i].ID < dedup[j].ID
-	})
 
 	return dedup, nil
 }

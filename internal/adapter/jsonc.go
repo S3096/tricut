@@ -61,14 +61,22 @@ func StripJSONC(input string) string {
 		// Block comment /* ... */
 		if ch == '/' && i+1 < n && input[i+1] == '*' {
 			i += 2
-			for i+1 < n && !(input[i] == '*' && input[i+1] == '/') {
+			closed := false
+			for i+1 < n {
+				if input[i] == '*' && input[i+1] == '/' {
+					i++ // skip '/'
+					closed = true
+					break
+				}
 				if input[i] == '\n' {
 					out.WriteByte('\n')
 				}
 				i++
 			}
-			if i+1 < n {
-				i++ // skip '/'
+			if !closed {
+				// Preserve unclosed block-comment marker so json.Unmarshal flags a real syntax error.
+				out.WriteString("/*")
+				break
 			}
 			continue
 		}

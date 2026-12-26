@@ -21,7 +21,7 @@ match:
     - type: regex
       pattern: '(?im)^\s*permissions\s*:\s*write-all\b'
     - type: regex
-      pattern: '(?m)\bpull_request_target\b'
+      pattern: '(?m)^\s*(?:-\s*)?pull_request_target\s*(?::|$)'
 remediation:
   autofix_id: "gha-tighten-permissions"
   fix_cost: 1

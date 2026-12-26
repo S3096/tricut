@@ -3,6 +3,7 @@ package adapter
 import (
 	"io/fs"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/S3096/tricut/internal/model"
@@ -14,10 +15,7 @@ type CICDAdapter struct{}
 
 func (CICDAdapter) Name() string { return "cicd" }
 
-var aiActionHints = []string{
-	"claude", "anthropic", "openai", "gemini", "codex", "copilot",
-	"cursor", "aider", "openclaw", "mcp", "llm", "agent",
-}
+var reAIActionHint = regexp.MustCompile(`(?i)(?:\b(?:claude|anthropic|openai|gemini|codex|copilot|cursor|aider|openclaw|mcp|llm)\b|ai[-_]agent|coding[-_]agent)`)
 
 func (a CICDAdapter) Discover(ctx Context) ([]model.Asset, error) {
 	var assets []model.Asset
@@ -37,14 +35,7 @@ func (a CICDAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					return nil
 				}
 				lower := strings.ToLower(content)
-				isAI := false
-				for _, h := range aiActionHints {
-					if strings.Contains(lower, h) {
-						isAI = true
-						break
-					}
-				}
-				if !isAI {
+				if !reAIActionHint.MatchString(content) {
 					return nil
 				}
 				capSet := map[model.Capability]bool{}

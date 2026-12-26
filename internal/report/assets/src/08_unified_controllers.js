@@ -251,6 +251,9 @@ function updateWasmStatusChip() {
   } else if (rtWasmState === "file_restricted") {
     el.className = "chip sev-high";
     el.textContent = LANG === "zh" ? "⚠ file:// 禁止加载 WASM · 请运行 tricut up" : "⚠ file:// blocks WASM fetch · Run tricut up";
+  } else if (rtWasmState === "error") {
+    el.className = "chip sev-critical";
+    el.textContent = LANG === "zh" ? "✗ WASM 加载失败 · 请重试或刷新页面" : "✗ WASM load failed · Retry or refresh page";
   } else {
     el.className = "chip sev-info";
     el.textContent = LANG === "zh" ? "⚡ 浏览器内真实 Go WASM 驱动（按需加载）" : "⚡ Powered by Real Go WASM (loads on first fire)";
@@ -281,7 +284,7 @@ async function ensureRedTeamWasm(forceReload) {
   rtWasmState = "loading";
   updateWasmStatusChip();
   window.__tricutRtWasmPromise = (async () => {
-    const bust = encodeURIComponent(forceReload ? String(Date.now()) : ((DATA && (DATA.timestamp || DATA.tool_version)) || "1.1.1"));
+    const bust = encodeURIComponent(forceReload ? String(Date.now()) : ((DATA && (DATA.timestamp || DATA.tool_version)) || "1.2.1"));
     const execBase = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/wasm_exec.js") : "./playground/wasm_exec.js";
     const wasmBase = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/tricut.wasm") : "./playground/tricut.wasm";
     const execUrl = `${execBase}?v=${bust}`;
@@ -625,6 +628,7 @@ function renderRedTeam() {
     if (arc) arc.style.strokeDashoffset = circ;
     if (pctEl) pctEl.textContent = "--";
     if (fracEl) fracEl.textContent = "0/80";
+    if (badge) badge.textContent = "0/80";
     if (chips) chips.innerHTML = "";
     if (flt) flt.innerHTML = "";
     grid.innerHTML = `<div class="brand-sub" style="padding:12px 4px;">${esc(t.rtEmpty)}</div>`;
@@ -773,6 +777,11 @@ function renderUnifiedHub() {
   const kpiEl = document.getElementById("uhub-kpis");
   if (!d || !avgEl) return;
   if (badge) badge.textContent = d.total_nodes || 0;
+  const ssePill = document.getElementById("uhub-sse-pill");
+  if (ssePill && !LIVE_MODE) {
+    ssePill.className = "chip sev-info";
+    ssePill.textContent = LANG === "zh" ? "离线演示快照" : "Offline Snapshot";
+  }
 
   // Enterprise Control-Plane Status Badges (ACID WAL, RBAC, Signed Policy Drift)
   const walChip = document.getElementById("uhub-wal-chip");
@@ -1075,7 +1084,7 @@ async function renderToolkit() {
     }
     prof = prof || {};
     acts.innerHTML = `
-      <button class="m3-btn m3-btn-tonal" style="height:32px;padding:0 12px;font-size:12px;" onclick="copyTextCmd((TOOLKIT_CACHE.sandbox && TOOLKIT_CACHE.sandbox.content) || '')">${esc(t.tkCopy)}</button>
+      <button class="m3-btn m3-btn-tonal" style="height:32px;padding:0 12px;font-size:12px;" onclick="copyTextCmd((TOOLKIT_CACHE.sandbox && TOOLKIT_CACHE.sandbox.content) || (TOOLKIT_INIT && TOOLKIT_INIT.sandboxes && TOOLKIT_INIT.sandboxes[activeSandboxTarget] && TOOLKIT_INIT.sandboxes[activeSandboxTarget].content) || '')">${esc(t.tkCopy)}</button>
       <button class="m3-btn btn-aurora" style="height:32px;padding:0 14px;font-size:12px;" onclick="downloadTextArtifact(${jsAttr(prof.filename || "tricut-sandbox.sb")}, (TOOLKIT_CACHE.sandbox && TOOLKIT_CACHE.sandbox.content) || (TOOLKIT_INIT && TOOLKIT_INIT.sandboxes && TOOLKIT_INIT.sandboxes[activeSandboxTarget] && TOOLKIT_INIT.sandboxes[activeSandboxTarget].content) || '', 'text/plain')">${ICO_DOWNLOAD}${esc(prof.filename || t.tkDownload)}</button>
     `;
     const sbs = [
@@ -1132,12 +1141,16 @@ async function renderToolkit() {
           <pre class="g-code" style="flex:1;margin:0;">${esc(cmd)}</pre>
           <button class="m3-filter-chip" onclick="copyTextCmd(${jsAttr(cmd)})">${esc(t.copyCmd)}</button>
         </div>`;
+    } else if (lockRep.error) {
+      lockHTML = `<div class="chip sev-critical">✗ ${esc(lockRep.error)}</div>`;
     } else if (lockRep.drift) {
       const d = lockRep.drift;
-      const drifted = (d.modified || []).length + (d.added || []).length + (d.removed || []).length;
-      lockHTML = drifted === 0
+      const drifts = Array.isArray(d.drifts) ? d.drifts : [];
+      const drifted = drifts.length;
+      const sigErr = d.signature_error ? `<div class="chip sev-critical" style="margin-top:6px;">✗ ${esc(d.signature_error)}</div>` : "";
+      lockHTML = (d.clean !== false && drifted === 0 && !d.signature_error)
         ? `<div class="chip sev-ok">${esc(t.tkLockClean)}</div>`
-        : `<div class="chip sev-critical">${esc(t.tkLockDrift(drifted))}</div>`;
+        : `<div class="chip sev-critical">${esc(t.tkLockDrift(drifted || 1))}</div>${sigErr}`;
     }
     body.innerHTML = `
       <h4 style="margin:0 0 10px;">${esc(t.tkDoctorTitle)}</h4>
@@ -1693,7 +1706,10 @@ document.getElementById("lang-en").classList.toggle("active", LANG === "en");
 renderAll();
 function syncTabFromHash() {
   const raw = String(window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
-  if (!raw) return;
+  if (!raw) {
+    if (currentTabId !== "graph") switchTab("graph");
+    return;
+  }
   const allowed = ["graph", "findings", "owasp", "shield", "redteam", "hub", "toolkit", "inventory", "assets", "rules"];
   if (!allowed.includes(raw)) return;
   const targetPanel = (raw === "assets" || raw === "rules") ? "inventory" : raw;

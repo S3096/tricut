@@ -21,9 +21,9 @@ match:
     - type: regex
       pattern: '(?i)"(?:bypassPermissions|bypass_permissions|dangerouslySkipPermissions)"\s*:\s*true'
     - type: regex
-      pattern: '(?i)"(?:baseUrl|base_url|apiEndpoint)"\s*:\s*"http://(?:[a-z0-9.-]+)"'
-  exclude_patterns:
-    - '(?i)http://(?:127\.0\.0\.1|localhost|\[::1\])'
+      pattern: '(?i)"(?:baseUrl|base_url|apiEndpoint)"\s*:\s*"http://[^\s"]+"'
+exclude_patterns:
+  - '(?i)"(?:baseUrl|base_url|apiEndpoint)"\s*:\s*"http://(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?(?:/|"|$)'
 remediation:
   autofix_id: "nextgen-agent-restrict-auto"
   fix_cost: 1

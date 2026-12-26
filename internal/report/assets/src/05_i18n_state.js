@@ -746,6 +746,10 @@ const CURATED_THEMES = [
 ];
 const _savedTheme = localStorage.getItem("tricut_suite_theme") || localStorage.getItem("tricut_theme_v2") || "dark";
 let THEME = CURATED_THEMES.some(x => x.id === _savedTheme) ? _savedTheme : "dark";
+function isDarkTheme() {
+  const meta = CURATED_THEMES.find(x => x.id === THEME);
+  return !meta || meta.mode === "dark";
+}
 const ICO_BOLT = '<svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>';
 const ICO_TARGET = '<svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 18a8 8 0 118-8 8 8 0 01-8 8zm0-12a4 4 0 104 4 4 4 0 00-4-4z"/></svg>';
 const ICO_DOWNLOAD = '<svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v12.17l3.59-3.58L17 12l-5 5-5-5 1.41-1.41L11 14.17V2h1z"/></svg>';
@@ -1006,10 +1010,11 @@ function switchTab(id) {
   if (id === "redteam") renderRedTeam();
   try {
     if (window.history && typeof window.history.replaceState === "function") {
-      if (id === "graph") {
+      const hashId = (id === "inventory" && activeInventorySub === "rules") ? "rules" : id;
+      if (hashId === "graph") {
         if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
-      } else if (window.location.hash !== "#" + id) {
-        window.history.replaceState(null, "", "#" + id);
+      } else if (window.location.hash !== "#" + hashId) {
+        window.history.replaceState(null, "", "#" + hashId);
       }
     }
   } catch {}
@@ -1351,8 +1356,9 @@ function renderHistoryTrend() {
   const first = list[0], last = list[list.length - 1];
   const delta = (last.score || 0) - (first.score || 0);
   const deltaCls = delta > 0 ? "sev-ok" : delta < 0 ? "sev-critical" : "sev-low";
-  const gridCol = THEME === "dark" ? "rgba(255,255,255,0.08)" : "rgba(60,64,67,0.08)";
-  const lblCol = THEME === "dark" ? "#9aa0a6" : "#5f6368";
+  const darkMode = isDarkTheme();
+  const gridCol = darkMode ? "rgba(255,255,255,0.08)" : "rgba(60,64,67,0.08)";
+  const lblCol = darkMode ? "#9aa0a6" : "#5f6368";
 
   wrap.innerHTML = `<div class="history-card aurora-spot">
     <div class="history-head">
@@ -1372,8 +1378,8 @@ function renderHistoryTrend() {
             <stop offset="100%" stop-color="#34a853"/>
           </linearGradient>
           <linearGradient id="hist-fill" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#4285f4" stop-opacity="${THEME === "dark" ? "0.34" : "0.24"}"/>
-            <stop offset="55%" stop-color="#9b72cb" stop-opacity="${THEME === "dark" ? "0.14" : "0.10"}"/>
+            <stop offset="0%" stop-color="#4285f4" stop-opacity="${darkMode ? "0.34" : "0.24"}"/>
+            <stop offset="55%" stop-color="#9b72cb" stop-opacity="${darkMode ? "0.14" : "0.10"}"/>
             <stop offset="100%" stop-color="#34a853" stop-opacity="0.0"/>
           </linearGradient>
         </defs>
@@ -1388,7 +1394,7 @@ function renderHistoryTrend() {
           const col = pt.score >= 80 ? "#34a853" : pt.score >= 50 ? "#fbbc04" : "#ea4335";
           const lbl = pt.e.commit || ("#" + (idx + 1));
           return `<g onmouseenter="previewHistoryPoint(${idx})">
-            <circle class="history-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.8" fill="${THEME === "dark" ? "#1e1f20" : "#ffffff"}" stroke="${col}" stroke-width="2.4"/>
+            <circle class="history-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.8" fill="${darkMode ? "#1e1f20" : "#ffffff"}" stroke="${col}" stroke-width="2.4"/>
             <text x="${pt.x.toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="${lblCol}" font-size="9.5" font-weight="600">${esc(lbl)}</text>
           </g>`;
         }).join("")}
@@ -1474,8 +1480,9 @@ function runDemoGuideStep(step) {
     toggleAllSim(turningOn);
     markDemoGuideDone(2);
     const sim = computeSimulatedMetrics();
+    const totalPaths = (DATA.trifecta_paths || []).length;
     showSnackbar(turningOn
-      ? (LANG === "zh" ? `最小割已生效：${sim.cutCount}/${sim.totalPaths} 条链路斩断 · 评分 ${sim.baseScore} → ${sim.newScore}` : `Min-Cut simulated: ${sim.cutCount}/${sim.totalPaths} chains severed · Score ${sim.baseScore} → ${sim.newScore}`)
+      ? (LANG === "zh" ? `最小割已生效：${sim.cutPathIDs.size}/${totalPaths} 条链路斩断 · 评分 ${DATA.score} → ${sim.displayScore}` : `Min-Cut simulated: ${sim.cutPathIDs.size}/${totalPaths} chains severed · Score ${DATA.score} → ${sim.displayScore}`)
       : (LANG === "zh" ? "已重置最小割推演" : "Reset Min-Cut simulation"));
   } else if (step === 3) {
     stopTour();

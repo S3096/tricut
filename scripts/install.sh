@@ -29,6 +29,9 @@ esac
 
 if [ "$VERSION" = "latest" ]; then
   VERSION="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | sed -En 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v?([^"]+)".*/\1/p' | head -n 1)"
+else
+  VERSION="${VERSION#v}"
+  VERSION="${VERSION#V}"
 fi
 if [ -z "$VERSION" ]; then
   echo "Failed to resolve latest release version for ${REPO}" >&2
@@ -44,7 +47,7 @@ echo "Downloading tricut v${VERSION} (${OS}/${ARCH})..."
 curl -fsSL "${BASE_URL}/${ARCHIVE}" -o "${TMP_DIR}/${ARCHIVE}"
 curl -fsSL "${BASE_URL}/checksums.txt" -o "${TMP_DIR}/checksums.txt"
 
-EXPECTED="$(grep " ${ARCHIVE}\$" "${TMP_DIR}/checksums.txt" | awk '{print $1}')"
+EXPECTED="$(awk -v a="$ARCHIVE" '$2 == a {print $1; exit}' "${TMP_DIR}/checksums.txt")"
 if [ -z "$EXPECTED" ]; then
   echo "Checksum entry missing for ${ARCHIVE}" >&2
   exit 1
@@ -70,8 +73,11 @@ case ":${PATH}:" in
     echo "Ready! Run 'tricut --help' from any directory."
     ;;
   *)
-    SHELL_RC="~/.zshrc"
-    [ -n "${BASH_VERSION:-}" ] && SHELL_RC="~/.bashrc"
+    case "$(basename "${SHELL:-}")" in
+      bash) SHELL_RC="~/.bashrc" ;;
+      zsh) SHELL_RC="~/.zshrc" ;;
+      *) SHELL_RC="~/.profile" ;;
+    esac
     echo ""
     echo "NOTE: ${INSTALL_DIR} is not currently in your PATH."
     echo "Run the following so 'tricut' works in every terminal:"

@@ -2,6 +2,32 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [1.2.1] — Full-Stack Security Hardening, Streaming SSE, Web UI & Cross-Platform Bug-Fix Release
+
+### Security & Runtime Fixes
+- **Fail-Closed JSON-RPC & Streaming HTTP/SSE Proxy (`internal/proxy/`, `internal/llmproxy/`, `internal/netutil/`)**:
+  - Stripped UTF-8 BOMs and enforced fail-closed blocking on malformed JSON-RPC single frames and batch arrays (`[...]`) in `ModeStrict` across MCP stdio, HTTP/SSE, LLM, and A2A proxies.
+  - Replaced whole-body `io.ReadAll` SSE buffering and 30s total timeouts with true incremental streaming (`NewStreamingHTTPClient` + `streamSSEPayload` with `http.Flusher`), bounded request/response sizes (413 / 502), and scrubbed upstream HTTP response headers via `SecretBroker`.
+  - Locked down in-band `tricut/setIntent` and `X-Tricut-Intent` (disabled by default via `AllowInBandIntentUpdate`, never forwards upstream, and blocks clearing pinned intent).
+  - Hardened `SecretBroker` URL host verification via `net/url.Parse` (`u.Hostname()`) to defeat `https://allowed@evil.invalid` userinfo spoofing and IPv6 host tricks.
+  - Hardened `--policy-file` workspace confinement against single/double URL-encoded traversal (`%2e%2e`, `%252e%252e`) and `~user/...` tilde paths; removed the 128-char hex cap in `TRICUT-RT-014` so >64-byte hex-encoded PEM keys are caught.
+- **Control Plane, Hub, SSRF & Audit Ledger Integrity (`internal/server/`, `internal/hub/`, `internal/analyzer/llmjudge/`, `internal/analyzer/mcpschema/`)**:
+  - Serialized embedded LLM/A2A gateway restarts (`gwLifecycleMu`) to eliminate port/listener leaks, guarded browser writes to `/api/hub/*` with DNS-rebinding + `application/json` + CSRF checks, fixed `Origin` loopback validation (`[::1]`, `http://localhost`), and prevented `TRICUT_LLM_API_KEY` exfiltration on user-overridden LLM endpoints.
+  - Added DNS-resolving `DialContext` + `CheckRedirect` SSRF blocking for cloud metadata (`169.254.0.0/16`, `100.64.0.0/10`, `fd00:ec2::254`, link-local) in live MCP probe and LLM judge clients.
+  - Fixed SHA-256 audit hash-chain TOCTOU forks and verified full un-truncated ledger history in `getChainStatus`.
+  - Fixed `redteam.Inspect` UTF-8 truncation, 1 MiB buffer sizing, server-to-client verdict derivation, and `ModeAudit` event preservation.
+
+### Static Engine, Adapters, Autofixers & Precision Fixes
+- **Adapters & Determinism (`internal/adapter/`, `internal/discovery/`, `internal/remediate/`, `internal/analyzer/`)**:
+  - Deduplicated macOS/Windows case-insensitive Zed paths via `os.SameFile`, preserved syntax warnings on malformed JSONC/unclosed `/*`, eliminated multi-repo ID collisions, fixed `https://localhost.evil.com` spoofing in `InferMCPCapabilities`, and sorted discovery output before deduplication.
+  - Hardened `remediate` snapshots with random hex suffixes, JSONC/BOM-safe `mutateJSON`, CRLF/comment-safe `dotenv-redact-secrets`, AST-based `browser-enforce-isolated`, and `cc-switch`/`hermes` support in `nextgen-agent-restrict-auto`.
+  - Fixed Windows `\` path matching in WASM/Linux virtual scans, BOM stripping in JSONPath evaluator, and false positives across `AGENT-016`, `MCP-003`, `CVE-2026-21852`, `CICD-002`, `MCP-008`, OAuth TS unions, Dockerfile/comment auth checks, and placeholder PEM blocks.
+
+### Web Command Center, WASM Playground, Security Radar & Packaging Fixes
+- **Command Center UI (`internal/report/assets/src/*`)**: Fixed Demo Tour Step 2 (`undefined/undefined`), Heatmap clicks (`selectToolkitTab`), `exportExecutiveBrief()` (`COMPLIANCE_DATA`), Esc/shortcuts (`1`–`8`), Lockfile Drift schema mapping, Sandbox copy fallback, `.sev-info` & 6-theme CSS tokens, and mobile sidebar labels.
+- **WASM Playground & 50-Repo Security Radar (`docs/playground/`, `scripts/build_radar.mjs`, `scripts/radar-template.html`)**: Eliminated DOM XSS in copy/onclick handlers, fixed `build_radar.mjs` CLI flags (`--format json`) and zero-repo abort guard, fixed Radar CLI/SARIF repro commands and KPI #4 (`has_trifecta`) filter, preserved cross-site theme & `?lang=` state, and added WASM cache-busting & localized retry UX.
+- **Packaging, VS Code & GitHub Action (`packaging/npm/`, `scripts/install.sh`, `editors/vscode/`, `action.yml`)**: Fixed Windows PowerShell `Expand-Archive` argument quoting in `npx tricut`, switched VS Code terminals to `shellPath` + `shellArgs` (fixes Windows PowerShell launch), matched CodeLens by full normalized path, stripped leading `v` in `TRICUT_VERSION`, hardened `install.sh` checksum & shell RC detection, and fixed `action.yml` `verify-lock` condition.
+
 ## [1.2.0] — Interactive Go-WASM Red-Team Sandbox, Zed & Continue.dev Adapters, and Flagship UX Polish
 
 ### Added

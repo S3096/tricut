@@ -139,7 +139,46 @@ func ProbeHTTP(ctx context.Context, endpoint string, timeout time.Duration) (Liv
 	if timeout <= 0 {
 		timeout = 8 * time.Second
 	}
-	client := &http.Client{Timeout: timeout}
+	dialer := &net.Dialer{Timeout: timeout}
+	client := &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+				host, port, err := net.SplitHostPort(addr)
+				if err != nil {
+					return nil, err
+				}
+				if isBlockedMetadataHost(host) {
+					return nil, fmt.Errorf("blocked SSRF metadata host %q", host)
+				}
+				ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+				if err != nil {
+					return nil, err
+				}
+				for _, ipAddr := range ips {
+					if isBlockedMetadataIP(ipAddr.IP) {
+						return nil, fmt.Errorf("blocked SSRF metadata IP %s for %q", ipAddr.IP, host)
+					}
+				}
+				if len(ips) == 0 {
+					return nil, fmt.Errorf("no IP resolved for %q", host)
+				}
+				return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
+			},
+		},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 3 {
+				return fmt.Errorf("stopped after 3 redirects")
+			}
+			if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+				return fmt.Errorf("blocked redirect to non-HTTP scheme %q", req.URL.Scheme)
+			}
+			if isBlockedMetadataHost(req.URL.Hostname()) {
+				return fmt.Errorf("blocked redirect to SSRF metadata host %q", req.URL.Hostname())
+			}
+			return nil
+		},
+	}
 
 	var sessionID string
 	callRPC := func(id int, method string, params any) (json.RawMessage, error) {
@@ -552,6 +591,25 @@ func extractJSONRPCResult(raw []byte) (json.RawMessage, error) {
 	return env.Result, nil
 }
 
+func isBlockedMetadataIP(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+		return true
+	}
+	if v4 := ip.To4(); v4 != nil {
+		// Block 169.254.0.0/16 (AWS/GCP/Azure/ECS 169.254.170.2) and 100.64.0.0/10 (Alibaba 100.100.100.200).
+		if v4[0] == 169 && v4[1] == 254 {
+			return true
+		}
+		if v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127 {
+			return true
+		}
+	}
+	return ip.Equal(net.ParseIP("fd00:ec2::254"))
+}
+
 func isBlockedMetadataHost(host string) bool {
 	h := strings.ToLower(strings.TrimSpace(host))
 	if h == "metadata.google.internal" || h == "metadata.goog" {
@@ -561,10 +619,7 @@ func isBlockedMetadataHost(host string) bool {
 	if ip == nil {
 		return false
 	}
-	if ip.Equal(net.ParseIP("169.254.169.254")) || ip.Equal(net.ParseIP("100.100.100.200")) || ip.Equal(net.ParseIP("fd00:ec2::254")) {
-		return true
-	}
-	return false
+	return isBlockedMetadataIP(ip)
 }
 
 func sha256Hex(b []byte) string {

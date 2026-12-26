@@ -1,6 +1,7 @@
 package llmproxy
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -21,11 +22,23 @@ var (
 )
 
 func looksLikeA2ARequest(raw []byte) bool {
+	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF}))
+	if len(trimmed) > 0 && trimmed[0] == '[' {
+		var elems []json.RawMessage
+		if err := json.Unmarshal(trimmed, &elems); err == nil {
+			for _, elem := range elems {
+				if looksLikeA2ARequest(elem) {
+					return true
+				}
+			}
+		}
+		return false
+	}
 	var probe struct {
 		JSONRPC string `json:"jsonrpc"`
 		Method  string `json:"method"`
 	}
-	if err := json.Unmarshal(raw, &probe); err != nil {
+	if err := json.Unmarshal(trimmed, &probe); err != nil {
 		return false
 	}
 	m := strings.ToLower(strings.TrimSpace(probe.Method))
@@ -36,6 +49,46 @@ func looksLikeA2ARequest(raw []byte) bool {
 // to prevent transitive privilege escalation, unauthenticated privileged delegation,
 // and cross-agent prompt injection (OWASP ASI07 / ASI01).
 func (e *Engine) InspectA2ARequest(headers http.Header, raw []byte) InspectionOutcome {
+	raw = bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) > 0 && trimmed[0] == '[' {
+		var elems []json.RawMessage
+		if err := json.Unmarshal(trimmed, &elems); err != nil {
+			if e.cfg.Mode == proxy.ModeAudit {
+				e.recordAudit("agent->agent", "a2a/batch", "a2a-delegation", "audit", "TRICUT-A2A-RT-001", "malformed A2A JSON-RPC batch array observed in audit mode")
+				return InspectionOutcome{Allowed: true, RuleID: "TRICUT-A2A-RT-001", Reason: "malformed A2A JSON-RPC batch array observed in audit mode", Body: raw}
+			}
+			errResp, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32009, "message": "[Tricut A2A Firewall TRICUT-A2A-RT-001] blocked malformed A2A JSON-RPC batch array"}})
+			e.recordAudit("agent->agent", "a2a/batch", "a2a-delegation", "block", "TRICUT-A2A-RT-001", "blocked malformed A2A JSON-RPC batch array")
+			return InspectionOutcome{Allowed: false, StatusCode: http.StatusOK, RuleID: "TRICUT-A2A-RT-001", Reason: "blocked malformed A2A JSON-RPC batch array", Body: errResp}
+		}
+		outElems := make([]json.RawMessage, 0, len(elems))
+		anyMod := false
+		var firstRule, firstReason string
+		var allLabels []string
+		for _, elem := range elems {
+			sub := e.InspectA2ARequest(headers, elem)
+			if !sub.Allowed {
+				return sub
+			}
+			if sub.Modified {
+				anyMod = true
+			}
+			if firstRule == "" && sub.RuleID != "" {
+				firstRule = sub.RuleID
+				firstReason = sub.Reason
+			}
+			allLabels = append(allLabels, sub.RedactedLabels...)
+			outElems = append(outElems, json.RawMessage(sub.Body))
+		}
+		if anyMod {
+			if joined, err := json.Marshal(outElems); err == nil {
+				return InspectionOutcome{Allowed: true, Modified: true, RuleID: firstRule, Reason: firstReason, Body: joined, RedactedLabels: allLabels}
+			}
+		}
+		return InspectionOutcome{Allowed: true, RuleID: firstRule, Reason: firstReason, Body: raw, RedactedLabels: allLabels}
+	}
+
 	e.mu.Lock()
 	e.stats.TotalRequests++
 	e.mu.Unlock()
@@ -45,8 +98,14 @@ func (e *Engine) InspectA2ARequest(headers http.Header, raw []byte) InspectionOu
 		Method  string         `json:"method"`
 		Params  map[string]any `json:"params"`
 	}
-	if err := json.Unmarshal(raw, &rpc); err != nil {
-		return InspectionOutcome{Allowed: true, Body: raw}
+	if err := json.Unmarshal(trimmed, &rpc); err != nil {
+		if e.cfg.Mode == proxy.ModeAudit {
+			e.recordAudit("agent->agent", "a2a/parse", "a2a-delegation", "audit", "TRICUT-A2A-RT-001", "malformed A2A JSON-RPC frame observed in audit mode")
+			return InspectionOutcome{Allowed: true, RuleID: "TRICUT-A2A-RT-001", Reason: "malformed A2A JSON-RPC frame observed in audit mode", Body: raw}
+		}
+		errResp, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32009, "message": "[Tricut A2A Firewall TRICUT-A2A-RT-001] blocked malformed A2A JSON-RPC frame"}})
+		e.recordAudit("agent->agent", "a2a/parse", "a2a-delegation", "block", "TRICUT-A2A-RT-001", "blocked malformed A2A JSON-RPC frame")
+		return InspectionOutcome{Allowed: false, StatusCode: http.StatusOK, RuleID: "TRICUT-A2A-RT-001", Reason: "blocked malformed A2A JSON-RPC frame", Body: errResp}
 	}
 
 	paramsBytes, _ := json.Marshal(rpc.Params)
@@ -91,13 +150,17 @@ func (e *Engine) InspectA2ARequest(headers http.Header, raw []byte) InspectionOu
 	if ruleID == "" {
 		// Redact accidental secret/PII leakage across agent boundaries too!
 		redacted, labels, _ := proxy.RedactResponseValue(rpc.Params)
-		if len(labels) > 0 && e.cfg.Mode != proxy.ModeAudit {
+		if len(labels) > 0 {
+			redactReason := fmt.Sprintf("redacted secrets [%s] before cross-agent A2A delegation", strings.Join(labels, ", "))
+			if e.cfg.Mode == proxy.ModeAudit {
+				e.recordAudit("agent->agent", rpc.Method, "a2a-delegation", "audit", "TRICUT-A2A-RT-002", redactReason)
+				return InspectionOutcome{Allowed: true, RuleID: "TRICUT-A2A-RT-002", Reason: redactReason, Body: raw, RedactedLabels: labels}
+			}
 			rpc.Params, _ = redacted.(map[string]any)
 			out, err := json.Marshal(rpc)
 			if err == nil {
-				e.recordAudit("agent->agent", rpc.Method, "a2a-delegation", "redact", "TRICUT-A2A-RT-002",
-					fmt.Sprintf("redacted secrets [%s] before cross-agent A2A delegation", strings.Join(labels, ", ")))
-				return InspectionOutcome{Allowed: true, Modified: true, RuleID: "TRICUT-A2A-RT-002", Body: out, RedactedLabels: labels}
+				e.recordAudit("agent->agent", rpc.Method, "a2a-delegation", "redact", "TRICUT-A2A-RT-002", redactReason)
+				return InspectionOutcome{Allowed: true, Modified: true, RuleID: "TRICUT-A2A-RT-002", Reason: redactReason, Body: out, RedactedLabels: labels}
 			}
 		}
 		e.recordAudit("agent->agent", rpc.Method, "a2a-delegation", "allow", "", "")

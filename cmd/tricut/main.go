@@ -41,7 +41,8 @@ Cline, Roo Code, Trae, Kiro, MCP servers, Skills, Git Hooks, Docker containers, 
 and AI workflows; detects 2025-2026 CVEs & OWASP Agentic Top 10 (ASI01-ASI10); builds a 5-tier
 Capability Attack Graph to expose cross-tool Lethal Trifecta chains; and solves for the Minimum-Cut
 hardening plan with cryptographic lockfiles, rollback-safe autofix, and a bilingual Google M3 console.`,
-		SilenceUsage: true,
+		SilenceUsage:  true,
+		SilenceErrors: true,
 	}
 
 	root.PersistentFlags().StringVar(&globalLangFlag, "lang", "", "Output & default UI language: en | zh (default: en; also reads TRICUT_LANG)")

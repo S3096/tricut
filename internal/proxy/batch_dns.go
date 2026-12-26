@@ -59,7 +59,11 @@ func exceedsJSONDepth(raw []byte, limit int) bool {
 func (p *PolicyEngine) inspectClientBatch(raw []byte) (bool, []byte) {
 	var elems []json.RawMessage
 	if err := json.Unmarshal(raw, &elems); err != nil {
-		return true, nil
+		if p.cfg.Mode == ModeAudit {
+			p.log(AuditEvent{Direction: "client->server", Method: "jsonrpc/batch", Tool: "mcp-batch", Action: "audit", RuleID: "TRICUT-RT-012", Reason: "malformed JSON-RPC batch array observed in audit mode"})
+			return true, nil
+		}
+		return p.blockBatchPayload("TRICUT-RT-012", "blocked malformed JSON-RPC batch array (fail-closed parser differential defense)")
 	}
 	if len(elems) > maxJSONRPCBatchSize {
 		reason := fmt.Sprintf("blocked oversized JSON-RPC batch bomb (%d > %d items)", len(elems), maxJSONRPCBatchSize)

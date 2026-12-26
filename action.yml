@@ -88,7 +88,7 @@ runs:
         fi
 
     - name: Verify Lockfile (Optional)
-      if: inputs.verify-lock != ''
+      if: ${{ !cancelled() && inputs.verify-lock != '' }}
       shell: bash
       env:
         RUNNER_OS_NAME: ${{ runner.os }}

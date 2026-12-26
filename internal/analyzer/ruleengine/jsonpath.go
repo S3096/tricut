@@ -24,12 +24,13 @@ func evalJSONPath(rawJSON string, expr string) ([]any, bool) {
 }
 
 func parseJSONRoot(rawJSON string) (any, bool) {
-	trimmed := strings.TrimSpace(rawJSON)
+	noBOM := strings.TrimPrefix(rawJSON, "\xef\xbb\xbf")
+	trimmed := strings.TrimSpace(noBOM)
 	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[' && !strings.HasPrefix(trimmed, "//") && !strings.HasPrefix(trimmed, "/*")) {
 		return nil, false
 	}
 	var root any
-	if err := json.Unmarshal([]byte(adapter.StripJSONC(rawJSON)), &root); err != nil {
+	if err := json.Unmarshal([]byte(adapter.StripJSONC(noBOM)), &root); err != nil {
 		return nil, false
 	}
 	return root, true

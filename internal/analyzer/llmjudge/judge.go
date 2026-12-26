@@ -6,12 +6,94 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/S3096/tricut/internal/model"
 )
+
+// ValidateEndpointURL enforces http/https schemes and blocks cloud metadata SSRF targets.
+func ValidateEndpointURL(rawURL string) error {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("endpoint must be a valid http:// or https:// URL")
+	}
+	if isBlockedMetadataEndpoint(u.Hostname()) {
+		return fmt.Errorf("blocked cloud metadata SSRF host %q", u.Hostname())
+	}
+	return nil
+}
+
+func isBlockedMetadataEndpoint(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h == "metadata.google.internal" || h == "metadata.goog" {
+		return true
+	}
+	if ip := net.ParseIP(h); ip != nil {
+		return isBlockedMetadataIP(ip)
+	}
+	return false
+}
+
+func isBlockedMetadataIP(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+		return true
+	}
+	if v4 := ip.To4(); v4 != nil {
+		// 169.254.0.0/16 (AWS/GCP/Azure/ECS metadata) and 100.64.0.0/10 (Alibaba 100.100.100.200)
+		if v4[0] == 169 && v4[1] == 254 {
+			return true
+		}
+		if v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127 {
+			return true
+		}
+	}
+	return ip.Equal(net.ParseIP("fd00:ec2::254"))
+}
+
+func newSSRFProtectedClient(timeout time.Duration) *http.Client {
+	dialer := &net.Dialer{Timeout: timeout}
+	tr := &http.Transport{
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			if isBlockedMetadataEndpoint(host) {
+				return nil, fmt.Errorf("blocked SSRF metadata host %q", host)
+			}
+			ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+			if err != nil {
+				return nil, err
+			}
+			for _, ipAddr := range ips {
+				if isBlockedMetadataIP(ipAddr.IP) {
+					return nil, fmt.Errorf("blocked SSRF resolved metadata IP %s for %q", ipAddr.IP, host)
+				}
+			}
+			if len(ips) == 0 {
+				return nil, fmt.Errorf("no IP resolved for %q", host)
+			}
+			return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
+		},
+	}
+	return &http.Client{
+		Timeout:   timeout,
+		Transport: tr,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 3 {
+				return fmt.Errorf("stopped after 3 redirects")
+			}
+			return ValidateEndpointURL(req.URL.String())
+		},
+	}
+}
 
 // Options configures the optional opt-in LLM semantic security judge.
 // Disabled by default so Tricut remains 100% offline & zero-network unless explicitly enabled.
@@ -233,14 +315,15 @@ func ReviewFinding(ctx context.Context, opts Options, f model.Finding, snippet s
 			},
 		}
 		payload, _ := json.Marshal(reqBody)
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
-		if err == nil {
-			req.Header.Set("Content-Type", "application/json")
-			if strings.TrimSpace(opts.APIKey) != "" {
-				req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(opts.APIKey))
-			}
-			client := &http.Client{Timeout: timeout}
-			if resp, err := client.Do(req); err == nil {
+		if ValidateEndpointURL(endpoint) == nil {
+			req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+			if err == nil {
+				req.Header.Set("Content-Type", "application/json")
+				if strings.TrimSpace(opts.APIKey) != "" {
+					req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(opts.APIKey))
+				}
+				client := newSSRFProtectedClient(timeout)
+				if resp, err := client.Do(req); err == nil {
 				defer resp.Body.Close()
 				if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 					if raw, err := io.ReadAll(io.LimitReader(resp.Body, 256*1024)); err == nil {
@@ -266,6 +349,7 @@ func ReviewFinding(ctx context.Context, opts Options, f model.Finding, snippet s
 				}
 			}
 		}
+	}
 	}
 
 	// Deterministic offline semantic triage fallback when no Ollama / OpenAI endpoint is running.

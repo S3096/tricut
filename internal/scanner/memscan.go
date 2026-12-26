@@ -62,7 +62,7 @@ func RunInMemory(files []VirtualFile) (model.ScanResult, error) {
 	}
 
 	for _, vf := range files {
-		p := strings.TrimSpace(filepath.ToSlash(vf.Path))
+		p := strings.TrimSpace(filepath.ToSlash(strings.ReplaceAll(vf.Path, `\`, "/")))
 		if p == "" || strings.TrimSpace(vf.Content) == "" {
 			continue
 		}

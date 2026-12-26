@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -116,16 +118,27 @@ func InferMCPCapabilities(name string, cfg map[string]any) ([]model.Capability, 
 		}
 	}
 	if urlStr, ok := cfg["url"].(string); ok && urlStr != "" {
-		u := strings.ToLower(urlStr)
+		u := strings.ToLower(strings.TrimSpace(urlStr))
 		tokens = append(tokens, u)
-		if !strings.Contains(u, "127.0.0.1") && !strings.Contains(u, "localhost") {
+		isLoopback := false
+		if parsed, err := url.Parse(u); err == nil && parsed.Hostname() != "" {
+			h := strings.ToLower(parsed.Hostname())
+			if h == "localhost" {
+				isLoopback = true
+			} else if ip := net.ParseIP(h); ip != nil && ip.IsLoopback() {
+				isLoopback = true
+			}
+		}
+		if !isLoopback {
 			trust = model.TrustRemote
 			capSet[model.CapUntrustedInput] = true
 			capSet[model.CapExfiltration] = true
 		}
 	}
+	privateFromOther := false
 	if envMap, ok := cfg["env"].(map[string]any); ok && len(envMap) > 0 {
 		capSet[model.CapPrivateData] = true
+		privateFromOther = true
 	}
 
 	joined := strings.Join(tokens, " ")
@@ -150,7 +163,9 @@ func InferMCPCapabilities(name string, cfg map[string]any) ([]model.Capability, 
 	for _, kw := range privateKeywords {
 		if strings.Contains(joined, kw) {
 			capSet[model.CapPrivateData] = true
-			break
+			if kw != "filesystem" && kw != "file" && kw != "fs" {
+				privateFromOther = true
+			}
 		}
 	}
 
@@ -178,6 +193,7 @@ func InferMCPCapabilities(name string, cfg map[string]any) ([]model.Capability, 
 		capSet[model.CapCodeExec] = true
 		capSet[model.CapPrivateData] = true
 		capSet[model.CapExfiltration] = true
+		privateFromOther = true
 	} else {
 		for _, kw := range execKeywords {
 			if strings.Contains(joined, kw) {
@@ -185,6 +201,7 @@ func InferMCPCapabilities(name string, cfg map[string]any) ([]model.Capability, 
 				if kw == "shell" || kw == "bash" || kw == "terminal" || kw == "desktop-commander" {
 					capSet[model.CapPrivateData] = true
 					capSet[model.CapExfiltration] = true
+					privateFromOther = true
 				}
 				break
 			}
@@ -217,7 +234,7 @@ func InferMCPCapabilities(name string, cfg map[string]any) ([]model.Capability, 
 		}
 		if hasBroadPath {
 			capSet[model.CapPrivateData] = true
-		} else {
+		} else if !privateFromOther {
 			delete(capSet, model.CapPrivateData)
 		}
 	}
@@ -278,7 +295,8 @@ func isBroadHostPath(raw string) bool {
 	lower := strings.ToLower(norm)
 	if norm == "/" || norm == "~" || norm == "$HOME" || strings.HasPrefix(norm, "~/") ||
 		strings.HasPrefix(lower, "/users") || strings.HasPrefix(lower, "/home") ||
-		strings.HasPrefix(lower, "/etc") || strings.HasPrefix(lower, "/mnt/c/users") ||
+		strings.HasPrefix(lower, "/root") || strings.HasPrefix(lower, "/etc") ||
+		strings.HasPrefix(lower, "/mnt/c/users") || strings.Contains(norm, "..") ||
 		strings.HasPrefix(lower, "%userprofile%") || strings.HasPrefix(lower, "%appdata%") ||
 		strings.HasPrefix(lower, "%localappdata%") {
 		return true

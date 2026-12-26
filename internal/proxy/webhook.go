@@ -8,10 +8,24 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/S3096/tricut/internal/netutil"
 )
+
+var (
+	defaultWebhookClientOnce sync.Once
+	defaultWebhookClient     *http.Client
+)
+
+func sharedWebhookClient() *http.Client {
+	defaultWebhookClientOnce.Do(func() {
+		defaultWebhookClient = netutil.NewHTTPClient(10 * time.Second)
+		defaultWebhookClient.Timeout = 0 // per-request context enforces exact timeout
+	})
+	return defaultWebhookClient
+}
 
 // WebhookFormat controls the payload schema dispatched to external SOC / enterprise IM webhooks.
 type WebhookFormat string
@@ -211,7 +225,7 @@ func SendWebhook(ctx context.Context, cfg WebhookConfig, ev AuditEvent) error {
 
 	client := cfg.Client
 	if client == nil {
-		client = netutil.NewHTTPClient(timeout)
+		client = sharedWebhookClient()
 	}
 	resp, err := client.Do(req)
 	if err != nil {

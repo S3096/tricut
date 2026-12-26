@@ -80,8 +80,9 @@ func EvaluateIntentAlignment(userIntent, toolName, argStr string) (ruleID, reaso
 
 func truncateIntent(s string) string {
 	s = strings.TrimSpace(s)
-	if len(s) > 72 {
-		return s[:69] + "..."
+	runes := []rune(s)
+	if len(runes) > 72 {
+		return string(runes[:69]) + "..."
 	}
 	return s
 }

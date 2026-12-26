@@ -8,7 +8,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -96,8 +98,8 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 		copy(cp, memApprovals)
 		return cp
 	}
-	getEvents := func() []proxy.AuditEvent {
-		evs := readProxyEvents(proxyLog, 200)
+	getAllEvents := func() []proxy.AuditEvent {
+		evs := readProxyEvents(proxyLog, 0)
 		memApprovalsMu.Lock()
 		if len(memEvents) > 0 {
 			evs = append(evs, memEvents...)
@@ -105,8 +107,15 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 		memApprovalsMu.Unlock()
 		return evs
 	}
-	getChainStatus := func(evs []proxy.AuditEvent) proxy.ChainStatus {
-		return proxy.VerifyAuditChainEvents(evs)
+	getEvents := func() []proxy.AuditEvent {
+		all := getAllEvents()
+		if len(all) > 200 {
+			return all[len(all)-200:]
+		}
+		return all
+	}
+	getChainStatus := func(_ []proxy.AuditEvent) proxy.ChainStatus {
+		return proxy.VerifyAuditChainEvents(getAllEvents())
 	}
 
 	res, err := scanner.Run(activeOpts)
@@ -117,23 +126,21 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 
 	var unified *unifiedController
 	appendUnifiedEvent := func(node string, ev proxy.AuditEvent) {
-		existing := getEvents()
-		prevHash := proxy.GenesisHash
-		if len(existing) > 0 && existing[len(existing)-1].EntryHash != "" {
-			prevHash = existing[len(existing)-1].EntryHash
-		}
 		if ev.Timestamp.IsZero() {
 			ev.Timestamp = time.Now().UTC()
 		}
-		if ev.EntryHash == "" {
-			ev.PrevHash = prevHash
-			ev.EntryHash = proxy.ComputeEventHash(prevHash, ev)
-		}
+		// Hold memApprovalsMu across prevHash lookup, hash chaining, and append to eliminate TOCTOU forks
+		// and always re-chain incoming events (e.g. gateway events) onto the unified ledger head.
 		memApprovalsMu.Lock()
-		memEvents = append(memEvents, ev)
-		if len(memEvents) > 200 {
-			memEvents = memEvents[len(memEvents)-200:]
+		prevHash := proxy.GenesisHash
+		if len(memEvents) > 0 && memEvents[len(memEvents)-1].EntryHash != "" {
+			prevHash = memEvents[len(memEvents)-1].EntryHash
+		} else if diskEvs := readProxyEvents(proxyLog, 0); len(diskEvs) > 0 && diskEvs[len(diskEvs)-1].EntryHash != "" {
+			prevHash = diskEvs[len(diskEvs)-1].EntryHash
 		}
+		ev.PrevHash = prevHash
+		ev.EntryHash = proxy.ComputeEventHash(prevHash, ev)
+		memEvents = append(memEvents, ev)
 		memApprovalsMu.Unlock()
 		if unified != nil && unified.hubStore != nil {
 			_ = unified.hubStore.AddEvent(hub.FleetEvent{Node: node, Event: ev})
@@ -163,8 +170,8 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 			http.Error(w, "forbidden: invalid CSRF token", http.StatusForbidden)
 			return false
 		}
-		if origin := r.Header.Get("Origin"); origin != "" {
-			if !strings.HasPrefix(origin, "http://127.0.0.1:") && !strings.HasPrefix(origin, "http://localhost:") {
+		if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+			if !isLoopbackOrigin(origin) {
 				http.Error(w, "forbidden: non-loopback origin", http.StatusForbidden)
 				return false
 			}
@@ -398,11 +405,6 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 		if req.Decision == proxy.DecisionDeny {
 			act = "block"
 		}
-		existing := getEvents()
-		prevHash := proxy.GenesisHash
-		if len(existing) > 0 && existing[len(existing)-1].EntryHash != "" {
-			prevHash = existing[len(existing)-1].EntryHash
-		}
 		newEv := proxy.AuditEvent{
 			Timestamp: time.Now().UTC(),
 			Direction: "client->server",
@@ -412,12 +414,8 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 			RuleID:    updated.RuleID,
 			Reason:    fmt.Sprintf("HITL operator verdict (%s): %s", req.Decision, updated.Reason),
 			Policy:    proxy.ModeApprove,
-			PrevHash:  prevHash,
 		}
-		newEv.EntryHash = proxy.ComputeEventHash(prevHash, newEv)
-		memApprovalsMu.Lock()
-		memEvents = append(memEvents, newEv)
-		memApprovalsMu.Unlock()
+		appendUnifiedEvent("workstation", newEv)
 
 		evsNow := getEvents()
 		writeJSON(w, map[string]any{
@@ -602,10 +600,23 @@ func readProxyEvents(logPath string, maxEvents int) []proxy.AuditEvent {
 			all = append(all, ev)
 		}
 	}
-	if len(all) > maxEvents {
+	if maxEvents > 0 && len(all) > maxEvents {
 		all = all[len(all)-maxEvents:]
 	}
 	return all
+}
+
+func isLoopbackOrigin(origin string) bool {
+	u, err := url.Parse(origin)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return false
+	}
+	h := strings.ToLower(strings.TrimSpace(u.Hostname()))
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }
 
 func generateToken() string {

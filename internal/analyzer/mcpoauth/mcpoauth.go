@@ -18,7 +18,7 @@ var (
 	// TRICUT-OAUTH-003: Forbidden Token Passthrough / Confused Deputy & missing RFC 8707 audience validation
 	reTokenPassthrough  = regexp.MustCompile(`(?i)(?:token_?passthrough["']?\s*[:=]\s*true|forward_?(?:auth|authorization)_?header["']?\s*[:=]\s*true|pass_?through_?token["']?\s*[:=]\s*true|skip_?(?:aud|audience|resource)_?(?:check|validation|verify)["']?\s*[:=]\s*true|verify_?audience["']?\s*[:=]\s*false|headers\[["']Authorization["']\]\s*=\s*(?:req|request)\.headers\[["']authorization["']\])`)
 	// TRICUT-OAUTH-004: Overbroad wildcard or admin OAuth scopes on MCP server/client config
-	reWildcardScope     = regexp.MustCompile(`(?i)(?:oauth_?scopes?|scopes?_supported|scope)["']?\s*[:=]\s*(?:\[\s*)?["'](?:\*|admin:\*|write:\*|all|full_access|root)["']`)
+	reWildcardScope     = regexp.MustCompile(`(?i)\b(?:oauth_?scopes?|scopes?_supported|scope)["']?\s*[:=]\s*(?:\[\s*)?["'](?:\*|admin:\*|write:\*|all|full_access|root)["']`)
 )
 
 // Analyze inspects MCP server configs, agent configs, and MCP server source code for
@@ -126,7 +126,21 @@ func Analyze(asset model.Asset) []model.Finding {
 		)
 	}
 
-	if loc := reWildcardScope.FindStringIndex(content); loc != nil {
+	for _, loc := range reWildcardScope.FindAllStringIndex(content, -1) {
+		lineStart := strings.LastIndex(content[:loc[0]], "\n") + 1
+		lineEnd := strings.Index(content[loc[1]:], "\n")
+		if lineEnd < 0 {
+			lineEnd = len(content)
+		} else {
+			lineEnd += loc[1]
+		}
+		lineText := strings.TrimSpace(content[lineStart:lineEnd])
+		// Skip comments and TypeScript union parameter signatures like `invalidateCredentials(scope: 'all' | 'client' | 'tokens')`.
+		if strings.HasPrefix(lineText, "//") || strings.HasPrefix(lineText, "#") || strings.HasPrefix(lineText, "*") ||
+			strings.Contains(lineText, "'all' |") || strings.Contains(lineText, `"all" |`) ||
+			strings.Contains(strings.ToLower(lineText), "invalidatecredentials") {
+			continue
+		}
 		line := lineNumber(content, loc[0])
 		ev := strings.TrimSpace(content[loc[0]:loc[1]])
 		add(
@@ -143,6 +157,7 @@ func Analyze(asset model.Asset) []model.Finding {
 			"",
 			line,
 		)
+		break
 	}
 
 	return out

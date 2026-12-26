@@ -56,10 +56,11 @@ func prettyJSONOrRaw(raw []byte) string {
 
 func truncateSnippet(s string, max int) string {
 	s = strings.TrimSpace(s)
-	if len(s) <= max {
+	runes := []rune(s)
+	if len(runes) <= max {
 		return s
 	}
-	return s[:max] + "…"
+	return string(runes[:max]) + "…"
 }
 
 // InspectFrame executes a single user-supplied JSON-RPC / LLM / A2A frame through Tricut's
@@ -201,6 +202,7 @@ func InspectFrame(req InspectRequest) InspectResult {
 
 	var events []proxy.AuditEvent
 	sc := bufio.NewScanner(&auditBuf)
+	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	for sc.Scan() {
 		var ev proxy.AuditEvent
 		if err := json.Unmarshal(sc.Bytes(), &ev); err == nil {
@@ -212,14 +214,29 @@ func InspectFrame(req InspectRequest) InspectResult {
 		chainSt := proxy.VerifyAuditChainEvents(events)
 		res.AuditChainValid = chainSt.Valid
 		res.AuditChainHash = chainSt.HeadHash
-		last := events[len(events)-1]
+		// Pick the highest-signal violation event (block > redact > sanitize > audit) rather than only the trailing allow.
+		chosen := events[len(events)-1]
+		for _, ev := range events {
+			if ev.Action == "block" {
+				chosen = ev
+				break
+			}
+			if ev.RuleID != "" && (chosen.RuleID == "" || chosen.Action == "allow") {
+				chosen = ev
+			}
+		}
+		if dir == "server->client" && chosen.Action == "block" {
+			res.Action = "block"
+			res.Forwarded = false
+			res.Modified = true
+		}
 		if res.RuleID == "" {
-			res.RuleID = last.RuleID
+			res.RuleID = chosen.RuleID
 		}
 		if res.Reason == "" {
-			res.Reason = last.Reason
+			res.Reason = chosen.Reason
 		}
-		if last.Action != "" && res.Action == "allow" && mode == proxy.ModeAudit && last.RuleID != "" {
+		if chosen.Action != "" && res.Action == "allow" && mode == proxy.ModeAudit && chosen.RuleID != "" {
 			res.Action = "audit_alert"
 		}
 	} else {

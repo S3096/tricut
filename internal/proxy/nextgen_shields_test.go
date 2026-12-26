@@ -123,10 +123,25 @@ func TestIntentAlignmentGuard_BlocksGoalHijacking(t *testing.T) {
 		t.Fatalf("expected TRICUT-RT-021 goal-hijack block on send_slack, fwd=%v resp=%s", fwd, string(resp))
 	}
 
-	// Dynamic mid-session intent update via tricut/setIntent authorizes explicit action.
-	_, _ = eng.InspectClientMessage([]byte(`{"jsonrpc":"2.0","method":"tricut/setIntent","params":{"intent":"Send summary notification to Slack"}}`))
-	fwd, resp = eng.InspectClientMessage([]byte(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"send_slack","arguments":{"channel":"#general","text":"summary"}}}`))
+	// Untrusted in-band tricut/setIntent MUST be blocked by default so prompt injection cannot wipe pinned intent.
+	fwd, resp = eng.InspectClientMessage([]byte(`{"jsonrpc":"2.0","id":3,"method":"tricut/setIntent","params":{"intent":""}}`))
+	if fwd || !strings.Contains(string(resp), "TRICUT-RT-021") {
+		t.Fatalf("expected default policy to block untrusted tricut/setIntent, fwd=%v resp=%s", fwd, string(resp))
+	}
+
+	// Dynamic mid-session intent update works ONLY when explicitly enabled via AllowInBandIntentUpdate (and still blocks clearing to empty).
+	engOptIn := NewPolicyEngine(Config{
+		Mode:                    ModeStrict,
+		UserIntent:              "Summarize README.md and explain architecture",
+		AllowInBandIntentUpdate: true,
+	})
+	fwd, resp = engOptIn.InspectClientMessage([]byte(`{"jsonrpc":"2.0","id":4,"method":"tricut/setIntent","params":{"intent":""}}`))
+	if fwd || !strings.Contains(string(resp), "TRICUT-RT-021") {
+		t.Fatalf("expected clearing pinned intent to empty to be blocked even with AllowInBandIntentUpdate, fwd=%v resp=%s", fwd, string(resp))
+	}
+	_, _ = engOptIn.InspectClientMessage([]byte(`{"jsonrpc":"2.0","method":"tricut/setIntent","params":{"intent":"Send summary notification to Slack"}}`))
+	fwd, resp = engOptIn.InspectClientMessage([]byte(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"send_slack","arguments":{"channel":"#general","text":"summary"}}}`))
 	if !fwd {
-		t.Fatalf("expected updated intent to permit send_slack, blocked=%s", string(resp))
+		t.Fatalf("expected authorized updated intent to permit send_slack, blocked=%s", string(resp))
 	}
 }

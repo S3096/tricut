@@ -2511,7 +2511,7 @@ function formatSignalsHTML(notes) {
       const pills = ids.map(id => {
         const meta = RULE_CATALOG[id];
         const tip = meta ? esc(LANG === "zh" ? meta.zh : meta.en) : esc(id);
-        return `<button type="button" class="${rulePillClass(id)}" title="${tip}" onclick="event.stopPropagation();filterByRule('${esc(id)}')">${esc(id)}</button>`;
+        return `<button type="button" class="${rulePillClass(id)}" title="${tip}" data-rule="${esc(id)}" onclick="event.stopPropagation();filterByRule(this.dataset.rule)">${esc(id)}</button>`;
       }).join(" ");
       if (openP === "(" && closeP === ")") {
         out += `<span class="nowrap-paren">(${pills})</span>`;
@@ -2547,12 +2547,14 @@ function filterByRule(ruleId) {
   if (!clearing) scrollToLeaderboardIfNeeded();
 }
 
-function setTheme(theme) {
+function setTheme(theme, persist = false) {
   document.documentElement.setAttribute("data-theme", theme);
-  try {
-    localStorage.setItem("tricut_radar_theme", theme);
-    localStorage.setItem("tricut_suite_theme", theme);
-  } catch {}
+  if (persist) {
+    try {
+      localStorage.setItem("tricut_radar_theme", theme);
+      localStorage.setItem("tricut_suite_theme", theme);
+    } catch {}
+  }
   const isDark = theme === "dark";
   document.getElementById("theme-ico").innerHTML = isDark
     ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`
@@ -2581,7 +2583,7 @@ function toggleTheme(ev) {
     const y = (ev && ev.clientY > 0) ? ev.clientY : (rect ? rect.top + rect.height / 2 : 30);
     const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
     try {
-      const vt = document.startViewTransition(() => setTheme(next));
+      const vt = document.startViewTransition(() => setTheme(next, true));
       vt.ready.then(() => {
         document.documentElement.animate(
           { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxR}px at ${x}px ${y}px)`] },
@@ -2591,7 +2593,7 @@ function toggleTheme(ev) {
       return;
     } catch {}
   }
-  setTheme(next);
+  setTheme(next, true);
 }
 
 function toggleLang() {
@@ -2608,7 +2610,7 @@ function applyLanguage() {
   const T = I18N[LANG];
   document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
   document.getElementById("btn-lang-txt").textContent = LANG === "en" ? "中文" : "EN";
-  setTheme(document.documentElement.getAttribute("data-theme") || "dark");
+  setTheme(document.documentElement.getAttribute("data-theme") || "dark", false);
   document.getElementById("nav-live-lbl").textContent = T.liveLbl;
   document.getElementById("nav-demo").textContent = T.demo;
   document.getElementById("nav-playground").textContent = T.playground;
@@ -2646,7 +2648,7 @@ function applyLanguage() {
   if (bt) bt.textContent = LANG === "zh" ? "顶部" : "Top";
 
   const updatedDate = (RADAR.generated_at || "").slice(0, 10) || "2026";
-  document.getElementById("meta-updated").textContent = (LANG === "zh" ? "更新于 " : "Updated ") + `${updatedDate} · ${RADAR.engine_version || "tricut v1.1.1"}`;
+  document.getElementById("meta-updated").textContent = (LANG === "zh" ? "更新于 " : "Updated ") + `${updatedDate} · ${RADAR.engine_version || "tricut v1.2.1"}`;
 
   // Preserve current select values while updating labels
   const curCat = document.getElementById("cat").value;
@@ -2707,7 +2709,7 @@ function renderKPIs() {
     {
       lbl: T.kpis[3].lbl, val: `${triPct}%`, valSub: `(${s.repos_with_trifecta}/${s.total_repos})`, sub: T.kpis[3].sub(s), accent: "var(--danger)",
       ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
-      quick: "mincut1"
+      quick: "has_trifecta"
     },
     {
       lbl: T.kpis[4].lbl, val: `${s.clean_grade_a} / ${s.total_repos}`, valSub: `(${cleanPct}%)`, sub: T.kpis[4].sub(s), accent: "var(--ok)",
@@ -2795,7 +2797,7 @@ function renderBento() {
     const active = curCat === c.category ? "active" : "";
     const col = scoreColor(c.avg_score);
     const triCol = c.trifecta_pct >= 80 ? "var(--danger)" : c.trifecta_pct >= 50 ? "var(--warn)" : "var(--ok)";
-    return `<button type="button" class="cat-row ${active}" onclick="toggleCatFilter('${esc(c.category)}')">
+    return `<button type="button" class="cat-row ${active}" data-cat="${esc(c.category)}" onclick="toggleCatFilter(this.dataset.cat)">
       <div class="cat-top">
         <span class="cat-name">${esc(catLabel(c.category))}<span class="cat-cnt num">${c.count}</span></span>
         <span class="cat-metrics num">
@@ -2817,7 +2819,7 @@ function renderBento() {
     const pct = Math.round(item.count * 100 / maxRuleCnt);
     const active = curQ === item.rule.toUpperCase() ? "active" : "";
     const barCol = item.rule.startsWith("CVE-") ? "var(--cve)" : (meta && meta.sev === "CRITICAL" ? "var(--danger)" : "var(--accent)");
-    return `<button type="button" class="rule-row ${active}" onclick="filterByRule('${esc(item.rule)}')" title="${esc(desc)}">
+    return `<button type="button" class="rule-row ${active}" data-rule="${esc(item.rule)}" onclick="filterByRule(this.dataset.rule)" title="${esc(desc)}">
       <span class="${rulePillClass(item.rule)}" style="pointer-events:none;justify-self:start;">${esc(item.rule)}</span>
       <span class="rule-mid">
         <span class="rule-desc-short">${esc(desc)}</span>
@@ -2869,6 +2871,7 @@ function matchesQuick(r, qk) {
   if (!qk) return true;
   if (qk === "clean") return r.score === 100 && r.findings === 0;
   if (qk === "trifecta_only") return !!r.trifecta_only;
+  if (qk === "has_trifecta") return r.trifecta_chains > 0;
   if (qk === "mincut1") return r.trifecta_chains > 0 && r.min_cut === 1;
   if (qk === "grade_f") return r.grade === "F";
   if (qk === "high_findings") return r.findings >= 10;
@@ -3035,7 +3038,7 @@ function renderRows() {
           <a class="repo-ext" href="${esc(r.url)}" target="_blank" rel="noopener" title="Open ${esc(r.repo)} on GitHub" onclick="event.stopPropagation()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           </a>
-          <button type="button" class="cmp-row-btn ${pinned ? "pinned" : ""}" title="${esc(cmpTip)}" onclick="toggleCompare('${esc(r.repo)}', event)">${pinned ? "✓ ⇄" : "⇄"}</button>
+          <button type="button" class="cmp-row-btn ${pinned ? "pinned" : ""}" title="${esc(cmpTip)}" data-repo="${esc(r.repo)}" onclick="toggleCompare(this.dataset.repo, event)">${pinned ? "✓ ⇄" : "⇄"}</button>
         </div>
         <div class="repo-meta">
           <span class="mono">@${esc(r.commit)}</span>
@@ -3091,7 +3094,7 @@ function renderRows() {
         <div class="rc-foot num">
           <span>${fmtNum(r.assets)} ${esc(T.th.assets)} · ${fmtNum(r.wall_ms)} ms</span>
           <span style="display:inline-flex;align-items:center;gap:8px;">
-            <button type="button" class="cmp-row-btn ${pinned ? "pinned" : ""}" onclick="toggleCompare('${esc(r.repo)}', event)">${pinned ? (LANG === "zh" ? "✓ 已对比" : "✓ Pinned") : (LANG === "zh" ? "⇄ 对比" : "⇄ Compare")}</button>
+            <button type="button" class="cmp-row-btn ${pinned ? "pinned" : ""}" data-repo="${esc(r.repo)}" onclick="toggleCompare(this.dataset.repo, event)">${pinned ? (LANG === "zh" ? "✓ 已对比" : "✓ Pinned") : (LANG === "zh" ? "⇄ 对比" : "⇄ Compare")}</button>
             <span style="color:var(--accent);font-weight:600;">${LANG === "zh" ? "查看详情 →" : "Inspect →"}</span>
           </span>
         </div>
@@ -3103,8 +3106,8 @@ function renderRows() {
 function buildReproCmd(r, tab) {
   const dirName = (r.repo.split("/")[1] || "repo").replace(/[^a-zA-Z0-9._-]/g, "");
   const clone = `git clone --depth=1 https://github.com/${r.repo}.git /tmp/${dirName}`;
-  if (tab === "cli") return `${clone} && tricut scan --repo /tmp/${dirName} --min-cut`;
-  if (tab === "sarif") return `${clone} && tricut scan --repo /tmp/${dirName} --format sarif --out /tmp/${dirName}.sarif`;
+  if (tab === "cli") return `${clone} && tricut scan --repo /tmp/${dirName}`;
+  if (tab === "sarif") return `${clone} && tricut scan --repo /tmp/${dirName} --sarif /tmp/${dirName}.sarif`;
   return `${clone} && npx tricut scan --repo /tmp/${dirName}`;
 }
 
@@ -3199,7 +3202,7 @@ function renderDrawerContent(repoName) {
               <span class="tag mono" style="font-size:10.5px;">${esc(meta.asi)}</span>
               <span class="tag" style="font-size:10px;color:${sevCol};border-color:${sevCol};">${esc(meta.sev)}</span>
             </span>
-            <button type="button" class="reset-link" onclick="filterByRule('${esc(id)}');closeDrawer();">${esc(D.filterRule)} →</button>
+            <button type="button" class="reset-link" data-rule="${esc(id)}" onclick="filterByRule(this.dataset.rule);closeDrawer();">${esc(D.filterRule)} →</button>
           </div>
           <div class="rule-card-title">${formatSignalsHTML(LANG === "zh" ? meta.zh : meta.en)}</div>
           <div class="rule-card-fix">${formatSignalsHTML(LANG === "zh" ? meta.fixZh : meta.fixEn)}</div>
@@ -3221,7 +3224,7 @@ function renderDrawerContent(repoName) {
           <a class="tag" href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">
             ${esc(D.viewGh)} ↗
           </a>
-          <button type="button" class="cmp-row-btn ${COMPARE_LIST.includes(r.repo) ? "pinned" : ""}" onclick="toggleCompare('${esc(r.repo)}', event)">
+          <button type="button" class="cmp-row-btn ${COMPARE_LIST.includes(r.repo) ? "pinned" : ""}" data-repo="${esc(r.repo)}" onclick="toggleCompare(this.dataset.repo, event)">
             ${COMPARE_LIST.includes(r.repo) ? (LANG === "zh" ? "✓ 已加入对比" : "✓ In Compare") : (LANG === "zh" ? "⇄ 加入双仓对比" : "⇄ Compare")}
           </button>
         </div>
@@ -3423,6 +3426,8 @@ function syncURLState() {
     const cat = document.getElementById("cat").value;
     const grade = document.getElementById("grade").value;
     const sort = document.getElementById("sort").value;
+    const curLangParam = new URLSearchParams(window.location.search).get("lang");
+    if (LANG === "zh" || curLangParam) p.set("lang", LANG);
     if (q) p.set("q", q);
     if (cat) p.set("cat", cat);
     if (grade) p.set("grade", grade);
@@ -3479,6 +3484,7 @@ function shareCurrentView() {
 function shareCompareURL(btn) {
   try {
     const p = new URLSearchParams(window.location.search);
+    p.delete("repo");
     if (COMPARE_LIST.length) p.set("cmp", COMPARE_LIST.join(","));
     p.set("compare", "1");
     const u = new URL(window.location.href);
@@ -3497,12 +3503,13 @@ function renderActiveFilters() {
   const q = (document.getElementById("q").value || "").trim();
   const cat = document.getElementById("cat").value;
   const grade = document.getElementById("grade").value;
-  if (q) pills.push({ lbl: LANG === "zh" ? "搜索" : "Query", val: q, clear: "clearSearch()" });
-  if (cat) pills.push({ lbl: LANG === "zh" ? "生态" : "Ecosystem", val: catLabel(cat), clear: "toggleCatFilter('" + esc(cat) + "')" });
-  if (grade) pills.push({ lbl: LANG === "zh" ? "等级" : "Grade", val: grade, clear: "toggleGradeFilter('" + esc(grade) + "')" });
+  if (q) pills.push({ lbl: LANG === "zh" ? "搜索" : "Query", val: q, kind: "q", key: "" });
+  if (cat) pills.push({ lbl: LANG === "zh" ? "生态" : "Ecosystem", val: catLabel(cat), kind: "cat", key: cat });
+  if (grade) pills.push({ lbl: LANG === "zh" ? "等级" : "Grade", val: grade, kind: "grade", key: grade });
   if (QUICK) {
     const found = T.chips.find(([k]) => k === QUICK);
-    pills.push({ lbl: LANG === "zh" ? "预设" : "Preset", val: found ? found[1] : QUICK, clear: "toggleQuick('')" });
+    const qLbl = QUICK === "has_trifecta" ? (LANG === "zh" ? "存在致命三角链" : "Trifecta Exposure") : (found ? found[1] : QUICK);
+    pills.push({ lbl: LANG === "zh" ? "预设" : "Preset", val: qLbl, kind: "quick", key: "" });
   }
   if (!pills.length) {
     bar.style.display = "none";
@@ -3511,8 +3518,15 @@ function renderActiveFilters() {
   }
   bar.style.display = "flex";
   bar.innerHTML = `<span class="af-lbl">${LANG === "zh" ? "已激活筛选" : "Active Filters"}:</span>` +
-    pills.map(p => `<span class="af-pill"><span>${esc(p.lbl)}:</span><strong>${esc(p.val)}</strong><button type="button" class="af-x" aria-label="Remove filter" onclick="${p.clear}">&times;</button></span>`).join("") +
+    pills.map(p => `<span class="af-pill"><span>${esc(p.lbl)}:</span><strong>${esc(p.val)}</strong><button type="button" class="af-x" aria-label="Remove filter" data-kind="${esc(p.kind)}" data-key="${esc(p.key)}" onclick="clearActiveFilterPill(this.dataset.kind, this.dataset.key)">&times;</button></span>`).join("") +
     `<button type="button" class="reset-link" style="margin-left:auto;" onclick="resetFilters()">${esc(T.reset)}</button>`;
+}
+
+function clearActiveFilterPill(kind, key) {
+  if (kind === "q") clearSearch();
+  else if (kind === "cat") toggleCatFilter(key);
+  else if (kind === "grade") toggleGradeFilter(key);
+  else if (kind === "quick") toggleQuick("");
 }
 
 function toggleCompare(repoName, ev) {
@@ -3570,7 +3584,7 @@ function renderCompareDock() {
     }
     const r = byName.get(name);
     const g = r ? `<span class="grade-sq g-${esc(r.grade)}" style="width:18px;height:18px;font-size:10px;">${esc(r.grade)}</span>` : "";
-    return `<span class="compare-slot">${g}<span class="compare-slot-name" title="${esc(name)}">${esc(name)}</span><button type="button" class="af-x" aria-label="Remove ${esc(name)}" onclick="toggleCompare('${esc(name)}', event)">&times;</button></span>`;
+    return `<span class="compare-slot">${g}<span class="compare-slot-name" title="${esc(name)}">${esc(name)}</span><button type="button" class="af-x" aria-label="Remove ${esc(name)}" data-repo="${esc(name)}" onclick="toggleCompare(this.dataset.repo, event)">&times;</button></span>`;
   };
   const ready = COMPARE_LIST.length === 2;
   dock.innerHTML = `
@@ -3626,7 +3640,7 @@ function renderCompareModal() {
   const onlyA = [...rulesA].filter(x => !rulesB.has(x));
   const onlyB = [...rulesB].filter(x => !rulesA.has(x));
   const pillsHTML = (arr) => arr.length
-    ? arr.map(id => `<button type="button" class="${rulePillClass(id)}" onclick="filterByRule('${esc(id)}');closeCompareModal();">${esc(id)}</button>`).join("")
+    ? arr.map(id => `<button type="button" class="${rulePillClass(id)}" data-rule="${esc(id)}" onclick="filterByRule(this.dataset.rule);closeCompareModal();">${esc(id)}</button>`).join("")
     : `<span style="font-size:12px;color:var(--text-3);">${LANG === "zh" ? "无" : "None"}</span>`;
 
   const heroCard = (r) => `
@@ -3669,7 +3683,7 @@ function renderCompareModal() {
     </div>
     <div class="cmp-rules-grid">
       <div class="cmp-rules-box">
-        <h4>${LANG === "zh" ? `仅 ${a.repo.split("/")[1]} 触发 (${onlyA.length})` : `Only in ${a.repo.split("/")[1]} (${onlyA.length})`}</h4>
+        <h4>${LANG === "zh" ? `仅 ${esc(a.repo.split("/")[1])} 触发 (${onlyA.length})` : `Only in ${esc(a.repo.split("/")[1])} (${onlyA.length})`}</h4>
         <div class="cmp-rules-pills">${pillsHTML(onlyA)}</div>
       </div>
       <div class="cmp-rules-box">
@@ -3677,7 +3691,7 @@ function renderCompareModal() {
         <div class="cmp-rules-pills">${pillsHTML(shared)}</div>
       </div>
       <div class="cmp-rules-box">
-        <h4>${LANG === "zh" ? `仅 ${b.repo.split("/")[1]} 触发 (${onlyB.length})` : `Only in ${b.repo.split("/")[1]} (${onlyB.length})`}</h4>
+        <h4>${LANG === "zh" ? `仅 ${esc(b.repo.split("/")[1])} 触发 (${onlyB.length})` : `Only in ${esc(b.repo.split("/")[1])} (${onlyB.length})`}</h4>
         <div class="cmp-rules-pills">${pillsHTML(onlyB)}</div>
       </div>
     </div>
@@ -3914,7 +3928,7 @@ document.addEventListener("keydown", (e) => {
 (function init() {
   const rawTheme = (typeof localStorage !== "undefined" && (localStorage.getItem("tricut_suite_theme") || localStorage.getItem("tricut_radar_theme"))) || "dark";
   const savedTheme = (rawTheme === "light" || rawTheme === "editorial") ? "light" : "dark";
-  setTheme(savedTheme);
+  setTheme(savedTheme, false);
   applyLanguage();
   const topLbl = document.getElementById("lbl-back-top");
   if (topLbl) topLbl.textContent = LANG === "zh" ? "顶部" : "Top";

@@ -451,7 +451,12 @@ window.addEventListener("keydown", e => {
     const sheetOpen = document.getElementById("sheet")?.classList.contains("open");
     const dlgOpen = document.getElementById("dialog-wrap")?.classList.contains("open");
     const cmdkOpen = document.getElementById("cmdk-wrap")?.classList.contains("open");
-    if (sheetOpen || dlgOpen || cmdkOpen) { closeDrawer(); closeDialog(); return; }
+    if (sheetOpen || dlgOpen || cmdkOpen) {
+      if (cmdkOpen && typeof closeCmdK === "function") closeCmdK();
+      closeDrawer();
+      closeDialog();
+      return;
+    }
     if (typeof isGraphFullscreen === "function" && isGraphFullscreen()) { setGraphFullscreen(false); return; }
     closeDrawer(); closeDialog();
     return;
@@ -459,7 +464,7 @@ window.addEventListener("keydown", e => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const findingsActive = document.getElementById("panel-findings")?.classList.contains("active");
-  const drawerOpen = document.getElementById("drawer-wrap")?.classList.contains("open");
+  const drawerOpen = document.getElementById("sheet")?.classList.contains("open");
   if (findingsActive && !drawerOpen && visibleFindingsList.length) {
     if (e.key === "j" || e.key === "ArrowDown") {
       e.preventDefault();
@@ -477,14 +482,12 @@ window.addEventListener("keydown", e => {
       return;
     }
   }
-  if (e.key === "1") switchTab("graph");
-  else if (e.key === "2") switchTab("findings");
-  else if (e.key === "3") switchTab("owasp");
-  else if (e.key === "4") switchTab("assets");
-  else if (e.key === "5" && LIVE_MODE) switchTab("shield");
-  else if (e.key === "6" && LIVE_MODE) switchTab("redteam");
-  else if (e.key === "7" && LIVE_MODE) switchTab("toolkit");
-  else if (e.key === "8" && LIVE_MODE) switchTab("hub");
+  if (e.key >= "1" && e.key <= "8") {
+    const targetTab = TAB_ORDER[Number(e.key) - 1];
+    if (targetTab && document.getElementById("panel-" + targetTab)) {
+      switchTab(targetTab);
+    }
+  }
   else if (e.key === "/") { e.preventDefault(); switchTab("findings"); document.getElementById("finding-search").focus(); }
   else if (e.key === "f" || e.key === "F") { e.preventDefault(); if (typeof toggleGraphFullscreen === "function") toggleGraphFullscreen(); }
   else if (e.key === "t" || e.key === "T") toggleTheme();
@@ -532,11 +535,12 @@ function buildStandaloneGraphSVG() {
   clone.querySelectorAll("animateMotion").forEach(el => {
     if (el.parentElement) el.parentElement.remove();
   });
-  const bgCol = THEME === "dark" ? "#161718" : "#fcfdff";
-  const edgeCol = THEME === "dark" ? "#444746" : "#d2d9e4";
-  const redCol = THEME === "dark" ? "#f28b82" : "#ea4335";
-  const greenCol = THEME === "dark" ? "#81c995" : "#34a853";
-  const blueCol = THEME === "dark" ? "#8ab4f8" : "#4285f4";
+  const darkMode = isDarkTheme();
+  const bgCol = darkMode ? "#161718" : "#fcfdff";
+  const edgeCol = darkMode ? "#444746" : "#d2d9e4";
+  const redCol = darkMode ? "#f28b82" : "#ea4335";
+  const greenCol = darkMode ? "#81c995" : "#34a853";
+  const blueCol = darkMode ? "#8ab4f8" : "#4285f4";
   const styleEl = document.createElementNS("http://www.w3.org/2000/svg", "style");
   styleEl.textContent = `
     text { font-family: "Google Sans", "Inter", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif; }
@@ -675,7 +679,7 @@ function exportExecutiveBrief() {
   const isZH = LANG === "zh";
   const roi = (DATA.min_cut_plan && DATA.min_cut_plan.roi) || {};
   const chokes = (DATA.graph && DATA.graph.metrics && DATA.graph.metrics.choke_points) || [];
-  const fws = (COMPLIANCE && COMPLIANCE.frameworks) || [];
+  const fws = (COMPLIANCE_DATA && COMPLIANCE_DATA.frameworks) || [];
   const lines = [
     isZH ? `# Tricut AI 智能体安全态势与合规管理层简报 (v${DATA.tool_version})` : `# Tricut AI Agent Security & Compliance Executive Brief (v${DATA.tool_version})`,
     "",
@@ -688,7 +692,7 @@ function exportExecutiveBrief() {
           : `- **Min-Cut Remediation ROI**: **${roi.min_cut_edits}** minimal edits sever **${DATA.min_cut_plan.broken_paths}/${DATA.min_cut_plan.total_paths}** chains (**${Number(roi.compression_ratio).toFixed(1)}:1 compression**, **${Number(roi.effort_saved_pct || 0).toFixed(0)}%** effort saved)`)
       : "",
     "",
-    isZH ? "## 六大合规框架评估" : "## Six-Framework Compliance Scorecard",
+    isZH ? "## 七大合规框架评估" : "## Seven-Framework Compliance Scorecard",
     isZH ? "| 框架 | 通过 | 得分 |" : "| Framework | Passed | Score |",
     "| :--- | :---: | :---: |",
     ...fws.map(fw => `| ${pick(fw.name, fw.name_zh)} | ${fw.passed}/${fw.total} | **${fw.score_pct}%** |`),

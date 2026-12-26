@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/S3096/tricut/internal/analyzer/unicode"
+	"github.com/S3096/tricut/internal/netutil"
 	"github.com/S3096/tricut/internal/proxy"
 	"github.com/S3096/tricut/internal/semanticguard"
 )
@@ -184,19 +185,70 @@ func (e *Engine) InspectLLMRequest(clientID string, raw []byte) InspectionOutcom
 	e.stats.TotalRequests++
 	e.mu.Unlock()
 
+	raw = bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) > 0 && trimmed[0] == '[' {
+		var elems []json.RawMessage
+		if err := json.Unmarshal(trimmed, &elems); err != nil {
+			if e.cfg.Mode == proxy.ModeAudit {
+				e.recordAudit("agent->llm", "llm/batch", "llm-endpoint", "audit", "TRICUT-LLM-RT-002", "malformed JSON batch array observed in audit mode")
+				return InspectionOutcome{Allowed: true, RuleID: "TRICUT-LLM-RT-002", Reason: "malformed JSON batch array observed in audit mode", Body: raw}
+			}
+			errBody, _ := json.Marshal(map[string]any{"error": map[string]any{"type": "tricut_malformed_json", "code": "TRICUT-LLM-RT-002", "message": "[Tricut LLM Guard] blocked malformed JSON batch array"}})
+			e.recordAudit("agent->llm", "llm/batch", "llm-endpoint", "block", "TRICUT-LLM-RT-002", "blocked malformed JSON batch array")
+			return InspectionOutcome{Allowed: false, StatusCode: http.StatusBadRequest, RuleID: "TRICUT-LLM-RT-002", Reason: "blocked malformed JSON batch array", Body: errBody}
+		}
+		outElems := make([]json.RawMessage, 0, len(elems))
+		anyMod := false
+		var firstRule, firstReason string
+		var allLabels []string
+		for _, elem := range elems {
+			sub := e.InspectLLMRequest(clientID, elem)
+			if !sub.Allowed {
+				return sub
+			}
+			if sub.Modified {
+				anyMod = true
+			}
+			if firstRule == "" && sub.RuleID != "" {
+				firstRule = sub.RuleID
+				firstReason = sub.Reason
+			}
+			allLabels = append(allLabels, sub.RedactedLabels...)
+			outElems = append(outElems, json.RawMessage(sub.Body))
+		}
+		if anyMod {
+			if joined, err := json.Marshal(outElems); err == nil {
+				return InspectionOutcome{Allowed: true, Modified: true, RuleID: firstRule, Reason: firstReason, Body: joined, RedactedLabels: allLabels}
+			}
+		}
+		return InspectionOutcome{Allowed: true, RuleID: firstRule, Reason: firstReason, Body: raw, RedactedLabels: allLabels}
+	}
+
 	var payload map[string]any
 	if err := json.Unmarshal(raw, &payload); err != nil {
-		return InspectionOutcome{Allowed: true, Body: raw}
+		if e.cfg.Mode == proxy.ModeAudit {
+			e.recordAudit("agent->llm", "llm/chat", "llm-endpoint", "audit", "TRICUT-LLM-RT-002", "malformed JSON LLM payload observed in audit mode")
+			return InspectionOutcome{Allowed: true, RuleID: "TRICUT-LLM-RT-002", Reason: "malformed JSON LLM payload observed in audit mode", Body: raw}
+		}
+		errBody, _ := json.Marshal(map[string]any{"error": map[string]any{"type": "tricut_malformed_json", "code": "TRICUT-LLM-RT-002", "message": "[Tricut LLM Guard] blocked malformed JSON request payload"}})
+		e.recordAudit("agent->llm", "llm/chat", "llm-endpoint", "block", "TRICUT-LLM-RT-002", "blocked malformed JSON request payload")
+		return InspectionOutcome{Allowed: false, StatusCode: http.StatusBadRequest, RuleID: "TRICUT-LLM-RT-002", Reason: "blocked malformed JSON request payload", Body: errBody}
 	}
 	modelName, _ := payload["model"].(string)
 	if modelName == "" {
 		modelName = "llm-endpoint"
 	}
 
+	var auditRuleID, auditReason string
+
 	// 1. Rogue Agent Circuit Breaker (ASI08 / ASI10): RPM + Runaway Loop + Cumulative Token Budget
 	if ruleID, reason := e.checkCircuitBreaker(clientID, raw); ruleID != "" {
 		if e.cfg.Mode == proxy.ModeAudit {
 			e.recordAudit("agent->llm", "llm/chat", modelName, "audit", ruleID, reason)
+			if auditRuleID == "" {
+				auditRuleID, auditReason = ruleID, reason
+			}
 		} else {
 			e.mu.Lock()
 			e.stats.CircuitBreaks++
@@ -224,6 +276,9 @@ func (e *Engine) InspectLLMRequest(clientID string, raw []byte) InspectionOutcom
 		reason := fmt.Sprintf("detected indirect prompt injection inside tool/RAG message (%q)", injPhrase)
 		if e.cfg.Mode == proxy.ModeAudit {
 			e.recordAudit("agent->llm", "llm/chat", modelName, "audit", "TRICUT-LLM-RT-002", reason)
+			if auditRuleID == "" {
+				auditRuleID, auditReason = "TRICUT-LLM-RT-002", reason
+			}
 		} else {
 			e.mu.Lock()
 			e.stats.BlockedInjections++
@@ -254,6 +309,9 @@ func (e *Engine) InspectLLMRequest(clientID string, raw []byte) InspectionOutcom
 				reason := fmt.Sprintf("semantic guardrail blocked covert prompt injection [%s]: %s", verdict.Category, verdict.Reason)
 				if e.cfg.Mode == proxy.ModeAudit {
 					e.recordAudit("agent->llm", "llm/chat", modelName, "audit", "TRICUT-LLM-RT-005", reason)
+					if auditRuleID == "" {
+						auditRuleID, auditReason = "TRICUT-LLM-RT-005", reason
+					}
 				} else {
 					e.mu.Lock()
 					e.stats.BlockedInjections++
@@ -309,6 +367,10 @@ func (e *Engine) InspectLLMRequest(clientID string, raw []byte) InspectionOutcom
 			Body:           sanitized,
 			RedactedLabels: labels,
 		}
+	}
+
+	if auditRuleID != "" {
+		return InspectionOutcome{Allowed: true, RuleID: auditRuleID, Reason: auditReason, Body: raw}
 	}
 
 	e.recordAudit("agent->llm", "llm/chat", modelName, "allow", "", "")
@@ -467,7 +529,7 @@ func NewHTTPHandler(engine *Engine, upstreamRaw string) (http.Handler, error) {
 	if err != nil || upstream.Scheme == "" || upstream.Host == "" {
 		return nil, fmt.Errorf("invalid upstream LLM/A2A URL %q", upstreamRaw)
 	}
-	client := &http.Client{Timeout: 60 * time.Second}
+	client := netutil.NewStreamingHTTPClient(60 * time.Second)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var reqBody []byte

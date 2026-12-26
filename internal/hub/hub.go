@@ -30,8 +30,22 @@ type Options struct {
 	DataDir           string          // Directory for ACID WAL + atomic snapshot persistence (default: .tricut/hub)
 	APIKey            string          // Optional X-Tricut-Hub-Key secret required on ingest/admin endpoints
 	RBACKeys          []RBACKeyConfig // Optional multi-tenant scoped RBAC keys (admin/ingestor/viewer per org/team)
-	RegressionWebhook string          // Optional HTTP webhook alerted whenever a node's score drops or new Trifecta chains appear
-	HubPageRedirect   string          // Optional redirect target for GET /hub when embedded in `tricut up` (e.g. "/#hub")
+	RegressionWebhook string                                          // Optional HTTP webhook alerted whenever a node's score drops or new Trifecta chains appear
+	HubPageRedirect   string                                          // Optional redirect target for GET /hub when embedded in `tricut up` (e.g. "/#hub")
+	CheckMutation     func(http.ResponseWriter, *http.Request) bool   // Optional CSRF guard invoked for browser writes when Hub API keys are unset
+}
+
+var (
+	sharedHubClientOnce sync.Once
+	sharedHubClient     *http.Client
+)
+
+func hubHTTPClient() *http.Client {
+	sharedHubClientOnce.Do(func() {
+		sharedHubClient = netutil.NewHTTPClient(5 * time.Second)
+		sharedHubClient.Timeout = 0 // per-request context enforces exact timeout
+	})
+	return sharedHubClient
 }
 
 // ScorePoint captures one historical posture measurement for a Fleet Hub node.
@@ -392,7 +406,7 @@ func fireRegressionWebhook(webhookURL string, prev, cur FleetReport) {
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := netutil.NewHTTPClient(4 * time.Second).Do(req)
+	resp, err := hubHTTPClient().Do(req)
 	if err == nil && resp != nil {
 		_ = resp.Body.Close()
 	}
@@ -633,7 +647,7 @@ func PushScan(ctx context.Context, hubURL, apiKey, nodeName string, res model.Sc
 	if strings.TrimSpace(apiKey) != "" {
 		req.Header.Set("X-Tricut-Hub-Key", apiKey)
 	}
-	resp, err := netutil.NewHTTPClient(5 * time.Second).Do(req)
+	resp, err := hubHTTPClient().Do(req)
 	if err != nil {
 		return err
 	}
@@ -668,6 +682,26 @@ func MountAPIWithOptions(mux *http.ServeMux, store *Store, opts Options) {
 			return Principal{}, false
 		}
 		return p, true
+	}
+
+	checkBrowserWrite := func(w http.ResponseWriter, r *http.Request) bool {
+		if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+			if ruleID, reason := proxy.ValidateDNSRebinding(r); ruleID != "" {
+				store.RecordAdminAudit("browser", "", "default", "auth.denied", r.URL.Path, reason)
+				http.Error(w, "forbidden: "+reason, http.StatusForbidden)
+				return false
+			}
+			ct := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
+			if !strings.Contains(ct, "application/json") {
+				store.RecordAdminAudit("browser", "", "default", "auth.denied", r.URL.Path, "cross-site non-JSON write rejected")
+				http.Error(w, "unsupported media type: application/json required", http.StatusUnsupportedMediaType)
+				return false
+			}
+			if opts.CheckMutation != nil && !authz.rbacEnabled && authz.legacyKey == "" {
+				return opts.CheckMutation(w, r)
+			}
+		}
+		return true
 	}
 
 	mux.HandleFunc("/hub", func(w http.ResponseWriter, r *http.Request) {
@@ -825,6 +859,9 @@ func MountAPIWithOptions(mux *http.ServeMux, store *Store, opts Options) {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
+		if !checkBrowserWrite(w, r) {
+			return
+		}
 		p, ok := requireRole(w, r, "ingest.scan", RoleAdmin, RoleIngestor)
 		if !ok {
 			return
@@ -857,6 +894,9 @@ func MountAPIWithOptions(mux *http.ServeMux, store *Store, opts Options) {
 	mux.HandleFunc("/api/hub/ingest/event", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if !checkBrowserWrite(w, r) {
 			return
 		}
 		p, ok := requireRole(w, r, "ingest.event", RoleAdmin, RoleIngestor)
@@ -892,6 +932,9 @@ func MountAPIWithOptions(mux *http.ServeMux, store *Store, opts Options) {
 	mux.HandleFunc("/api/hub/policies", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if !checkBrowserWrite(w, r) {
 			return
 		}
 		p, ok := requireRole(w, r, "policy.publish", RoleAdmin)

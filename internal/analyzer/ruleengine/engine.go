@@ -243,8 +243,11 @@ func (r *Rule) matchesTarget(a model.Asset) bool {
 		return false
 	}
 	if len(r.Target.FileGlobs) > 0 {
-		slashPath := filepath.ToSlash(a.Path)
-		base := filepath.Base(a.Path)
+		slashPath := filepath.ToSlash(strings.ReplaceAll(a.Path, `\`, "/"))
+		base := slashPath
+		if idx := strings.LastIndex(slashPath, "/"); idx >= 0 {
+			base = slashPath[idx+1:]
+		}
 		ok := false
 		for _, g := range r.Target.FileGlobs {
 			if matchGlob(g, slashPath, base) {

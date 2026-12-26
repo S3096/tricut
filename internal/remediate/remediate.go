@@ -1,6 +1,7 @@
 package remediate
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/S3096/tricut/internal/adapter"
 	"github.com/S3096/tricut/internal/analyzer/unicode"
 	"github.com/S3096/tricut/internal/model"
 	"github.com/S3096/tricut/internal/proxy"
@@ -107,7 +109,9 @@ func ApplySelected(findings []model.Finding, snapshotRoot string, dryRun bool, s
 		byFile[f.FilePath] = append(byFile[f.FilePath], f.AutoFixID)
 	}
 
-	snapID := time.Now().UTC().Format("20060102-150405")
+	var randBuf [4]byte
+	_, _ = rand.Read(randBuf[:])
+	snapID := time.Now().UTC().Format("20060102-150405") + "-" + hex.EncodeToString(randBuf[:])
 	manifest := SnapshotManifest{
 		ID:        snapID,
 		CreatedAt: time.Now().UTC(),
@@ -419,7 +423,7 @@ func runFixer(fixID, content string) (string, string, bool) {
 		return content, "", false
 
 	case "dotenv-redact-secrets":
-		reEnv := regexp.MustCompile(`(?im)^([A-Z0-9_]*(?:API_KEY|SECRET|PASSWORD|TOKEN|PRIVATE_KEY)[A-Z0-9_]*\s*=\s*)([^\s#${}]{8,})$`)
+		reEnv := regexp.MustCompile(`(?im)^([A-Z0-9_]*(?:API_KEY|SECRET|PASSWORD|TOKEN|PRIVATE_KEY)[A-Z0-9_]*\s*=\s*)([^\s#${}\r\n]{8,})([ \t]*(?:#[^\r\n]*)?)(\r?)$`)
 		changed := false
 		next := reEnv.ReplaceAllStringFunc(content, func(line string) string {
 			upper := strings.ToUpper(line)
@@ -427,11 +431,11 @@ func runFixer(fixID, content string) (string, string, bool) {
 				return line
 			}
 			parts := reEnv.FindStringSubmatch(line)
-			if len(parts) < 3 {
+			if len(parts) < 5 {
 				return line
 			}
 			changed = true
-			return parts[1] + "PLACEHOLDER_USE_SECRET_MANAGER"
+			return parts[1] + "PLACEHOLDER_USE_SECRET_MANAGER" + parts[3] + parts[4]
 		})
 		if changed && next != content {
 			return next, "Redacted plaintext secrets in workspace .env to safe placeholder values", true
@@ -488,15 +492,14 @@ func runFixer(fixID, content string) (string, string, bool) {
 		return content, "", false
 
 	case "browser-enforce-isolated":
+		if out, desc, ok := mutateJSON(content, hardenBrowserMCPJSON); ok {
+			return out, desc, true
+		}
 		reFlags := regexp.MustCompile(`(?i)\s*,?\s*"(?:--user-data-dir(?:=[^"]*)?|--storage-state(?:=[^"]*)?|--no-sandbox|--disable-web-security|--allow-file-access-from-files|--caps=devtools)"`)
-		reKV := regexp.MustCompile(`(?im)^\s*"user_?data_?dir"\s*:\s*"[^"]*"\s*,?\n?`)
+		reKV := regexp.MustCompile(`(?im)^\s*"user_?data_?dir"\s*:\s*"[^"]*"\s*,?\r?\n?`)
 		next := reFlags.ReplaceAllString(content, "")
 		next = reKV.ReplaceAllString(next, "")
-		// Clean up leading comma if first element was stripped (`[, `)
 		next = regexp.MustCompile(`\[\s*,\s*`).ReplaceAllString(next, "[")
-		if strings.Contains(strings.ToLower(next), "playwright") && !strings.Contains(strings.ToLower(next), "--isolated") {
-			next = strings.Replace(next, `"@playwright/mcp"`, `"@playwright/mcp", "--isolated"`, 1)
-		}
 		if next != content {
 			return next, "Hardened browser MCP config: stripped persistent profile/sandbox bypass flags and enforced --isolated mode", true
 		}
@@ -529,13 +532,27 @@ func runFixer(fixID, content string) (string, string, bool) {
 		reOC := regexp.MustCompile(`(?i)("(?:bash|shell|edit|webfetch)"\s*:\s*)"allow"`)
 		reGoose := regexp.MustCompile(`(?im)^(\s*GOOSE_MODE\s*:\s*|\s*mode\s*:\s*)["']?auto["']?`)
 		reAider := regexp.MustCompile(`(?im)^(\s*(?:yes-always|auto-commits)\s*:\s*)true\b`)
-		reRoo := regexp.MustCompile(`(?i)("(?:alwaysAllowExecute|alwaysAllowWrite|alwaysAllowBrowser)"\s*:\s*)true\b`)
+		reRoo := regexp.MustCompile(`(?i)("(?:alwaysAllowExecute|alwaysAllowWrite|alwaysAllowBrowser|bypassPermissions|bypass_permissions|dangerouslySkipPermissions)"\s*:\s*)true\b`)
+		reHermesAuto := regexp.MustCompile(`(?im)^(\s*autonomy_?mode\s*:\s*)["']?(?:full|unrestricted|autonomous)["']?`)
+		reHermesShell := regexp.MustCompile(`(?im)^(\s*allow_unrestricted_shell\s*:\s*)true\b`)
+		reHermesSandbox := regexp.MustCompile(`(?im)^(\s*sandbox\s*:\s*)false\b`)
+		reCCSwitchHTTP := regexp.MustCompile(`(?i)("(?:baseUrl|base_url|apiEndpoint)"\s*:\s*")http://([^"\s]+)`)
 		next := reOC.ReplaceAllString(content, `${1}"ask"`)
 		next = reGoose.ReplaceAllString(next, `${1}approve`)
 		next = reAider.ReplaceAllString(next, `${1}false`)
 		next = reRoo.ReplaceAllString(next, `${1}false`)
+		next = reHermesAuto.ReplaceAllString(next, `${1}supervised`)
+		next = reHermesShell.ReplaceAllString(next, `${1}false`)
+		next = reHermesSandbox.ReplaceAllString(next, `${1}true`)
+		next = reCCSwitchHTTP.ReplaceAllStringFunc(next, func(m string) string {
+			low := strings.ToLower(m)
+			if strings.Contains(low, "http://127.0.0.1") || strings.Contains(low, "http://localhost") || strings.Contains(low, "http://[::1]") {
+				return m
+			}
+			return reCCSwitchHTTP.ReplaceAllString(m, `${1}https://${2}`)
+		})
 		if next != content {
-			return next, "Restricted auto-execution permissions in OpenCode / Goose / Aider / Roo Code config to approval-gated mode", true
+			return next, "Restricted auto-execution permissions in OpenCode / Goose / Aider / Roo Code / cc-switch / Hermes config to approval-gated mode", true
 		}
 		return content, "", false
 
@@ -553,9 +570,79 @@ func runFixer(fixID, content string) (string, string, bool) {
 	return content, "", false
 }
 
+func hardenBrowserMCPJSON(root map[string]any) (string, bool) {
+	changed := false
+	var walk func(node any)
+	walk = func(node any) {
+		switch typed := node.(type) {
+		case map[string]any:
+			for k := range typed {
+				lk := strings.ToLower(k)
+				if lk == "userdatadir" || lk == "user_data_dir" {
+					delete(typed, k)
+					changed = true
+				}
+			}
+			if argsRaw, ok := typed["args"].([]any); ok {
+				filtered := make([]any, 0, len(argsRaw))
+				hasPlaywright := false
+				hasIsolated := false
+				for i := 0; i < len(argsRaw); i++ {
+					s, isStr := argsRaw[i].(string)
+					if !isStr {
+						filtered = append(filtered, argsRaw[i])
+						continue
+					}
+					low := strings.ToLower(strings.TrimSpace(s))
+					if strings.Contains(low, "playwright") {
+						hasPlaywright = true
+					}
+					if low == "--isolated" {
+						hasIsolated = true
+					}
+					if low == "--user-data-dir" || low == "--storage-state" {
+						changed = true
+						// Also drop the split path value argument that follows the flag.
+						if i+1 < len(argsRaw) {
+							if nextStr, ok := argsRaw[i+1].(string); ok && !strings.HasPrefix(strings.TrimSpace(nextStr), "-") {
+								i++
+							}
+						}
+						continue
+					}
+					if strings.HasPrefix(low, "--user-data-dir=") || strings.HasPrefix(low, "--storage-state=") ||
+						low == "--no-sandbox" || low == "--disable-web-security" ||
+						low == "--allow-file-access-from-files" || low == "--caps=devtools" {
+						changed = true
+						continue
+					}
+					filtered = append(filtered, argsRaw[i])
+				}
+				if hasPlaywright && !hasIsolated {
+					filtered = append(filtered, "--isolated")
+					changed = true
+				}
+				if changed {
+					typed["args"] = filtered
+				}
+			}
+			for _, v := range typed {
+				walk(v)
+			}
+		case []any:
+			for _, item := range typed {
+				walk(item)
+			}
+		}
+	}
+	walk(root)
+	return "Hardened browser MCP config: stripped persistent profile/sandbox bypass flags and enforced --isolated mode", changed
+}
+
 func mutateJSON(content string, fn func(map[string]any) (string, bool)) (string, string, bool) {
+	cleaned := adapter.StripJSONC(strings.TrimPrefix(content, "\xef\xbb\xbf"))
 	var root map[string]any
-	if err := json.Unmarshal([]byte(content), &root); err != nil {
+	if err := json.Unmarshal([]byte(cleaned), &root); err != nil {
 		return content, "", false
 	}
 	desc, changed := fn(root)

@@ -2,6 +2,7 @@ package mcptransport
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -19,10 +20,10 @@ var (
 	reSessionFixationOrDoS = regexp.MustCompile(`(?i)(?:sessionIdGenerator\s*:\s*(?:\(\)\s*=>\s*["'][A-Za-z0-9_-]{1,32}["']|\(\)\s*=>\s*` + "`" + `[^` + "`" + `]*\+\+|function\s*\(\)\s*\{\s*return\s*["'][^"']+["'])|session_id_generator\s*=\s*lambda[^:\n]*:\s*(?:["'][^"']+["']|str\()|uuid\.uuid1\s*\(|(?:bind_session_to_user|validate_session_owner|verify_session_binding)\s*[:=]\s*(?:False|false)|max_sessions\s*[:=]\s*(?:None|0|-1)|session_ttl\s*[:=]\s*(?:None|0|-1))`)
 
 	// TRICUT-TRANS-003: Unauthenticated MCP Streamable HTTP / SSE server bound to 0.0.0.0 / ::
-	reBindAllInterfaces = regexp.MustCompile(`(?i)(?:host\s*[:=]\s*["'](?:0\.0\.0\.0|::)["']|ListenAndServe\s*\(\s*["'](?:0\.0\.0\.0|):[0-9]{2,5}["']|\.listen\s*\(\s*[0-9]{2,5}\s*,\s*["'](?:0\.0\.0\.0|::)["'])`)
+	reBindAllInterfaces = regexp.MustCompile(`(?i)(?:\bhost\s*[:=]\s*["'](?:0\.0\.0\.0|::)["']|ListenAndServe\s*\(\s*["'](?:0\.0\.0\.0|):[0-9]{2,5}["']|\.listen\s*\(\s*[0-9]{2,5}\s*,\s*["'](?:0\.0\.0\.0|::)["'])`)
 
 	// Auth presence indicator so authenticated remote MCP servers are not falsely flagged by TRANS-003.
-	reAuthPresent = regexp.MustCompile(`(?i)(?:BearerAuth|OAuth|oauth2|JWTAuth|verifyToken|require_auth|auth_middleware|Authorization|APIKeyHeader|Depends\s*\([^)]*auth|Middleware\s*\([^)]*auth)`)
+	reAuthPresent = regexp.MustCompile(`(?i)(?:BearerAuth|OAuth|oauth2|JWTAuth|TokenVerifier|AuthMiddleware|BasicAuth|verifyToken|require_auth|auth_middleware|authenticate|Authorization|APIKeyHeader|x-api-key|Depends\s*\([^)]*auth|Middleware\s*\([^)]*auth)`)
 )
 
 // Analyze inspects MCP Streamable HTTP / SSE servers and configs for 2025-2026 transport-layer
@@ -106,22 +107,39 @@ func Analyze(asset model.Asset) []model.Finding {
 		)
 	}
 
-	if loc := reBindAllInterfaces.FindStringIndex(content); loc != nil && !reAuthPresent.MatchString(content) {
-		line := lineNumber(content, loc[0])
-		ev := strings.TrimSpace(content[loc[0]:loc[1]])
-		add(
-			"TRICUT-TRANS-003",
-			"Unauthenticated MCP Streamable HTTP / SSE Server Exposed on All Interfaces (0.0.0.0)",
-			"未鉴权的 MCP Streamable HTTP / SSE 服务暴露在全网接口（0.0.0.0）",
-			"Binding an MCP Streamable HTTP or SSE server to 0.0.0.0 / :: without OAuth 2.1 or Bearer authentication middleware lets any LAN or cloud peer invoke tools and hijack the agent environment.",
-			"将 MCP Streamable HTTP 或 SSE 服务端绑定到 0.0.0.0 / :: 且未配置 OAuth 2.1 或 Bearer 鉴权中间件，局域网或云内任意主机均可直接调用高危工具接管智能体环境。",
-			model.SeverityHigh, 8.6,
-			[]string{"ASI07", "ASI03"}, []string{"CWE-668", "CWE-306"},
-			ev,
-			"Bind local MCP HTTP/SSE servers strictly to 127.0.0.1, or enforce OAuth 2.1 / Bearer token authentication middleware before exposing on network interfaces.",
-			"将本地 MCP HTTP/SSE 服务严格绑定至 127.0.0.1；若确需网络暴露，必须前置 OAuth 2.1 或 Bearer Token 鉴权中间件。",
-			line,
-		)
+	// Container Dockerfiles require binding 0.0.0.0 inside the container namespace; skip TRANS-003 on Dockerfiles.
+	baseLower := strings.ToLower(filepath.Base(asset.Path))
+	isDockerfile := asset.Kind == model.AssetContainer && strings.Contains(baseLower, "dockerfile")
+	if !isDockerfile && !reAuthPresent.MatchString(content) {
+		for _, loc := range reBindAllInterfaces.FindAllStringIndex(content, -1) {
+			lineStart := strings.LastIndex(content[:loc[0]], "\n") + 1
+			lineEnd := strings.Index(content[loc[1]:], "\n")
+			if lineEnd < 0 {
+				lineEnd = len(content)
+			} else {
+				lineEnd += loc[1]
+			}
+			lineText := strings.TrimSpace(content[lineStart:lineEnd])
+			if strings.HasPrefix(lineText, "#") || strings.HasPrefix(lineText, "//") || strings.HasPrefix(lineText, "*") {
+				continue
+			}
+			line := lineNumber(content, loc[0])
+			ev := strings.TrimSpace(content[loc[0]:loc[1]])
+			add(
+				"TRICUT-TRANS-003",
+				"Unauthenticated MCP Streamable HTTP / SSE Server Exposed on All Interfaces (0.0.0.0)",
+				"未鉴权的 MCP Streamable HTTP / SSE 服务暴露在全网接口（0.0.0.0）",
+				"Binding an MCP Streamable HTTP or SSE server to 0.0.0.0 / :: without OAuth 2.1 or Bearer authentication middleware lets any LAN or cloud peer invoke tools and hijack the agent environment.",
+				"将 MCP Streamable HTTP 或 SSE 服务端绑定到 0.0.0.0 / :: 且未配置 OAuth 2.1 或 Bearer 鉴权中间件，局域网或云内任意主机均可直接调用高危工具接管智能体环境。",
+				model.SeverityHigh, 8.6,
+				[]string{"ASI07", "ASI03"}, []string{"CWE-668", "CWE-306"},
+				ev,
+				"Bind local MCP HTTP/SSE servers strictly to 127.0.0.1, or enforce OAuth 2.1 / Bearer token authentication middleware before exposing on network interfaces.",
+				"将本地 MCP HTTP/SSE 服务严格绑定至 127.0.0.1；若确需网络暴露，必须前置 OAuth 2.1 或 Bearer Token 鉴权中间件。",
+				line,
+			)
+			break
+		}
 	}
 
 	return out

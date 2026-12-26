@@ -825,7 +825,7 @@
     backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
     transition: opacity 220ms cubic-bezier(0.4, 0, 1, 1), transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-  [data-theme="light"] .tricut-route-veil {
+  :is([data-theme="light"], [data-theme="editorial"]) .tricut-route-veil {
     background:
       radial-gradient(900px 520px at 18% 20%, rgba(37, 99, 235, 0.20), transparent 62%),
       radial-gradient(760px 480px at 84% 78%, rgba(124, 58, 237, 0.18), transparent 60%),
@@ -908,7 +908,7 @@
     -webkit-background-clip: text; background-clip: text; color: transparent;
     animation: auroraTextFlow 8s ease-in-out infinite;
   }
-  [data-theme="dark"] .brand-name {
+  :is([data-theme="dark"], [data-theme="cyber"], [data-theme="tokyo"], [data-theme="nordic"]) .brand-name {
     background: linear-gradient(105deg, #8ab4f8 0%, #c58af9 38%, #f28b82 70%, #81c995 100%);
     background-size: 240% 100%;
     -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -978,7 +978,7 @@
     box-shadow: 0 2px 10px rgba(66,133,244,0.34);
     transition: all 0.28s var(--ease-emphasized);
   }
-  [data-theme="dark"] .m3-btn-filled {
+  :is([data-theme="dark"], [data-theme="cyber"], [data-theme="tokyo"], [data-theme="nordic"]) .m3-btn-filled {
     background: linear-gradient(120deg, #8ab4f8 0%, #a8c7fa 48%, #c58af9 100%);
     background-size: 200% 100%;
     color: #062e6f;
@@ -1061,6 +1061,8 @@
       padding: 8px 14px; border-right: none; border-bottom: 1px solid var(--outline-subtle);
     }
     .nav-group-lbl, .sidebar-footer { display: none !important; }
+    .sidebar.collapsed .tab-label, .sidebar.collapsed .tab-count { display: inline; }
+    .sidebar.collapsed .tab-btn { justify-content: flex-start; padding: 8px 12px; }
     .sidebar .tab-btn { width: auto; flex-shrink: 0; padding: 8px 12px; }
     .sidebar .tab-btn.active::before { left: 10px; right: 10px; top: auto; bottom: 0; width: auto; height: 2.5px; border-radius: 4px 4px 0 0; }
     .container { padding: 16px 16px 64px; }
@@ -1558,7 +1560,7 @@
   .node rect.n-card { rx: 14; ry: 14; stroke-width: 1.25; transition: stroke 0.18s ease, stroke-width 0.18s ease; }
   .node:hover rect.n-card { stroke: var(--g-blue); stroke-width: 2.4; }
   .node.dim { opacity: 0.42; }
-  [data-theme="dark"] .node.dim { opacity: 0.5; }
+  :is([data-theme="dark"], [data-theme="cyber"], [data-theme="tokyo"], [data-theme="nordic"]) .node.dim { opacity: 0.5; }
   .node.highlight rect.n-card { stroke: var(--g-red-bright) !important; stroke-width: 2.5; }
   .node.highlight-cut rect.n-card { stroke: var(--g-green-bright) !important; stroke-width: 2.4; }
   .node.search-hit rect.n-card { stroke: var(--g-blue) !important; stroke-width: 2.6; }
@@ -1877,7 +1879,7 @@
     border: none; background: transparent; color: #8ab4f8; font-weight: 700;
     font-size: 12.5px; cursor: pointer; padding: 2px 6px; border-radius: 6px;
   }
-  [data-theme="dark"] .sb-act { color: #1a73e8; }
+  :is([data-theme="dark"], [data-theme="cyber"], [data-theme="tokyo"], [data-theme="nordic"]) .sb-act { color: #1a73e8; }
   .sb-act:hover { text-decoration: underline; }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1891,8 +1893,9 @@
     .m3-card, .kpi-tile, .gemini-card { box-shadow: none !important; border: 1px solid #dadce0 !important; break-inside: avoid; }
     .container { padding: 8px !important; }
   }
+  .sev-info { background: var(--g-blue-tonal); color: var(--g-blue-on-tonal); border-color: color-mix(in srgb, var(--g-blue) 32%, transparent); }
   /* Round 7: Interactive Severity x Ecosystem Risk Heatmap & Linear/Vim Triage Focus */
-  .risk-heatmap-wrap { margin-bottom: 16px; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--outline-subtle); }
+  .risk-heatmap-wrap { margin-bottom: 16px; padding: 14px 16px; border-radius: 14px; background: var(--surface-container); border: 1px solid var(--outline-subtle); }
   .hm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
   .hm-title { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); display: inline-flex; align-items: center; gap: 7px; }
   .hm-legend { display: inline-flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
@@ -1900,8 +1903,8 @@
   .hm-grid { width: 100%; border-collapse: separate; border-spacing: 5px; font-size: 12px; }
   .hm-grid th { font-size: 11px; font-weight: 600; color: var(--muted); text-align: center; padding: 4px 8px; text-transform: uppercase; letter-spacing: .04em; }
   .hm-grid th:first-child { text-align: left; }
-  .hm-row-lbl { font-weight: 600; color: var(--text); white-space: nowrap; padding: 4px 10px 4px 2px; font-family: var(--mono); font-size: 11.5px; }
-  .hm-cell { width: 100%; min-width: 58px; height: 30px; border-radius: 8px; border: 1px solid var(--outline-subtle); background: var(--surface-1); color: var(--muted); font-weight: 700; font-size: 12px; font-family: var(--mono); cursor: pointer; transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease; display: inline-flex; align-items: center; justify-content: center; }
+  .hm-row-lbl { font-weight: 600; color: var(--text); white-space: nowrap; padding: 4px 10px 4px 2px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; }
+  .hm-cell { width: 100%; min-width: 58px; height: 30px; border-radius: 8px; border: 1px solid var(--outline-subtle); background: var(--surface); color: var(--muted); font-weight: 700; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; cursor: pointer; transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease; display: inline-flex; align-items: center; justify-content: center; }
   .hm-cell:hover { transform: translateY(-1px); border-color: var(--g-blue); }
   .hm-cell:focus-visible { outline: 2px solid var(--g-blue); outline-offset: 2px; }
   .hm-cell.active { border: 2px solid var(--g-blue) !important; box-shadow: 0 0 0 3px rgba(66,133,244,.22); }
@@ -1915,7 +1918,7 @@
   tr.kbd-focus td:first-child { box-shadow: inset 3px 0 0 var(--g-blue); }
   .f-card.kbd-focus { outline: 2px solid var(--g-blue); outline-offset: 2px; box-shadow: 0 0 0 4px rgba(66,133,244,.16); }
   .clean-hero-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
-  .clean-action-card { text-align: left; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--outline-subtle); background: var(--surface-1); cursor: pointer; transition: border-color .16s ease, transform .16s ease; display: flex; flex-direction: column; gap: 6px; color: var(--text); }
+  .clean-action-card { text-align: left; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--outline-subtle); background: var(--surface); cursor: pointer; transition: border-color .16s ease, transform .16s ease; display: flex; flex-direction: column; gap: 6px; color: var(--text); }
   .clean-action-card:hover { border-color: var(--g-blue); transform: translateY(-2px); }
 </style>
 </head>
@@ -2066,7 +2069,7 @@
     </button>
     <button class="tab-btn ripple-host" data-tab="owasp" onclick="switchTab('owasp')" title="Compliance">
       <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
-      <span class="tab-label" data-i18n="tabOwasp"></span><span class="tab-count" id="badge-owasp">4</span>
+      <span class="tab-label" data-i18n="tabOwasp"></span><span class="tab-count" id="badge-owasp">7</span>
     </button>
 
     <div class="nav-group-lbl" data-i18n="navGrpDefense"></div>
@@ -2078,7 +2081,7 @@
     {{end}}
     <button class="tab-btn ripple-host" data-tab="redteam" onclick="switchTab('redteam')" title="Red-Team Arena">
       <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6L12 2z"/></svg>
-      <span class="tab-label" data-i18n="tabRedTeam"></span><span class="tab-count" id="badge-redteam">17</span>
+      <span class="tab-label" data-i18n="tabRedTeam"></span><span class="tab-count" id="badge-redteam">80</span>
     </button>
     <button class="tab-btn ripple-host" data-tab="hub" onclick="switchTab('hub')" title="Fleet Hub">
       <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
@@ -2535,7 +2538,7 @@
               </svg>
               <div class="rt-ring-val">
                 <span id="rt-rate-pct" style="font-size:18px;color:var(--g-green-bright);">--</span>
-                <span id="rt-rate-frac" style="font-size:10px;color:var(--muted);">0/17</span>
+                <span id="rt-rate-frac" style="font-size:10px;color:var(--muted);">0/80</span>
               </div>
             </div>
             <div>
@@ -3539,6 +3542,10 @@ const CURATED_THEMES = [
 ];
 const _savedTheme = localStorage.getItem("tricut_suite_theme") || localStorage.getItem("tricut_theme_v2") || "dark";
 let THEME = CURATED_THEMES.some(x => x.id === _savedTheme) ? _savedTheme : "dark";
+function isDarkTheme() {
+  const meta = CURATED_THEMES.find(x => x.id === THEME);
+  return !meta || meta.mode === "dark";
+}
 const ICO_BOLT = '<svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>';
 const ICO_TARGET = '<svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 18a8 8 0 118-8 8 8 0 01-8 8zm0-12a4 4 0 104 4 4 4 0 00-4-4z"/></svg>';
 const ICO_DOWNLOAD = '<svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v12.17l3.59-3.58L17 12l-5 5-5-5 1.41-1.41L11 14.17V2h1z"/></svg>';
@@ -3799,10 +3806,11 @@ function switchTab(id) {
   if (id === "redteam") renderRedTeam();
   try {
     if (window.history && typeof window.history.replaceState === "function") {
-      if (id === "graph") {
+      const hashId = (id === "inventory" && activeInventorySub === "rules") ? "rules" : id;
+      if (hashId === "graph") {
         if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
-      } else if (window.location.hash !== "#" + id) {
-        window.history.replaceState(null, "", "#" + id);
+      } else if (window.location.hash !== "#" + hashId) {
+        window.history.replaceState(null, "", "#" + hashId);
       }
     }
   } catch {}
@@ -4144,8 +4152,9 @@ function renderHistoryTrend() {
   const first = list[0], last = list[list.length - 1];
   const delta = (last.score || 0) - (first.score || 0);
   const deltaCls = delta > 0 ? "sev-ok" : delta < 0 ? "sev-critical" : "sev-low";
-  const gridCol = THEME === "dark" ? "rgba(255,255,255,0.08)" : "rgba(60,64,67,0.08)";
-  const lblCol = THEME === "dark" ? "#9aa0a6" : "#5f6368";
+  const darkMode = isDarkTheme();
+  const gridCol = darkMode ? "rgba(255,255,255,0.08)" : "rgba(60,64,67,0.08)";
+  const lblCol = darkMode ? "#9aa0a6" : "#5f6368";
 
   wrap.innerHTML = `<div class="history-card aurora-spot">
     <div class="history-head">
@@ -4165,8 +4174,8 @@ function renderHistoryTrend() {
             <stop offset="100%" stop-color="#34a853"/>
           </linearGradient>
           <linearGradient id="hist-fill" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#4285f4" stop-opacity="${THEME === "dark" ? "0.34" : "0.24"}"/>
-            <stop offset="55%" stop-color="#9b72cb" stop-opacity="${THEME === "dark" ? "0.14" : "0.10"}"/>
+            <stop offset="0%" stop-color="#4285f4" stop-opacity="${darkMode ? "0.34" : "0.24"}"/>
+            <stop offset="55%" stop-color="#9b72cb" stop-opacity="${darkMode ? "0.14" : "0.10"}"/>
             <stop offset="100%" stop-color="#34a853" stop-opacity="0.0"/>
           </linearGradient>
         </defs>
@@ -4181,7 +4190,7 @@ function renderHistoryTrend() {
           const col = pt.score >= 80 ? "#34a853" : pt.score >= 50 ? "#fbbc04" : "#ea4335";
           const lbl = pt.e.commit || ("#" + (idx + 1));
           return `<g onmouseenter="previewHistoryPoint(${idx})">
-            <circle class="history-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.8" fill="${THEME === "dark" ? "#1e1f20" : "#ffffff"}" stroke="${col}" stroke-width="2.4"/>
+            <circle class="history-dot" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.8" fill="${darkMode ? "#1e1f20" : "#ffffff"}" stroke="${col}" stroke-width="2.4"/>
             <text x="${pt.x.toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="${lblCol}" font-size="9.5" font-weight="600">${esc(lbl)}</text>
           </g>`;
         }).join("")}
@@ -4267,8 +4276,9 @@ function runDemoGuideStep(step) {
     toggleAllSim(turningOn);
     markDemoGuideDone(2);
     const sim = computeSimulatedMetrics();
+    const totalPaths = (DATA.trifecta_paths || []).length;
     showSnackbar(turningOn
-      ? (LANG === "zh" ? `最小割已生效：${sim.cutCount}/${sim.totalPaths} 条链路斩断 · 评分 ${sim.baseScore} → ${sim.newScore}` : `Min-Cut simulated: ${sim.cutCount}/${sim.totalPaths} chains severed · Score ${sim.baseScore} → ${sim.newScore}`)
+      ? (LANG === "zh" ? `最小割已生效：${sim.cutPathIDs.size}/${totalPaths} 条链路斩断 · 评分 ${DATA.score} → ${sim.displayScore}` : `Min-Cut simulated: ${sim.cutPathIDs.size}/${totalPaths} chains severed · Score ${DATA.score} → ${sim.displayScore}`)
       : (LANG === "zh" ? "已重置最小割推演" : "Reset Min-Cut simulation"));
   } else if (step === 3) {
     stopTour();
@@ -4565,16 +4575,17 @@ function renderGraph() {
   const overviewPath = (!activePath && !nodeQuery && !quickQuery) ? (DATA.trifecta_paths || []).find(p => !sim.cutPathIDs.has(p.id)) : null;
   const overviewEdges = new Set(overviewPath ? overviewPath.edges.map(e => e.from + "->" + e.to) : []);
 
-  const nodeFill = THEME === "dark" ? "#1e1f20" : "#ffffff";
-  const nodeStroke = THEME === "dark" ? "#3c4043" : "#d9e1ec";
-  const textFill = THEME === "dark" ? "#e3e3e3" : "#1f1f1f";
-  const subFill  = THEME === "dark" ? "#9aa0a6" : "#5f6368";
-  const hdrBg    = THEME === "dark" ? "#282a2c" : "#eef3fa";
-  const iconBg   = THEME === "dark" ? "#2d2f31" : "#f4f7fc";
+  const darkMode = isDarkTheme();
+  const nodeFill = darkMode ? "#1e1f20" : "#ffffff";
+  const nodeStroke = darkMode ? "#3c4043" : "#d9e1ec";
+  const textFill = darkMode ? "#e3e3e3" : "#1f1f1f";
+  const subFill  = darkMode ? "#9aa0a6" : "#5f6368";
+  const hdrBg    = darkMode ? "#282a2c" : "#eef3fa";
+  const iconBg   = darkMode ? "#2d2f31" : "#f4f7fc";
 
   let out = `<defs>
     <filter id="g-shadow" x="-10%" y="-14%" width="120%" height="136%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="${THEME === "dark" ? "0.42" : "0.08"}"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="${darkMode ? "0.42" : "0.08"}"/>
     </filter>
     <filter id="photon-glow" x="-60%" y="-60%" width="220%" height="220%">
       <feGaussianBlur stdDeviation="2.4" result="blur"/>
@@ -4595,7 +4606,7 @@ function renderGraph() {
       <stop offset="52%" stop-color="#9b72cb"/>
       <stop offset="100%" stop-color="#00d2ff"/>
     </linearGradient>
-    <marker id="m-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1.2 L10 5 L0 8.8z" fill="${THEME === "dark" ? "#5f6368" : "#bdc1c6"}"/></marker>
+    <marker id="m-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1.2 L10 5 L0 8.8z" fill="${darkMode ? "#5f6368" : "#bdc1c6"}"/></marker>
     <marker id="m-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#ea4335"/></marker>
     <marker id="m-cut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#00c896"/></marker>
     <marker id="m-hov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#4285f4"/></marker>
@@ -4712,7 +4723,7 @@ function renderGraph() {
     const pw = Math.max(Math.round(78 * pillScale), Math.round((mb.text.length * 9.2 + 22) * pillScale));
     out += `<g class="edge-mech-pill" filter="url(#g-shadow)" transform="translate(${mb.x},${py})">
       <rect x="${-pw/2}" y="${-pillH/2}" width="${pw}" height="${pillH}" rx="${pillH/2}" fill="${nodeFill}" stroke="#ea4335" stroke-width="${(1.6 * pillScale).toFixed(1)}"/>
-      <text x="0" y="${Math.round(pillFont * 0.36)}" text-anchor="middle" fill="${THEME === "dark" ? "#fad2cf" : "#a50e0e"}" font-size="${pillFont}" font-weight="700">${esc(mb.text)}</text>
+      <text x="0" y="${Math.round(pillFont * 0.36)}" text-anchor="middle" fill="${darkMode ? "#fad2cf" : "#a50e0e"}" font-size="${pillFont}" font-weight="700">${esc(mb.text)}</text>
     </g>`;
   });
 
@@ -4729,7 +4740,15 @@ function renderGraph() {
     if (sim.remainingPaths === 0 && (DATA.trifecta_paths || []).length > 0) {
       statusPill.innerHTML = `<div class="graph-allcut-pill">✓ ${esc(t.kpiCleanChains)}</div>`;
     } else if (quickQuery) {
-      const qNames = { rce: t.qqRce, secrets: t.qqSecrets, autofix: t.qqAutofix };
+      const qNames = {
+        rce: t.qqRce,
+        secrets: t.qqSecrets,
+        autofix: t.qqAutofix,
+        "rel:executes": t.qqRelExec || "EXECUTES",
+        "rel:exfiltrates": t.qqRelExfil || "EXFILTRATES",
+        "rel:reads_secret": t.qqRelSecret || "READS_SECRET",
+        "rel:delegates": t.qqRelDelegate || "DELEGATES"
+      };
       statusPill.innerHTML = `<div class="graph-query-pill" style="display:inline-flex;align-items:center;gap:5px;">${ICO_BOLT}${esc(t.qqStatusFmt(qNames[quickQuery] || quickQuery, qqNodes.size))}</div>`;
     } else if (activePath) {
       const stepTag = activeStep > 0 ? t.stepLabels[Math.min(activeStep - 1, 3)] : t.stepAll;
@@ -5151,7 +5170,7 @@ function renderRiskHeatmap() {
       </div>
       <div class="brand-sub">${esc(t.cleanSub)}</div>
       <div class="clean-hero-grid">
-        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');switchTkTab('probe');}else{switchTab('assets');}">
+        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');selectToolkitTab('probe');}else{switchTab('assets');}">
           <strong style="font-size:13px;">${esc(t.cleanActProbe)}</strong>
           <span class="brand-sub" style="font-size:11.5px;">${esc(t.cleanActProbeDesc)}</span>
         </button>
@@ -5159,7 +5178,7 @@ function renderRiskHeatmap() {
           <strong style="font-size:13px;">${esc(t.cleanActRedteam)}</strong>
           <span class="brand-sub" style="font-size:11.5px;">${esc(t.cleanActRedteamDesc)}</span>
         </button>
-        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');switchTkTab('lock');}else{exportJSON();}">
+        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');selectToolkitTab('doctor');}else{exportJSON();}">
           <strong style="font-size:13px;">${esc(t.cleanActLock)}</strong>
           <span class="brand-sub" style="font-size:11.5px;">${esc(t.cleanActLockDesc)}</span>
         </button>
@@ -5224,14 +5243,14 @@ function toggleHeatmapCell(adapter, sev) {
   }
   adSel.value = adapter;
   activeSev = sev;
-  renderSeverityFilters();
+  populateFilterSelects();
   renderFindings();
 }
 
 function clearHeatmapFilter() {
   document.getElementById("adapter-filter").value = "";
   activeSev = "all";
-  renderSeverityFilters();
+  populateFilterSelects();
   renderFindings();
 }
 
@@ -5700,7 +5719,12 @@ window.addEventListener("keydown", e => {
     const sheetOpen = document.getElementById("sheet")?.classList.contains("open");
     const dlgOpen = document.getElementById("dialog-wrap")?.classList.contains("open");
     const cmdkOpen = document.getElementById("cmdk-wrap")?.classList.contains("open");
-    if (sheetOpen || dlgOpen || cmdkOpen) { closeDrawer(); closeDialog(); return; }
+    if (sheetOpen || dlgOpen || cmdkOpen) {
+      if (cmdkOpen && typeof closeCmdK === "function") closeCmdK();
+      closeDrawer();
+      closeDialog();
+      return;
+    }
     if (typeof isGraphFullscreen === "function" && isGraphFullscreen()) { setGraphFullscreen(false); return; }
     closeDrawer(); closeDialog();
     return;
@@ -5708,7 +5732,7 @@ window.addEventListener("keydown", e => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const findingsActive = document.getElementById("panel-findings")?.classList.contains("active");
-  const drawerOpen = document.getElementById("drawer-wrap")?.classList.contains("open");
+  const drawerOpen = document.getElementById("sheet")?.classList.contains("open");
   if (findingsActive && !drawerOpen && visibleFindingsList.length) {
     if (e.key === "j" || e.key === "ArrowDown") {
       e.preventDefault();
@@ -5726,14 +5750,12 @@ window.addEventListener("keydown", e => {
       return;
     }
   }
-  if (e.key === "1") switchTab("graph");
-  else if (e.key === "2") switchTab("findings");
-  else if (e.key === "3") switchTab("owasp");
-  else if (e.key === "4") switchTab("assets");
-  else if (e.key === "5" && LIVE_MODE) switchTab("shield");
-  else if (e.key === "6" && LIVE_MODE) switchTab("redteam");
-  else if (e.key === "7" && LIVE_MODE) switchTab("toolkit");
-  else if (e.key === "8" && LIVE_MODE) switchTab("hub");
+  if (e.key >= "1" && e.key <= "8") {
+    const targetTab = TAB_ORDER[Number(e.key) - 1];
+    if (targetTab && document.getElementById("panel-" + targetTab)) {
+      switchTab(targetTab);
+    }
+  }
   else if (e.key === "/") { e.preventDefault(); switchTab("findings"); document.getElementById("finding-search").focus(); }
   else if (e.key === "f" || e.key === "F") { e.preventDefault(); if (typeof toggleGraphFullscreen === "function") toggleGraphFullscreen(); }
   else if (e.key === "t" || e.key === "T") toggleTheme();
@@ -5781,11 +5803,12 @@ function buildStandaloneGraphSVG() {
   clone.querySelectorAll("animateMotion").forEach(el => {
     if (el.parentElement) el.parentElement.remove();
   });
-  const bgCol = THEME === "dark" ? "#161718" : "#fcfdff";
-  const edgeCol = THEME === "dark" ? "#444746" : "#d2d9e4";
-  const redCol = THEME === "dark" ? "#f28b82" : "#ea4335";
-  const greenCol = THEME === "dark" ? "#81c995" : "#34a853";
-  const blueCol = THEME === "dark" ? "#8ab4f8" : "#4285f4";
+  const darkMode = isDarkTheme();
+  const bgCol = darkMode ? "#161718" : "#fcfdff";
+  const edgeCol = darkMode ? "#444746" : "#d2d9e4";
+  const redCol = darkMode ? "#f28b82" : "#ea4335";
+  const greenCol = darkMode ? "#81c995" : "#34a853";
+  const blueCol = darkMode ? "#8ab4f8" : "#4285f4";
   const styleEl = document.createElementNS("http://www.w3.org/2000/svg", "style");
   styleEl.textContent = `
     text { font-family: "Google Sans", "Inter", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif; }
@@ -5924,7 +5947,7 @@ function exportExecutiveBrief() {
   const isZH = LANG === "zh";
   const roi = (DATA.min_cut_plan && DATA.min_cut_plan.roi) || {};
   const chokes = (DATA.graph && DATA.graph.metrics && DATA.graph.metrics.choke_points) || [];
-  const fws = (COMPLIANCE && COMPLIANCE.frameworks) || [];
+  const fws = (COMPLIANCE_DATA && COMPLIANCE_DATA.frameworks) || [];
   const lines = [
     isZH ? `# Tricut AI 智能体安全态势与合规管理层简报 (v${DATA.tool_version})` : `# Tricut AI Agent Security & Compliance Executive Brief (v${DATA.tool_version})`,
     "",
@@ -5937,7 +5960,7 @@ function exportExecutiveBrief() {
           : `- **Min-Cut Remediation ROI**: **${roi.min_cut_edits}** minimal edits sever **${DATA.min_cut_plan.broken_paths}/${DATA.min_cut_plan.total_paths}** chains (**${Number(roi.compression_ratio).toFixed(1)}:1 compression**, **${Number(roi.effort_saved_pct || 0).toFixed(0)}%** effort saved)`)
       : "",
     "",
-    isZH ? "## 六大合规框架评估" : "## Six-Framework Compliance Scorecard",
+    isZH ? "## 七大合规框架评估" : "## Seven-Framework Compliance Scorecard",
     isZH ? "| 框架 | 通过 | 得分 |" : "| Framework | Passed | Score |",
     "| :--- | :---: | :---: |",
     ...fws.map(fw => `| ${pick(fw.name, fw.name_zh)} | ${fw.passed}/${fw.total} | **${fw.score_pct}%** |`),
@@ -6770,6 +6793,9 @@ function updateWasmStatusChip() {
   } else if (rtWasmState === "file_restricted") {
     el.className = "chip sev-high";
     el.textContent = LANG === "zh" ? "⚠ file:// 禁止加载 WASM · 请运行 tricut up" : "⚠ file:// blocks WASM fetch · Run tricut up";
+  } else if (rtWasmState === "error") {
+    el.className = "chip sev-critical";
+    el.textContent = LANG === "zh" ? "✗ WASM 加载失败 · 请重试或刷新页面" : "✗ WASM load failed · Retry or refresh page";
   } else {
     el.className = "chip sev-info";
     el.textContent = LANG === "zh" ? "⚡ 浏览器内真实 Go WASM 驱动（按需加载）" : "⚡ Powered by Real Go WASM (loads on first fire)";
@@ -6800,7 +6826,7 @@ async function ensureRedTeamWasm(forceReload) {
   rtWasmState = "loading";
   updateWasmStatusChip();
   window.__tricutRtWasmPromise = (async () => {
-    const bust = encodeURIComponent(forceReload ? String(Date.now()) : ((DATA && (DATA.timestamp || DATA.tool_version)) || "1.1.1"));
+    const bust = encodeURIComponent(forceReload ? String(Date.now()) : ((DATA && (DATA.timestamp || DATA.tool_version)) || "1.2.1"));
     const execBase = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/wasm_exec.js") : "./playground/wasm_exec.js";
     const wasmBase = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/tricut.wasm") : "./playground/tricut.wasm";
     const execUrl = `${execBase}?v=${bust}`;
@@ -7144,6 +7170,7 @@ function renderRedTeam() {
     if (arc) arc.style.strokeDashoffset = circ;
     if (pctEl) pctEl.textContent = "--";
     if (fracEl) fracEl.textContent = "0/80";
+    if (badge) badge.textContent = "0/80";
     if (chips) chips.innerHTML = "";
     if (flt) flt.innerHTML = "";
     grid.innerHTML = `<div class="brand-sub" style="padding:12px 4px;">${esc(t.rtEmpty)}</div>`;
@@ -7292,6 +7319,11 @@ function renderUnifiedHub() {
   const kpiEl = document.getElementById("uhub-kpis");
   if (!d || !avgEl) return;
   if (badge) badge.textContent = d.total_nodes || 0;
+  const ssePill = document.getElementById("uhub-sse-pill");
+  if (ssePill && !LIVE_MODE) {
+    ssePill.className = "chip sev-info";
+    ssePill.textContent = LANG === "zh" ? "离线演示快照" : "Offline Snapshot";
+  }
 
   // Enterprise Control-Plane Status Badges (ACID WAL, RBAC, Signed Policy Drift)
   const walChip = document.getElementById("uhub-wal-chip");
@@ -7594,7 +7626,7 @@ async function renderToolkit() {
     }
     prof = prof || {};
     acts.innerHTML = `
-      <button class="m3-btn m3-btn-tonal" style="height:32px;padding:0 12px;font-size:12px;" onclick="copyTextCmd((TOOLKIT_CACHE.sandbox && TOOLKIT_CACHE.sandbox.content) || '')">${esc(t.tkCopy)}</button>
+      <button class="m3-btn m3-btn-tonal" style="height:32px;padding:0 12px;font-size:12px;" onclick="copyTextCmd((TOOLKIT_CACHE.sandbox && TOOLKIT_CACHE.sandbox.content) || (TOOLKIT_INIT && TOOLKIT_INIT.sandboxes && TOOLKIT_INIT.sandboxes[activeSandboxTarget] && TOOLKIT_INIT.sandboxes[activeSandboxTarget].content) || '')">${esc(t.tkCopy)}</button>
       <button class="m3-btn btn-aurora" style="height:32px;padding:0 14px;font-size:12px;" onclick="downloadTextArtifact(${jsAttr(prof.filename || "tricut-sandbox.sb")}, (TOOLKIT_CACHE.sandbox && TOOLKIT_CACHE.sandbox.content) || (TOOLKIT_INIT && TOOLKIT_INIT.sandboxes && TOOLKIT_INIT.sandboxes[activeSandboxTarget] && TOOLKIT_INIT.sandboxes[activeSandboxTarget].content) || '', 'text/plain')">${ICO_DOWNLOAD}${esc(prof.filename || t.tkDownload)}</button>
     `;
     const sbs = [
@@ -7651,12 +7683,16 @@ async function renderToolkit() {
           <pre class="g-code" style="flex:1;margin:0;">${esc(cmd)}</pre>
           <button class="m3-filter-chip" onclick="copyTextCmd(${jsAttr(cmd)})">${esc(t.copyCmd)}</button>
         </div>`;
+    } else if (lockRep.error) {
+      lockHTML = `<div class="chip sev-critical">✗ ${esc(lockRep.error)}</div>`;
     } else if (lockRep.drift) {
       const d = lockRep.drift;
-      const drifted = (d.modified || []).length + (d.added || []).length + (d.removed || []).length;
-      lockHTML = drifted === 0
+      const drifts = Array.isArray(d.drifts) ? d.drifts : [];
+      const drifted = drifts.length;
+      const sigErr = d.signature_error ? `<div class="chip sev-critical" style="margin-top:6px;">✗ ${esc(d.signature_error)}</div>` : "";
+      lockHTML = (d.clean !== false && drifted === 0 && !d.signature_error)
         ? `<div class="chip sev-ok">${esc(t.tkLockClean)}</div>`
-        : `<div class="chip sev-critical">${esc(t.tkLockDrift(drifted))}</div>`;
+        : `<div class="chip sev-critical">${esc(t.tkLockDrift(drifted || 1))}</div>${sigErr}`;
     }
     body.innerHTML = `
       <h4 style="margin:0 0 10px;">${esc(t.tkDoctorTitle)}</h4>
@@ -8212,7 +8248,10 @@ document.getElementById("lang-en").classList.toggle("active", LANG === "en");
 renderAll();
 function syncTabFromHash() {
   const raw = String(window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
-  if (!raw) return;
+  if (!raw) {
+    if (currentTabId !== "graph") switchTab("graph");
+    return;
+  }
   const allowed = ["graph", "findings", "owasp", "shield", "redteam", "hub", "toolkit", "inventory", "assets", "rules"];
   if (!allowed.includes(raw)) return;
   const targetPanel = (raw === "assets" || raw === "rules") ? "inventory" : raw;

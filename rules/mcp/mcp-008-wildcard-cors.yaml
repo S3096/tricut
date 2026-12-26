@@ -19,7 +19,7 @@ match:
   condition: or
   clauses:
     - type: regex
-      pattern: '(?i)(?:"allowedOrigins"\s*:\s*\[\s*"\*"\s*\]|Access-Control-Allow-Origin["'':\s]+\*|OLLAMA_ORIGINS\s*[:=]\s*["'']?\*["'']?)'
+      pattern: '(?im)^[^#/\n]*(?:"allowedOrigins"\s*:\s*\[\s*"\*"\s*\]|Access-Control-Allow-Origin["'':\s]+\*|OLLAMA_ORIGINS\s*[:=]\s*["'']?\*["'']?)'
 remediation:
   autofix_id: ""
   fix_cost: 1

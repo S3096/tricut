@@ -28,7 +28,7 @@ type SecretBroker struct {
 
 var (
 	reSecretHandle = regexp.MustCompile(`tricut://secret/([A-Za-z0-9_.\-]+)`)
-	reEmbeddedURL  = regexp.MustCompile(`https?://([A-Za-z0-9.\-]+(?::\d+)?)`)
+	reEmbeddedURL  = regexp.MustCompile(`https?://[^\s"'<>\\}\]]+`)
 )
 
 // NewSecretBroker initializes an empty Zero-Secret Credential Broker.
@@ -102,7 +102,16 @@ func (b *SecretBroker) ValidateToolCallHandles(argStr string) (ruleID, reason st
 	if len(handles) == 0 {
 		return "", ""
 	}
-	urls := reEmbeddedURL.FindAllStringSubmatch(argStr, -1)
+	rawURLs := reEmbeddedURL.FindAllString(argStr, -1)
+	parsedHosts := make([]string, 0, len(rawURLs))
+	for _, rawU := range rawURLs {
+		cleaned := strings.TrimRight(rawU, ",.;:)")
+		u, err := url.Parse(cleaned)
+		if err != nil || u.Hostname() == "" {
+			return "TRICUT-RT-020", fmt.Sprintf("credential broker blocked secret handle alongside unparseable URL %q", cleaned)
+		}
+		parsedHosts = append(parsedHosts, strings.ToLower(u.Hostname()))
+	}
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 
@@ -112,8 +121,10 @@ func (b *SecretBroker) ValidateToolCallHandles(argStr string) (ruleID, reason st
 		if !ok {
 			return "TRICUT-RT-020", fmt.Sprintf("unknown credential broker handle tricut://secret/%s (unregistered secret)", hm[1])
 		}
-		for _, um := range urls {
-			host := stripPort(strings.ToLower(um[1]))
+		if len(parsedHosts) == 0 {
+			return "TRICUT-RT-020", fmt.Sprintf("credential broker blocked secret handle tricut://secret/%s with no verifiable allowlisted destination URL (allowed: %s)", key, strings.Join(rule.AllowedHosts, ", "))
+		}
+		for _, host := range parsedHosts {
 			if !hostAllowed(host, rule.AllowedHosts) {
 				return "TRICUT-RT-020", fmt.Sprintf("credential broker blocked secret handle tricut://secret/%s destined for non-allowlisted host %q (allowed: %s)", key, host, strings.Join(rule.AllowedHosts, ", "))
 			}

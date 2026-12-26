@@ -119,14 +119,18 @@ func Analyze(asset model.Asset) []model.Finding {
 
 	for idx, line := range lines {
 		lineNum := idx + 1
-		// Skip env variable indirection like ${OPENAI_API_KEY}
-		if strings.Contains(line, "${") && !strings.Contains(line, "sk-") && !strings.Contains(line, "AKIA") {
-			continue
-		}
+		trimmedLine := strings.TrimSpace(line)
 		for _, p := range patterns {
 			matches := p.regex.FindAllString(line, -1)
 			for _, m := range matches {
 				if isPlaceholder(m) {
+					continue
+				}
+				// Skip env-var template references like `${OPENAI_API_KEY}` without skipping real keys on the same line.
+				if strings.Contains(m, "${") {
+					continue
+				}
+				if p.ruleID == "TRICUT-SEC-008" && !hasRealPEMKeyBody(lines, idx, trimmedLine) {
 					continue
 				}
 				if p.minEntropy > 0 && ShannonEntropy(m) < p.minEntropy {
@@ -181,6 +185,42 @@ func isPlaceholder(val string) bool {
 	lower := strings.ToLower(val)
 	for _, pw := range placeholderWords {
 		if strings.Contains(lower, pw) {
+			return true
+		}
+	}
+	return false
+}
+
+var rePEMBase64Line = regexp.MustCompile(`^[A-Za-z0-9+/=]{24,}$`)
+
+// hasRealPEMKeyBody confirms a PEM PRIVATE KEY header is accompanied by real Base64 key body lines
+// (or an inline escaped `\n` PEM body) so error messages, docs, and regex definitions mentioning
+// "-----BEGIN PRIVATE KEY-----" do not trigger Critical false positives.
+func hasRealPEMKeyBody(lines []string, headerIdx int, trimmedLine string) bool {
+	if strings.Contains(trimmedLine, "-----END ") {
+		if strings.Contains(trimmedLine, "\\n") {
+			for _, part := range strings.Split(trimmedLine, "\\n") {
+				p := strings.Trim(strings.TrimSpace(part), `"'`)
+				if rePEMBase64Line.MatchString(p) && !isPlaceholder(p) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	limit := headerIdx + 4
+	if limit > len(lines) {
+		limit = len(lines)
+	}
+	for i := headerIdx + 1; i < limit; i++ {
+		next := strings.TrimSpace(lines[i])
+		if next == "" {
+			continue
+		}
+		if strings.HasPrefix(next, "Proc-Type:") || strings.HasPrefix(next, "DEK-Info:") {
+			return true
+		}
+		if rePEMBase64Line.MatchString(next) && !isPlaceholder(next) && ShannonEntropy(next) >= 2.8 {
 			return true
 		}
 	}

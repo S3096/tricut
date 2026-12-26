@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -296,6 +297,14 @@ func decodeFileURI(raw string) (string, bool) {
 		return "", false
 	}
 	rest := strings.TrimSpace(raw)[len("file://"):]
+	// Decode up to 2 rounds of percent-encoding so `%2e%2e` and `%252e%252e` cannot evade traversal checks.
+	for i := 0; i < 2; i++ {
+		if unescaped, err := url.PathUnescape(rest); err == nil && unescaped != rest {
+			rest = unescaped
+		} else {
+			break
+		}
+	}
 	// Strip optional localhost prefix: file://localhost/etc/passwd -> /etc/passwd
 	if strings.HasPrefix(strings.ToLower(rest), "localhost/") {
 		rest = rest[len("localhost"):]
@@ -337,12 +346,12 @@ func checkAllowedWorkspaces(toolName string, args any, allowedRoots []string) (s
 		if isWindowsDriveRelative(raw) {
 			return "TRICUT-RT-024", fmt.Sprintf("ambiguous drive-relative path %q in tool %q is outside allowed workspaces [%s]", raw, toolName, strings.Join(allowedRoots, ", "))
 		}
+		if strings.HasPrefix(strings.TrimSpace(raw), "~") {
+			return "TRICUT-RT-024", fmt.Sprintf("home-directory path %q in tool %q is outside allowed workspaces [%s]", raw, toolName, strings.Join(allowedRoots, ", "))
+		}
 		if !isAbsoluteAnyOS(raw) {
 			// Clean relative path without `..` stays within the active workspace.
 			continue
-		}
-		if strings.HasPrefix(raw, "~") {
-			return "TRICUT-RT-024", fmt.Sprintf("home-directory path %q in tool %q is outside allowed workspaces [%s]", raw, toolName, strings.Join(allowedRoots, ", "))
 		}
 		cand := normalizeComparablePath(raw)
 		allowed := false

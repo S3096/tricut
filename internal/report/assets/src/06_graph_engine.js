@@ -154,16 +154,17 @@ function renderGraph() {
   const overviewPath = (!activePath && !nodeQuery && !quickQuery) ? (DATA.trifecta_paths || []).find(p => !sim.cutPathIDs.has(p.id)) : null;
   const overviewEdges = new Set(overviewPath ? overviewPath.edges.map(e => e.from + "->" + e.to) : []);
 
-  const nodeFill = THEME === "dark" ? "#1e1f20" : "#ffffff";
-  const nodeStroke = THEME === "dark" ? "#3c4043" : "#d9e1ec";
-  const textFill = THEME === "dark" ? "#e3e3e3" : "#1f1f1f";
-  const subFill  = THEME === "dark" ? "#9aa0a6" : "#5f6368";
-  const hdrBg    = THEME === "dark" ? "#282a2c" : "#eef3fa";
-  const iconBg   = THEME === "dark" ? "#2d2f31" : "#f4f7fc";
+  const darkMode = isDarkTheme();
+  const nodeFill = darkMode ? "#1e1f20" : "#ffffff";
+  const nodeStroke = darkMode ? "#3c4043" : "#d9e1ec";
+  const textFill = darkMode ? "#e3e3e3" : "#1f1f1f";
+  const subFill  = darkMode ? "#9aa0a6" : "#5f6368";
+  const hdrBg    = darkMode ? "#282a2c" : "#eef3fa";
+  const iconBg   = darkMode ? "#2d2f31" : "#f4f7fc";
 
   let out = `<defs>
     <filter id="g-shadow" x="-10%" y="-14%" width="120%" height="136%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="${THEME === "dark" ? "0.42" : "0.08"}"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="${darkMode ? "0.42" : "0.08"}"/>
     </filter>
     <filter id="photon-glow" x="-60%" y="-60%" width="220%" height="220%">
       <feGaussianBlur stdDeviation="2.4" result="blur"/>
@@ -184,7 +185,7 @@ function renderGraph() {
       <stop offset="52%" stop-color="#9b72cb"/>
       <stop offset="100%" stop-color="#00d2ff"/>
     </linearGradient>
-    <marker id="m-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1.2 L10 5 L0 8.8z" fill="${THEME === "dark" ? "#5f6368" : "#bdc1c6"}"/></marker>
+    <marker id="m-def" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1.2 L10 5 L0 8.8z" fill="${darkMode ? "#5f6368" : "#bdc1c6"}"/></marker>
     <marker id="m-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#ea4335"/></marker>
     <marker id="m-cut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#00c896"/></marker>
     <marker id="m-hov" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#4285f4"/></marker>
@@ -301,7 +302,7 @@ function renderGraph() {
     const pw = Math.max(Math.round(78 * pillScale), Math.round((mb.text.length * 9.2 + 22) * pillScale));
     out += `<g class="edge-mech-pill" filter="url(#g-shadow)" transform="translate(${mb.x},${py})">
       <rect x="${-pw/2}" y="${-pillH/2}" width="${pw}" height="${pillH}" rx="${pillH/2}" fill="${nodeFill}" stroke="#ea4335" stroke-width="${(1.6 * pillScale).toFixed(1)}"/>
-      <text x="0" y="${Math.round(pillFont * 0.36)}" text-anchor="middle" fill="${THEME === "dark" ? "#fad2cf" : "#a50e0e"}" font-size="${pillFont}" font-weight="700">${esc(mb.text)}</text>
+      <text x="0" y="${Math.round(pillFont * 0.36)}" text-anchor="middle" fill="${darkMode ? "#fad2cf" : "#a50e0e"}" font-size="${pillFont}" font-weight="700">${esc(mb.text)}</text>
     </g>`;
   });
 
@@ -318,7 +319,15 @@ function renderGraph() {
     if (sim.remainingPaths === 0 && (DATA.trifecta_paths || []).length > 0) {
       statusPill.innerHTML = `<div class="graph-allcut-pill">✓ ${esc(t.kpiCleanChains)}</div>`;
     } else if (quickQuery) {
-      const qNames = { rce: t.qqRce, secrets: t.qqSecrets, autofix: t.qqAutofix };
+      const qNames = {
+        rce: t.qqRce,
+        secrets: t.qqSecrets,
+        autofix: t.qqAutofix,
+        "rel:executes": t.qqRelExec || "EXECUTES",
+        "rel:exfiltrates": t.qqRelExfil || "EXFILTRATES",
+        "rel:reads_secret": t.qqRelSecret || "READS_SECRET",
+        "rel:delegates": t.qqRelDelegate || "DELEGATES"
+      };
       statusPill.innerHTML = `<div class="graph-query-pill" style="display:inline-flex;align-items:center;gap:5px;">${ICO_BOLT}${esc(t.qqStatusFmt(qNames[quickQuery] || quickQuery, qqNodes.size))}</div>`;
     } else if (activePath) {
       const stepTag = activeStep > 0 ? t.stepLabels[Math.min(activeStep - 1, 3)] : t.stepAll;
@@ -740,7 +749,7 @@ function renderRiskHeatmap() {
       </div>
       <div class="brand-sub">${esc(t.cleanSub)}</div>
       <div class="clean-hero-grid">
-        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');switchTkTab('probe');}else{switchTab('assets');}">
+        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');selectToolkitTab('probe');}else{switchTab('assets');}">
           <strong style="font-size:13px;">${esc(t.cleanActProbe)}</strong>
           <span class="brand-sub" style="font-size:11.5px;">${esc(t.cleanActProbeDesc)}</span>
         </button>
@@ -748,7 +757,7 @@ function renderRiskHeatmap() {
           <strong style="font-size:13px;">${esc(t.cleanActRedteam)}</strong>
           <span class="brand-sub" style="font-size:11.5px;">${esc(t.cleanActRedteamDesc)}</span>
         </button>
-        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');switchTkTab('lock');}else{exportJSON();}">
+        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');selectToolkitTab('doctor');}else{exportJSON();}">
           <strong style="font-size:13px;">${esc(t.cleanActLock)}</strong>
           <span class="brand-sub" style="font-size:11.5px;">${esc(t.cleanActLockDesc)}</span>
         </button>
@@ -813,14 +822,14 @@ function toggleHeatmapCell(adapter, sev) {
   }
   adSel.value = adapter;
   activeSev = sev;
-  renderSeverityFilters();
+  populateFilterSelects();
   renderFindings();
 }
 
 function clearHeatmapFilter() {
   document.getElementById("adapter-filter").value = "";
   activeSev = "all";
-  renderSeverityFilters();
+  populateFilterSelects();
   renderFindings();
 }
 

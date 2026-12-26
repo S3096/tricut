@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const pkg = JSON.parse(
   fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8")
 );
-const VERSION = process.env.TRICUT_VERSION || pkg.version;
+const VERSION = (process.env.TRICUT_VERSION || pkg.version).replace(/^v/i, "");
 const PLATFORM_MAP = { darwin: "darwin", linux: "linux", win32: "windows" };
 const ARCH_MAP = { x64: "amd64", arm64: "arm64" };
 
@@ -68,8 +68,16 @@ async function ensureBinary() {
   } else {
     const ps = spawnSync(
       "powershell",
-      ["-NoProfile", "-NonInteractive", "-Command", "Expand-Archive", "-Force", "-LiteralPath", tmpArchive, "-DestinationPath", outDir],
-      { stdio: "inherit" }
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Expand-Archive -Force -LiteralPath $env:TRICUT_ZIP -DestinationPath $env:TRICUT_OUT",
+      ],
+      {
+        stdio: "inherit",
+        env: { ...process.env, TRICUT_ZIP: tmpArchive, TRICUT_OUT: outDir },
+      }
     );
     fs.rmSync(tmpArchive, { force: true });
     if (ps.status !== 0 || !fs.existsSync(binPath)) {

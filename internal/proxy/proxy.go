@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
@@ -46,8 +47,9 @@ type Config struct {
 	DisableANSIGuard   bool                                   // Disable terminal ANSI escape & line-jumping sanitizer (TRICUT-RT-015)
 	MaxToolCallsPerMin int                                    // Sliding 60s per-tool call rate limit (0 => default 30; <0 disables)
 	CanaryTokens       []string                               // Optional active-deception canary honey-token values (TRICUT-RT-019)
-	SecretBroker       *SecretBroker                          // Optional zero-secret credential broker (TRICUT-RT-020)
-	UserIntent         string                                 // Optional session User Intent Anchor for goal-hijacking alignment defense (TRICUT-RT-021)
+	SecretBroker            *SecretBroker                          // Optional zero-secret credential broker (TRICUT-RT-020)
+	UserIntent              string                                 // Optional session User Intent Anchor for goal-hijacking alignment defense (TRICUT-RT-021)
+	AllowInBandIntentUpdate bool                                   // Opt-in flag allowing trusted clients to update intent via tricut/setIntent / X-Tricut-Intent (default: false)
 	AllowedRecipients  []string                               // Optional allowlist of outbound email recipients or "@domain.com" suffixes (TRICUT-RT-022)
 	AllowedDomains     []string                               // Optional allowlist of outbound external hostnames or ".domain.com" suffixes (TRICUT-RT-022)
 	SemanticGuard      *semanticguard.Guard                   // Optional adaptive multilingual semantic prompt-injection guard
@@ -180,6 +182,25 @@ func NewPolicyEngine(cfg Config) *PolicyEngine {
 	}
 }
 
+// GetUserIntent returns the current active User Intent Anchor safely.
+func (p *PolicyEngine) GetUserIntent() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.userIntent
+}
+
+func buildBlockResponse(id any, ruleID, reason string) []byte {
+	b, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      id,
+		"error": map[string]any{
+			"code":    -32001,
+			"message": fmt.Sprintf("[Tricut Zero-Trust Proxy %s] %s", ruleID, reason),
+		},
+	})
+	return b
+}
+
 // SetUserIntent dynamically updates the session's active User Intent Anchor for AlignmentCheck & IFC pinning.
 func (p *PolicyEngine) SetUserIntent(intent string) {
 	p.mu.Lock()
@@ -243,6 +264,11 @@ func (p *PolicyEngine) log(ev AuditEvent) {
 // If blocked in strict mode, forward is false and blockResp contains a JSON-RPC error response
 // to send immediately back to the client.
 func (p *PolicyEngine) InspectClientMessage(raw []byte) (forward bool, blockResp []byte) {
+	// Strip optional UTF-8 BOM before parser inspection to prevent parser-differential bypasses.
+	raw = bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return true, nil
+	}
 	if exceedsJSONDepth(raw, maxJSONNestingDepth) {
 		return p.blockBatchPayload("TRICUT-RT-012", fmt.Sprintf("blocked deeply-nested JSON payload exceeding depth limit %d (parser DoS defense)", maxJSONNestingDepth))
 	}
@@ -256,16 +282,51 @@ func (p *PolicyEngine) InspectClientMessage(raw []byte) (forward bool, blockResp
 		Params  json.RawMessage `json:"params,omitempty"`
 	}
 	if err := json.Unmarshal(raw, &msg); err != nil {
-		return true, nil
+		if p.cfg.Mode == ModeAudit {
+			p.mu.Lock()
+			p.stats.AuditedViolations++
+			p.mu.Unlock()
+			p.log(AuditEvent{
+				Direction: "client->server",
+				Method:    "jsonrpc/parse",
+				Tool:      "mcp-parser",
+				Action:    "audit",
+				RuleID:    "TRICUT-RT-012",
+				Reason:    "malformed JSON-RPC client frame observed in audit mode",
+			})
+			return true, nil
+		}
+		return p.blockBatchPayload("TRICUT-RT-012", "blocked malformed JSON-RPC client frame (fail-closed parser differential defense)")
 	}
 	if msg.Method == "tricut/setIntent" {
 		var ip struct {
 			Intent string `json:"intent"`
 		}
-		if err := json.Unmarshal(msg.Params, &ip); err == nil {
-			p.SetUserIntent(ip.Intent)
+		_ = json.Unmarshal(msg.Params, &ip)
+		newIntent := strings.TrimSpace(ip.Intent)
+		if !p.cfg.AllowInBandIntentUpdate {
+			reason := "blocked untrusted in-band tricut/setIntent mutation (user intent is pinned out-of-band)"
+			if p.cfg.Mode == ModeAudit {
+				p.log(AuditEvent{Direction: "client->server", Method: msg.Method, Tool: "intent-guard", Action: "audit", RuleID: "TRICUT-RT-021", Reason: reason})
+				return false, nil
+			}
+			p.mu.Lock()
+			p.stats.BlockedRequests++
+			p.mu.Unlock()
+			p.log(AuditEvent{Direction: "client->server", Method: msg.Method, Tool: "intent-guard", Action: "block", RuleID: "TRICUT-RT-021", Reason: reason})
+			return false, buildBlockResponse(msg.ID, "TRICUT-RT-021", reason)
 		}
-		return true, nil
+		if newIntent == "" && p.GetUserIntent() != "" {
+			reason := "blocked attempt to clear pinned user intent via empty tricut/setIntent"
+			p.mu.Lock()
+			p.stats.BlockedRequests++
+			p.mu.Unlock()
+			p.log(AuditEvent{Direction: "client->server", Method: msg.Method, Tool: "intent-guard", Action: "block", RuleID: "TRICUT-RT-021", Reason: reason})
+			return false, buildBlockResponse(msg.ID, "TRICUT-RT-021", reason)
+		}
+		p.SetUserIntent(newIntent)
+		p.log(AuditEvent{Direction: "client->server", Method: msg.Method, Tool: "intent-guard", Action: "allow", Reason: "updated session intent via explicitly authorized in-band control"})
+		return false, nil
 	}
 	if msg.Method != "tools/call" {
 		return true, nil

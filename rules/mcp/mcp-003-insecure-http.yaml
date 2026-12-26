@@ -21,7 +21,7 @@ match:
       expr: "$.url"
       pattern: '^http://[a-zA-Z0-9.-]+'
 exclude_patterns:
-  - 'http://(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?'
+  - 'http://(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?(?:/|$)'
 remediation:
   autofix_id: "mcp-upgrade-http-to-https"
   fix_cost: 1

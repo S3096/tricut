@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -22,7 +23,7 @@ func NewHTTPHandler(engine *PolicyEngine, upstreamRaw string) (http.Handler, err
 	if err != nil || upstream.Scheme == "" || upstream.Host == "" {
 		return nil, fmt.Errorf("invalid upstream MCP URL %q", upstreamRaw)
 	}
-	client := netutil.NewHTTPClient(30 * time.Second)
+	client := netutil.NewStreamingHTTPClient(30 * time.Second)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if ruleID, reason := ValidateDNSRebinding(r); ruleID != "" {
@@ -40,19 +41,29 @@ func NewHTTPHandler(engine *PolicyEngine, upstreamRaw string) (http.Handler, err
 			writeJSONRPCError(w, -32043, fmt.Sprintf("[Tricut %s] %s", ruleID, reason))
 			return
 		}
+		const maxReqBytes = 4 * 1024 * 1024
 		var reqBody []byte
 		if r.Body != nil {
 			var err error
-			reqBody, err = io.ReadAll(io.LimitReader(r.Body, 4*1024*1024))
+			reqBody, err = io.ReadAll(io.LimitReader(r.Body, maxReqBytes+1))
 			_ = r.Body.Close()
 			if err != nil {
 				http.Error(w, "failed reading request body", http.StatusBadRequest)
 				return
 			}
+			if len(reqBody) > maxReqBytes {
+				w.Header().Set("Content-Type", "application/json; charset=utf-8")
+				w.Header().Set("X-Tricut-Action", "blocked")
+				w.WriteHeader(http.StatusRequestEntityTooLarge)
+				writeJSONRPCError(w, -32042, "[Tricut TRICUT-RT-012] request payload exceeds 4 MiB inspection limit")
+				return
+			}
 		}
 
-		if intentHdr := strings.TrimSpace(r.Header.Get("X-Tricut-Intent")); intentHdr != "" {
-			engine.SetUserIntent(intentHdr)
+		if engine.cfg.AllowInBandIntentUpdate {
+			if intentHdr := strings.TrimSpace(r.Header.Get("X-Tricut-Intent")); intentHdr != "" {
+				engine.SetUserIntent(intentHdr)
+			}
 		}
 		// Inspect client->server JSON-RPC payloads before touching upstream.
 		if len(bytes.TrimSpace(reqBody)) > 0 {
@@ -120,31 +131,54 @@ func NewHTTPHandler(engine *PolicyEngine, upstreamRaw string) (http.Handler, err
 		}
 		defer upResp.Body.Close()
 
-		respBody, err := io.ReadAll(io.LimitReader(upResp.Body, 8*1024*1024))
+		ct := strings.ToLower(upResp.Header.Get("Content-Type"))
+		copyRespHeaders := func() {
+			for k, vals := range upResp.Header {
+				if strings.EqualFold(k, "Content-Length") {
+					continue
+				}
+				for _, v := range vals {
+					if engine.cfg.SecretBroker != nil {
+						scrubbed, _ := engine.cfg.SecretBroker.ScrubResponse([]byte(v))
+						v = string(scrubbed)
+					}
+					w.Header().Add(k, v)
+				}
+			}
+		}
+
+		// Stream text/event-stream (SSE) incrementally so long-lived MCP streams never stall or time out.
+		if strings.Contains(ct, "text/event-stream") {
+			copyRespHeaders()
+			w.Header().Set("Cache-Control", "no-cache")
+			w.WriteHeader(upResp.StatusCode)
+			streamSSEPayload(engine, upResp.Body, w)
+			return
+		}
+
+		const maxRespBytes = 8 * 1024 * 1024
+		respBody, err := io.ReadAll(io.LimitReader(upResp.Body, maxRespBytes+1))
 		if err != nil {
 			http.Error(w, "upstream read failed", http.StatusBadGateway)
+			return
+		}
+		if len(respBody) > maxRespBytes && engine.cfg.Mode != ModeAudit {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("X-Tricut-Action", "blocked")
+			w.WriteHeader(http.StatusBadGateway)
+			writeJSONRPCError(w, -32042, "[Tricut TRICUT-RT-012] upstream response exceeds 8 MiB inspection limit")
 			return
 		}
 
 		if engine.cfg.SecretBroker != nil {
 			respBody, _ = engine.cfg.SecretBroker.ScrubResponse(respBody)
 		}
-		ct := strings.ToLower(upResp.Header.Get("Content-Type"))
-		trimmedResp := bytes.TrimSpace(respBody)
+		trimmedResp := bytes.TrimSpace(bytes.TrimPrefix(respBody, []byte{0xEF, 0xBB, 0xBF}))
 		if strings.Contains(ct, "application/json") || bytes.HasPrefix(trimmedResp, []byte("{")) || bytes.HasPrefix(trimmedResp, []byte("[")) {
 			respBody = engine.InspectServerMessage(respBody)
-		} else if strings.Contains(ct, "text/event-stream") {
-			respBody = inspectSSEPayload(engine, respBody)
 		}
 
-		for k, vals := range upResp.Header {
-			if strings.EqualFold(k, "Content-Length") {
-				continue
-			}
-			for _, v := range vals {
-				w.Header().Add(k, v)
-			}
-		}
+		copyRespHeaders()
 		w.WriteHeader(upResp.StatusCode)
 		_, _ = w.Write(respBody)
 	}), nil
@@ -189,6 +223,64 @@ func ServeHTTP(ctx context.Context, cfg Config, listenAddr, upstreamURL string) 
 		return nil
 	}
 	return err
+}
+
+// streamSSEPayload incrementally inspects and flushes W3C Server-Sent Events from upstream MCP
+// Streamable HTTP servers so long-lived event streams deliver chunks immediately with full
+// SecretBroker scrubbing and PolicyEngine server-message inspection.
+func streamSSEPayload(engine *PolicyEngine, src io.Reader, w http.ResponseWriter) {
+	flusher, _ := w.(http.Flusher)
+	sc := bufio.NewScanner(src)
+	sc.Buffer(make([]byte, 64*1024), 2*1024*1024)
+	var dataBuf []string
+
+	flushEvent := func() {
+		if len(dataBuf) == 0 {
+			return
+		}
+		rawLines := append([]string(nil), dataBuf...)
+		joined := strings.TrimSpace(strings.Join(dataBuf, "\n"))
+		dataBuf = dataBuf[:0]
+		if engine.cfg.SecretBroker != nil {
+			scrubbed, _ := engine.cfg.SecretBroker.ScrubResponse([]byte(joined))
+			joined = string(scrubbed)
+		}
+		trimmed := strings.TrimPrefix(joined, "\xef\xbb\xbf")
+		if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
+			sanitized := engine.InspectServerMessage([]byte(trimmed))
+			_, _ = io.WriteString(w, "data: "+string(sanitized)+"\n")
+		} else {
+			for _, dl := range rawLines {
+				if engine.cfg.SecretBroker != nil {
+					sb, _ := engine.cfg.SecretBroker.ScrubResponse([]byte(dl))
+					dl = string(sb)
+				}
+				_, _ = io.WriteString(w, "data: "+dl+"\n")
+			}
+		}
+		if flusher != nil {
+			flusher.Flush()
+		}
+	}
+
+	for sc.Scan() {
+		line := strings.TrimSuffix(sc.Text(), "\r")
+		if strings.HasPrefix(line, "data:") {
+			val := strings.TrimPrefix(strings.TrimPrefix(line, "data:"), " ")
+			dataBuf = append(dataBuf, val)
+			continue
+		}
+		flushEvent()
+		if engine.cfg.SecretBroker != nil && line != "" {
+			sb, _ := engine.cfg.SecretBroker.ScrubResponse([]byte(line))
+			line = string(sb)
+		}
+		_, _ = io.WriteString(w, line+"\n")
+		if flusher != nil {
+			flusher.Flush()
+		}
+	}
+	flushEvent()
 }
 
 // inspectSSEPayload parses W3C Server-Sent Events (handling CRLF/LF, multi-line `data:` event

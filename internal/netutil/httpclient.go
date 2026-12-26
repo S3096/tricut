@@ -41,6 +41,20 @@ func NewHTTPClient(timeout time.Duration) *http.Client {
 	}
 }
 
+// NewStreamingHTTPClient returns an enterprise *http.Client suitable for long-lived SSE/streaming
+// responses: it caps ResponseHeaderTimeout without aborting active response streams mid-flight.
+func NewStreamingHTTPClient(responseHeaderTimeout time.Duration) *http.Client {
+	if responseHeaderTimeout <= 0 {
+		responseHeaderTimeout = 30 * time.Second
+	}
+	base := NewHTTPClient(responseHeaderTimeout)
+	if tr, ok := base.Transport.(*http.Transport); ok {
+		tr.ResponseHeaderTimeout = responseHeaderTimeout
+	}
+	base.Timeout = 0
+	return base
+}
+
 // CustomCABundlePath returns the active custom CA bundle path configured via environment variables.
 func CustomCABundlePath() string {
 	for _, key := range []string{"TRICUT_CA_BUNDLE", "SSL_CERT_FILE"} {

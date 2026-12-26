@@ -19,6 +19,7 @@ const flagVal = (name, fallback = "") => {
 const outDir = path.resolve(flagVal("--out", "docs/radar"));
 const reposCfgPath = path.resolve(flagVal("--repos-cfg", "benchmarks/realworld-audit/radar-repos.json"));
 const fromMd = flagVal("--from-markdown", "");
+const fromJson = flagVal("--from-json", "");
 const scanRepos = flagVal("--scan-repos", "");
 const tricutBin = path.resolve(flagVal("--bin", "bin/tricut"));
 const limit = parseInt(flagVal("--limit", "0"), 10) || 0;
@@ -160,7 +161,7 @@ async function scanLiveCorpus(listPath) {
         });
         const commit = execFileSync("git", ["-C", dir, "rev-parse", "--short=7", "HEAD"], { encoding: "utf8" }).trim();
         const t0 = Date.now();
-        const jsonOut = execFileSync(tricutBin, ["scan", "--repo", dir, "--json"], {
+        const jsonOut = execFileSync(tricutBin, ["scan", "--repo", dir, "--format", "json", "--no-color"], {
           encoding: "utf8",
           maxBuffer: 64 * 1024 * 1024,
           timeout: 60_000,
@@ -294,17 +295,21 @@ function detectEngineVersion() {
   if (fs.existsSync(tricutBin)) {
     try {
       const v = execFileSync(tricutBin, ["version"], { encoding: "utf8", timeout: 5000 }).trim();
-      if (v) return v.split(" ")[0] + " v" + (v.split(" ")[1] || "1.1.1");
+      if (v) return v.split(" ")[0] + " v" + (v.split(" ")[1] || "1.2.1");
     } catch {}
   }
-  return "tricut v1.1.1";
+  return "tricut v1.2.1";
 }
 
 async function main() {
   let repos = [];
+  let preserveGeneratedAt = "";
   if (scanRepos) {
     repos = await scanLiveCorpus(path.resolve(scanRepos));
-    // Preserve previous cached entries if transient network errors skipped any repo during weekly cron.
+    if (repos.length === 0) {
+      throw new Error("Live corpus scan produced 0 successful repos — aborting instead of publishing stale cache");
+    }
+    // Preserve previous cached entries if transient network errors skipped a subset of repos during weekly cron.
     const prevPath = path.join(outDir, "radar-data.json");
     if (limit === 0 && fs.existsSync(prevPath)) {
       try {
@@ -317,10 +322,14 @@ async function main() {
         repos.forEach((r, idx) => { r.rank = idx + 1; });
       } catch {}
     }
+  } else if (fromJson) {
+    const existing = JSON.parse(fs.readFileSync(path.resolve(fromJson), "utf8"));
+    repos = existing.repos || [];
+    preserveGeneratedAt = existing.generated_at || "";
   } else if (fromMd) {
     repos = parseFromMarkdown(path.resolve(fromMd));
   } else {
-    throw new Error("Specify --from-markdown <path> or --scan-repos <json>");
+    throw new Error("Specify --from-markdown <path>, --from-json <path>, or --scan-repos <json>");
   }
   if (repos.length === 0) {
     throw new Error("No repositories parsed or scanned");
@@ -328,7 +337,7 @@ async function main() {
   const dataset = {
     schema_version: "1.0",
     engine_version: detectEngineVersion(),
-    generated_at: new Date().toISOString(),
+    generated_at: preserveGeneratedAt || new Date().toISOString(),
     summary: summarize(repos),
     repos,
   };

@@ -1405,7 +1405,7 @@ body.route-arrived-bwd .subbar, body.route-arrived-bwd .workspace { animation: t
 </div>
 <div class="toast" id="pg-toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="pg-toast-txt"></span></div>
 
-<script src="./wasm_exec.js"></script>
+<script src="./wasm_exec.js?v=1.2.1"></script>
 <script>
 const I18N = {
   en: {
@@ -1565,6 +1565,7 @@ let themeIdx = Math.max(0, THEMES.indexOf(_initPgTheme));
 let activePreset = "trifecta";
 let activeSev = "all";
 let wasmReady = false;
+let wasmError = false;
 let files = structuredClone(PRESETS.trifecta);
 let activeIdx = 0;
 let lastPayload = null;
@@ -1603,13 +1604,15 @@ function scoreColor(s) {
   return s >= 90 ? "var(--ok)" : s >= 80 ? "var(--info)" : s >= 70 ? "var(--warn)" : s >= 45 ? "var(--orange)" : "var(--danger)";
 }
 
-function applyTheme() {
+function applyTheme(persist = false) {
   const t = THEMES[themeIdx];
   document.documentElement.setAttribute("data-theme", t);
-  try {
-    localStorage.setItem("tricut_pg_theme", t);
-    localStorage.setItem("tricut_suite_theme", t);
-  } catch {}
+  if (persist) {
+    try {
+      localStorage.setItem("tricut_pg_theme", t);
+      localStorage.setItem("tricut_suite_theme", t);
+    } catch {}
+  }
   const ico = t === "light"
     ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>`
     : t === "cyber"
@@ -1658,10 +1661,14 @@ function applyI18N() {
   document.getElementById("graph-fs-lbl").textContent = fsNow ? T.fsExit : T.fsEnter;
 
   if (wasmReady) {
-    const v = typeof globalThis.tricutVersion === "function" ? globalThis.tricutVersion() : "1.1.0";
+    const v = typeof globalThis.tricutVersion === "function" ? globalThis.tricutVersion() : "1.2.1";
     document.getElementById("wasm-status-txt").textContent = `${T.ready} · v${v}`;
+  } else if (wasmError) {
+    document.getElementById("wasm-status-txt").textContent = T.loadErr;
+  } else {
+    document.getElementById("wasm-status-txt").textContent = T.loading;
   }
-  applyTheme();
+  applyTheme(false);
   renderTabs();
   if (lastPayload) renderResult(lastPayload);
 }
@@ -1747,7 +1754,11 @@ function sharePlaygroundURL() {
     const orig = JSON.stringify(PRESETS[activePreset] || []);
     const cur = JSON.stringify(files);
     let url = `${base}?preset=${encodeURIComponent(activePreset)}`;
-    if (cur !== orig && cur.length <= 6000) {
+    if (cur !== orig) {
+      if (cur.length > 6000) {
+        showToast(lang === "zh" ? "当前配置过大（>6 KB），请使用 JSON 导出" : "Workspace too large for URL (>6 KB) — use JSON export");
+        return;
+      }
       const b64 = btoa(unescape(encodeURIComponent(cur))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       url = `${base}?preset=${encodeURIComponent(activePreset)}#code=${b64}`;
     }
@@ -1977,7 +1988,8 @@ function renderFindingsList(fs) {
     const s = (f.severity || "medium").toLowerCase();
     if (counts[s] !== undefined) counts[s]++;
   });
-  const sevKeys = ["all", "critical", "high", "medium"].filter((k) => k === "all" || counts[k] > 0);
+  if (activeSev !== "all" && !counts[activeSev]) activeSev = "all";
+  const sevKeys = ["all", "critical", "high", "medium", "low"].filter((k) => k === "all" || counts[k] > 0);
   document.getElementById("sev-chips").innerHTML = sevKeys.map((k) => {
     const lbl = k === "all" ? T.sevAll : T.sev[k];
     return `<button type="button" class="sev-chip ${activeSev === k ? "active" : ""}" onclick="setSevFilter('${k}')">${esc(lbl)} <span class="num" style="opacity:0.75">(${counts[k]})</span></button>`;
@@ -2102,7 +2114,7 @@ function renderResult(payload) {
       const c = cleanMinCutAction(a);
       const fp = a.file_path || "";
       const hasFile = fp && files.some((f) => f.path === fp || fp.endsWith("/" + f.path));
-      return `<div class="mincut-item${hasFile ? " clickable" : ""}" ${hasFile ? `onclick="jumpToFileLine(${JSON.stringify(fp).replace(/"/g, "&quot;")}, 1);showToast(lang==='zh'?'已定位至最小割目标文件':'Jumped to Min-Cut target file')" title="${esc(lang === "zh" ? "点击跳转至该配置文件" : "Click to edit target file")}"` : ""}><span class="mincut-idx">${i + 1}.</span><span><strong>${esc(c.title)}</strong>${c.loc ? ` <span class="mono" style="color:var(--text-2);font-size:11.5px;">(${esc(c.loc)})</span>` : ""}${hasFile ? ` <span style="color:var(--ok);font-size:11px;font-weight:700;">→</span>` : ""}</span></div>`;
+      return `<div class="mincut-item${hasFile ? " clickable" : ""}" ${hasFile ? `data-fp="${esc(fp)}" onclick="jumpToFileLine(this.dataset.fp, 1);showToast(lang==='zh'?'已定位至最小割目标文件':'Jumped to Min-Cut target file')" title="${esc(lang === "zh" ? "点击跳转至该配置文件" : "Click to edit target file")}"` : ""}><span class="mincut-idx">${i + 1}.</span><span><strong>${esc(c.title)}</strong>${c.loc ? ` <span class="mono" style="color:var(--text-2);font-size:11.5px;">(${esc(c.loc)})</span>` : ""}${hasFile ? ` <span style="color:var(--ok);font-size:11px;font-weight:700;">→</span>` : ""}</span></div>`;
     }).join("")}</div>`;
   } else {
     mcBox.style.display = "none";
@@ -2261,7 +2273,7 @@ document.getElementById("btn-lang").addEventListener("click", () => {
 document.getElementById("btn-theme").addEventListener("click", (ev) => {
   const apply = () => {
     themeIdx = (themeIdx + 1) % THEMES.length;
-    applyTheme();
+    applyTheme(true);
   };
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!reduced && typeof document.startViewTransition === "function") {
@@ -2476,11 +2488,15 @@ applyI18N = function () {
 restoreFromURL();
 applyI18N();
 
-(async function bootWASM() {
+async function bootWASM() {
+  const pill = document.getElementById("wasm-status");
+  wasmError = false;
+  if (pill) { pill.classList.remove("err"); pill.classList.add("loading"); }
+  applyI18N();
   try {
     const go = new Go();
     let inst;
-    const resp = await fetch("./tricut.wasm?v=1.1.1-rt2", { cache: "no-cache" });
+    const resp = await fetch("./tricut.wasm?v=1.2.1", { cache: "no-cache" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status} loading tricut.wasm`);
     if (WebAssembly.instantiateStreaming) {
       try {
@@ -2495,19 +2511,20 @@ applyI18N();
     }
     go.run(inst);
     wasmReady = true;
-    const pill = document.getElementById("wasm-status");
+    wasmError = false;
     pill.classList.remove("loading", "err");
     document.getElementById("btn-run").disabled = false;
     applyI18N();
     runScan();
   } catch (err) {
-    const pill = document.getElementById("wasm-status");
+    wasmError = true;
     pill.classList.remove("loading");
     pill.classList.add("err");
     document.getElementById("wasm-status-txt").textContent = I18N[lang].loadErr;
-    document.getElementById("finding-list").innerHTML = `<div style="color:var(--danger);padding:12px;">Failed to boot tricut.wasm: ${esc(err)}</div>`;
+    document.getElementById("finding-list").innerHTML = `<div style="color:var(--danger);padding:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span>Failed to boot tricut.wasm: ${esc(err)}</span><button type="button" class="btn" onclick="bootWASM()">${lang === "zh" ? "重试加载" : "Retry"}</button></div>`;
   }
-})();
+}
+bootWASM();
 </script>
 </body>
 </html>

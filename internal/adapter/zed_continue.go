@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -42,6 +43,7 @@ func (a ZedAdapter) Discover(ctx Context) ([]model.Asset, error) {
 		}
 
 		seenPaths := map[string]bool{}
+		var seenInfos []os.FileInfo
 		candidates := []string{
 			filepath.Join(ctx.HomeDir, ".config", "zed", "settings.json"),
 		}
@@ -57,12 +59,25 @@ func (a ZedAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				continue
 			}
 			seenPaths[clean] = true
+			if fi, err := os.Stat(clean); err == nil {
+				dup := false
+				for _, prev := range seenInfos {
+					if os.SameFile(prev, fi) {
+						dup = true
+						break
+					}
+				}
+				if dup {
+					continue
+				}
+				seenInfos = append(seenInfos, fi)
+			}
 			content, hash, ok := ReadTextFile(clean)
 			if !ok {
 				continue
 			}
 			servers := ParseZedContextServers(content)
-			if len(servers) == 0 {
+			if len(servers) == 0 && !hasInvalidJSONSyntax(content) {
 				continue
 			}
 			ensureHost()
@@ -78,12 +93,15 @@ func (a ZedAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				RawHash:    hash,
 				Content:    content,
 			})
-			appendNormalizedMCPServers(&assets, a.Name(), "host", hostAgentID, clean, servers)
+			if len(servers) > 0 {
+				appendNormalizedMCPServers(&assets, a.Name(), "host", hostAgentID, clean, servers)
+			}
 		}
 	}
 
 	for _, repo := range ctx.RepoDirs {
-		agentID := SafeID("agent", "zed", "repo", filepath.Base(repo))
+		repoTag := HashString(filepath.Clean(repo))[:6]
+		agentID := SafeID("agent", "zed", "repo", filepath.Base(repo), repoTag)
 		found := false
 		ensureRepo := func() {
 			if found {
@@ -112,12 +130,12 @@ func (a ZedAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					return nil
 				}
 				servers := ParseZedContextServers(content)
-				if len(servers) == 0 {
+				if len(servers) == 0 && !hasInvalidJSONSyntax(content) {
 					return nil
 				}
 				ensureRepo()
 				assets = append(assets, model.Asset{
-					ID:         SafeID("cfg", "zed", "repo", rel),
+					ID:         SafeID("cfg", "zed", "repo", repoTag, rel),
 					Kind:       model.AssetConfig,
 					Adapter:    a.Name(),
 					Name:       rel,
@@ -128,7 +146,9 @@ func (a ZedAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					RawHash:    hash,
 					Content:    content,
 				})
-				appendNormalizedMCPServers(&assets, a.Name(), "repo", agentID, path, servers)
+				if len(servers) > 0 {
+					appendNormalizedMCPServers(&assets, a.Name(), "repo", agentID, path, servers)
+				}
 			}
 			return nil
 		})
@@ -285,7 +305,8 @@ func (a ContinueAdapter) Discover(ctx Context) ([]model.Asset, error) {
 	}
 
 	for _, repo := range ctx.RepoDirs {
-		agentID := SafeID("agent", "continue", "repo", filepath.Base(repo))
+		repoTag := HashString(filepath.Clean(repo))[:6]
+		agentID := SafeID("agent", "continue", "repo", filepath.Base(repo), repoTag)
 		found := false
 		ensureRepo := func() {
 			if found {
@@ -325,7 +346,7 @@ func (a ContinueAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				}
 				ensureRepo()
 				assets = append(assets, model.Asset{
-					ID:         SafeID("cfg", "continue", "repo", rel),
+					ID:         SafeID("cfg", "continue", "repo", repoTag, rel),
 					Kind:       model.AssetConfig,
 					Adapter:    a.Name(),
 					Name:       rel,
@@ -346,7 +367,7 @@ func (a ContinueAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				}
 				ensureRepo()
 				assets = append(assets, model.Asset{
-					ID:           SafeID("rulefile", "continue", rel),
+					ID:           SafeID("rulefile", "continue", repoTag, rel),
 					Kind:         model.AssetRuleFile,
 					Adapter:      a.Name(),
 					Name:         rel,
@@ -421,7 +442,7 @@ func ParseContinueMCPServers(filePath, raw string) map[string]map[string]any {
 		case []any:
 			for idx, item := range typed {
 				if m, ok := toStringAnyMap(item); ok {
-					addEntry(strings.TrimSuffix(filepath.Base(filePath), filepath.Ext(filePath))+"-"+string(rune('1'+idx%9)), m)
+					addEntry(fmt.Sprintf("%s-%d", strings.TrimSuffix(filepath.Base(filePath), filepath.Ext(filePath)), idx+1), m)
 				}
 			}
 		case map[string]any:
@@ -438,7 +459,7 @@ func ParseContinueMCPServers(filePath, raw string) map[string]map[string]any {
 		if arr, ok := exp["modelContextProtocolServers"].([]any); ok {
 			for idx, item := range arr {
 				if m, ok := toStringAnyMap(item); ok {
-					addEntry("continue-mcp-"+string(rune('1'+idx%9)), m)
+					addEntry(fmt.Sprintf("continue-mcp-%d", idx+1), m)
 				}
 			}
 		}
@@ -453,6 +474,15 @@ func ParseContinueMCPServers(filePath, raw string) map[string]map[string]any {
 		return nil
 	}
 	return out
+}
+
+func hasInvalidJSONSyntax(raw string) bool {
+	cleaned := strings.TrimSpace(StripJSONC(raw))
+	if cleaned == "" {
+		return false
+	}
+	var v any
+	return json.Unmarshal([]byte(cleaned), &v) != nil
 }
 
 func normalizeContinueServer(m map[string]any) map[string]any {

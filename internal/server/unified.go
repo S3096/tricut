@@ -62,7 +62,8 @@ type unifiedController struct {
 	rtMu        sync.RWMutex
 	lastRedTeam *redteam.Report
 
-	gwMu        sync.Mutex
+	gwLifecycleMu sync.Mutex
+	gwMu          sync.Mutex
 	gwSrv       *http.Server
 	gwEngine    *llmproxy.Engine
 	gwRunning   bool
@@ -171,6 +172,12 @@ func (u *unifiedController) gatewaySnapshot() gatewayStatus {
 }
 
 func (u *unifiedController) ShutdownGateway() {
+	u.gwLifecycleMu.Lock()
+	defer u.gwLifecycleMu.Unlock()
+	u.shutdownGatewayLocked()
+}
+
+func (u *unifiedController) shutdownGatewayLocked() {
 	u.gwMu.Lock()
 	srv := u.gwSrv
 	u.gwSrv = nil
@@ -303,6 +310,7 @@ func (u *unifiedController) mountRoutes(
 	hub.MountAPIWithOptions(mux, u.hubStore, hub.Options{
 		APIKey:          sopts.HubAPIKey,
 		HubPageRedirect: "/#hub",
+		CheckMutation:   checkMutation,
 	})
 
 	// 2. Live Compliance Matrix API
@@ -628,8 +636,10 @@ func (u *unifiedController) mountRoutes(
 			req.MaxTokens = 250000
 		}
 
-		// Stop any prior gateway before binding the new loopback listener.
-		u.ShutdownGateway()
+		// Serialize gateway stop/listen/start so concurrent calls cannot leak orphan listeners.
+		u.gwLifecycleMu.Lock()
+		defer u.gwLifecycleMu.Unlock()
+		u.shutdownGatewayLocked()
 
 		engine := llmproxy.NewEngine(llmproxy.Config{
 			Mode:             pol,
@@ -755,7 +765,7 @@ func (u *unifiedController) mountRoutes(
 			// In DemoMode, filter in-memory so built-in benchmark fixtures stay untouched on disk.
 			pol := config.Policy{Suppressions: []config.Suppression{sup}}
 			cur.Findings = pol.FilterFindings(cur.Findings)
-			cur.Summary.TotalFindings = len(cur.Findings)
+			cur.Finalize()
 			setState(cur, curOpts)
 			u.syncScanToHub(cur)
 			writeJSON(w, map[string]any{
@@ -850,9 +860,23 @@ func (u *unifiedController) mountRoutes(
 				break
 			}
 		}
-		ep := strings.TrimSpace(req.Endpoint)
+		envEP := strings.TrimSpace(os.Getenv("TRICUT_LLM_ENDPOINT"))
+		reqEP := strings.TrimSpace(req.Endpoint)
+		ep := reqEP
+		apiKey := ""
 		if ep == "" {
-			ep = strings.TrimSpace(os.Getenv("TRICUT_LLM_ENDPOINT"))
+			ep = envEP
+			apiKey = os.Getenv("TRICUT_LLM_API_KEY")
+		} else if ep == envEP {
+			apiKey = os.Getenv("TRICUT_LLM_API_KEY")
+		}
+		// Never forward server-held TRICUT_LLM_API_KEY to an arbitrary user-supplied endpoint;
+		// validate any custom endpoint URL against SSRF before invoking the LLM judge.
+		if ep != "" {
+			if err := llmjudge.ValidateEndpointURL(ep); err != nil {
+				http.Error(w, "invalid LLM endpoint: "+err.Error(), http.StatusBadRequest)
+				return
+			}
 		}
 		mdl := strings.TrimSpace(req.Model)
 		if mdl == "" {
@@ -862,7 +886,7 @@ func (u *unifiedController) mountRoutes(
 			Enabled:  ep != "",
 			Endpoint: ep,
 			Model:    mdl,
-			APIKey:   os.Getenv("TRICUT_LLM_API_KEY"),
+			APIKey:   apiKey,
 			Timeout:  6 * time.Second,
 		}, *target, snippet)
 		writeJSON(w, rev)
@@ -872,6 +896,10 @@ func (u *unifiedController) mountRoutes(
 	mux.HandleFunc("/api/graph/whatif", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if ruleID, reason := proxy.ValidateDNSRebinding(r); ruleID != "" {
+			http.Error(w, "forbidden: "+reason, http.StatusForbidden)
 			return
 		}
 		var req struct {
@@ -1042,6 +1070,10 @@ func (u *unifiedController) mountRoutes(
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
+		if ruleID, reason := proxy.ValidateDNSRebinding(r); ruleID != "" {
+			http.Error(w, "forbidden: "+reason, http.StatusForbidden)
+			return
+		}
 		var req struct {
 			Calls []policygen.SimulatedCall `json:"calls"`
 		}
@@ -1081,6 +1113,10 @@ func (u *unifiedController) mountRoutes(
 	mux.HandleFunc("/api/policy/simulate-audit", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if ruleID, reason := proxy.ValidateDNSRebinding(r); ruleID != "" {
+			http.Error(w, "forbidden: "+reason, http.StatusForbidden)
 			return
 		}
 		var req struct {

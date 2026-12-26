@@ -36,6 +36,7 @@ let statusBarItem: vscode.StatusBarItem;
 let outputChannel: vscode.OutputChannel;
 let uiTerminal: vscode.Terminal | undefined;
 let lastScanResult: TricutScanResult | undefined;
+let lastScanRootPath = '';
 let sidebarProvider: TricutSidebarProvider;
 let codeLensProvider: TricutCodeLensProvider;
 
@@ -66,6 +67,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('tricut.attestWorkspace', attestWorkspacePosture),
     vscode.commands.registerCommand('tricut.openTop', openLiveTopMonitor),
     vscode.commands.registerCommand('tricut.openFindingLocation', async (filePath: string, lineNum: number) => {
+      if (!filePath) {
+        return;
+      }
       const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(filePath));
       const editor = await vscode.window.showTextDocument(doc);
       const pos = new vscode.Position(Math.max(0, (lineNum || 1) - 1), 0);
@@ -147,6 +151,7 @@ async function scanActiveWorkspace(notifyUser: boolean): Promise<void> {
   }
 
   lastScanResult = parsed;
+  lastScanRootPath = rootPath;
   publishDiagnostics(rootPath, parsed.findings ?? [], lang);
   updateStatusBar(parsed, lang);
   sidebarProvider.refresh(rootPath, parsed, lang);
@@ -222,11 +227,9 @@ function updateStatusBar(parsed: TricutScanResult, lang: 'en' | 'zh'): void {
     : `Tricut AI/MCP Posture: ${parsed.score}/100 (${parsed.grade})\nLethal Trifecta Chains: ${chains} · Min-Cut Fixes: ${cuts}\nClick to open interactive Attack Graph Console`;
 }
 
-function shellQuote(arg: string): string {
-  if (process.platform === 'win32') {
-    return '"' + arg.replace(/"/g, '""') + '"';
-  }
-  return "'" + arg.replace(/'/g, "'\\''") + "'";
+function normalizeForMatch(p: string): string {
+  const resolved = path.resolve(p);
+  return process.platform === 'linux' ? resolved : resolved.toLowerCase();
 }
 
 async function openAttackGraphConsole(): Promise<void> {
@@ -239,9 +242,13 @@ async function openAttackGraphConsole(): Promise<void> {
   if (uiTerminal) {
     uiTerminal.dispose();
   }
-  uiTerminal = vscode.window.createTerminal({ name: 'Tricut Command Center', cwd: rootPath });
+  uiTerminal = vscode.window.createTerminal({
+    name: 'Tricut Command Center',
+    cwd: rootPath,
+    shellPath: binary,
+    shellArgs: ['up', '--repo', rootPath, '--port', String(safePort), '--lang', lang],
+  });
   uiTerminal.show(true);
-  uiTerminal.sendText(`${shellQuote(binary)} up --repo ${shellQuote(rootPath)} --port ${safePort} --lang ${lang}`);
   setTimeout(() => {
     void vscode.env.openExternal(vscode.Uri.parse(`http://127.0.0.1:${safePort}`));
   }, 1200);
@@ -333,9 +340,13 @@ async function openLiveTopMonitor(): Promise<void> {
   const rootPath = getPrimaryWorkspacePath() ?? process.cwd();
   const { binary, lang, port } = getConfig();
   const safePort = Math.max(1, Math.min(65535, Math.floor(Number(port) || 8765)));
-  const term = vscode.window.createTerminal({ name: 'Tricut Top Monitor', cwd: rootPath });
+  const term = vscode.window.createTerminal({
+    name: 'Tricut Top Monitor',
+    cwd: rootPath,
+    shellPath: binary,
+    shellArgs: ['top', '--url', `http://127.0.0.1:${safePort}`, '--lang', lang],
+  });
   term.show(true);
-  term.sendText(`${shellQuote(binary)} top --url http://127.0.0.1:${safePort} --lang ${lang}`);
 }
 
 class TricutQuickFixProvider implements vscode.CodeActionProvider {
@@ -379,9 +390,17 @@ class TricutCodeLensProvider implements vscode.CodeLensProvider {
     if (!WATCHED_PATTERN.test(doc.fileName) || !lastScanResult) {
       return [];
     }
-    const matching = (lastScanResult.findings ?? []).filter(
-      (f) => f.file_path && path.basename(f.file_path) === path.basename(doc.fileName)
-    );
+    const docKey = normalizeForMatch(doc.fileName);
+    const baseRoot = lastScanRootPath || getPrimaryWorkspacePath() || '';
+    const matching = (lastScanResult.findings ?? []).filter((f) => {
+      if (!f.file_path) {
+        return false;
+      }
+      const abs = path.isAbsolute(f.file_path)
+        ? f.file_path
+        : baseRoot ? path.join(baseRoot, f.file_path) : f.file_path;
+      return normalizeForMatch(abs) === docKey;
+    });
     const lenses: vscode.CodeLens[] = [];
     let anchorLine = 0;
     const text = doc.getText();
@@ -474,18 +493,23 @@ class TricutSidebarProvider implements vscode.TreeDataProvider<TricutTreeItem> {
     );
 
     const findingItems = (this.data.findings ?? []).slice(0, 50).map((f) => {
-      const fullPath = path.isAbsolute(f.file_path) ? f.file_path : path.join(this.rootPath, f.file_path);
+      const hasPath = Boolean(f.file_path && f.file_path.trim());
+      const fullPath = hasPath
+        ? (path.isAbsolute(f.file_path) ? f.file_path : path.join(this.rootPath, f.file_path))
+        : '';
       const title = this.lang === 'zh' && f.title_zh ? f.title_zh : f.title;
       return new TricutTreeItem(
-        `[${f.severity.toUpperCase()}] ${title}`,
+        `[${(f.severity || 'info').toUpperCase()}] ${title}`,
         vscode.TreeItemCollapsibleState.None,
         undefined,
-        {
-          command: 'tricut.openFindingLocation',
-          title: 'Open Finding',
-          arguments: [fullPath, f.line ?? 1]
-        },
-        `${path.basename(f.file_path)}:${f.line ?? 1}`
+        hasPath
+          ? {
+              command: 'tricut.openFindingLocation',
+              title: 'Open Finding',
+              arguments: [fullPath, f.line ?? 1]
+            }
+          : { command: 'tricut.openConsole', title: 'Open Attack Graph' },
+        hasPath ? `${path.basename(f.file_path)}:${f.line ?? 1}` : (f.rule_id || 'workspace')
       );
     });
     const findingsGroup = new TricutTreeItem(

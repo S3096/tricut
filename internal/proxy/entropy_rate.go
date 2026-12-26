@@ -13,8 +13,8 @@ import (
 var (
 	// Matches candidate base64 or base64url encoded blobs >= 44 chars inside JSON arguments.
 	reBase64Blob = regexp.MustCompile(`[A-Za-z0-9+/_-]{44,}={0,2}`)
-	// Pure lowercase/uppercase SHA-256/SHA-512 hex digests (common benign IDs/hashes) to prevent FPs.
-	rePureHexHash = regexp.MustCompile(`^[0-9a-fA-F]{40,128}$`)
+	// Pure hex blobs >= 40 chars (inspected via hex decoding for hidden secrets before skipping benign SHA digests).
+	rePureHexHash = regexp.MustCompile(`^[0-9a-fA-F]{40,}$`)
 	// Decoded secret/private-key markers that prove an obfuscated/base64-smuggled secret blob.
 	reDecodedSecretMarker = regexp.MustCompile(`(?i)(?:-----BEGIN\s+[A-Z0-9 ]*PRIVATE KEY-----|AKIA[0-9A-Z]{16}|sk-(?:proj-|ant-)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|AWS_SECRET_ACCESS_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY|ssh-rsa\s+AAAA|ssh-ed25519\s+AAAA)`)
 )
