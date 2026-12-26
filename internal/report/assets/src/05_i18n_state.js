@@ -710,11 +710,16 @@ const I18N = {
   }
 };
 
-try { localStorage.removeItem("tricut_lang"); } catch {}
+try {
+  localStorage.removeItem("tricut_lang");
+  localStorage.removeItem("tricut_suite_lang");
+  localStorage.removeItem("tricut_pg_lang");
+  localStorage.removeItem("tricut_radar_lang");
+} catch {}
 const URL_LANG = (typeof window !== "undefined" && window.location) ? new URLSearchParams(window.location.search).get("lang") : "";
-let _suiteLang = "";
-try { _suiteLang = localStorage.getItem("tricut_suite_lang") || ""; } catch {}
-let LANG = (URL_LANG || _suiteLang || DATA.default_lang || "en") === "zh" ? "zh" : "en";
+let _sessionLang = "";
+try { _sessionLang = sessionStorage.getItem("tricut_session_lang") || ""; } catch {}
+let LANG = (URL_LANG || _sessionLang || DATA.default_lang || "en") === "zh" ? "zh" : "en";
 const CURATED_THEMES = [
   { id: "dark",      en: "Obsidian Aurora",   zh: "极光黑曜（默认）", mode: "dark",  sw: ["#090b10", "#60a5fa", "#a78bfa"] },
   { id: "light",     en: "Ice Precision",     zh: "冰川浅灰",         mode: "light", sw: ["#f6f8fc", "#2563eb", "#059669"] },
@@ -926,7 +931,7 @@ function setTheme(id, silent, ev) {
 
 function setLang(l) {
   LANG = l === "zh" ? "zh" : "en";
-  try { localStorage.setItem("tricut_suite_lang", LANG); } catch {}
+  try { sessionStorage.setItem("tricut_session_lang", LANG); } catch {}
   document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
   document.getElementById("lang-zh").classList.toggle("active", l === "zh");
   document.getElementById("lang-en").classList.toggle("active", l === "en");

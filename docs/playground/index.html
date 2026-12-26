@@ -1549,7 +1549,16 @@ const PRESETS = {
 };
 
 const THEMES = ["dark", "light", "cyber"];
-let lang = (typeof localStorage !== "undefined" && (localStorage.getItem("tricut_suite_lang") || localStorage.getItem("tricut_pg_lang"))) || "en";
+try {
+  localStorage.removeItem("tricut_lang");
+  localStorage.removeItem("tricut_suite_lang");
+  localStorage.removeItem("tricut_pg_lang");
+  localStorage.removeItem("tricut_radar_lang");
+} catch {}
+const _pgUrlLang = (typeof window !== "undefined" && window.location) ? new URLSearchParams(window.location.search).get("lang") : "";
+let _pgSessionLang = "";
+try { _pgSessionLang = sessionStorage.getItem("tricut_session_lang") || ""; } catch {}
+let lang = (_pgUrlLang || _pgSessionLang || "en") === "zh" ? "zh" : "en";
 const _initPgThemeRaw = (typeof localStorage !== "undefined" && (localStorage.getItem("tricut_suite_theme") || localStorage.getItem("tricut_pg_theme"))) || "dark";
 const _initPgTheme = _initPgThemeRaw === "editorial" ? "light" : (THEMES.includes(_initPgThemeRaw) ? _initPgThemeRaw : "dark");
 let themeIdx = Math.max(0, THEMES.indexOf(_initPgTheme));
@@ -2244,10 +2253,7 @@ document.querySelectorAll(".preset-btn").forEach((btn) => {
 
 document.getElementById("btn-lang").addEventListener("click", () => {
   lang = lang === "en" ? "zh" : "en";
-  try {
-    localStorage.setItem("tricut_pg_lang", lang);
-    localStorage.setItem("tricut_suite_lang", lang);
-  } catch {}
+  try { sessionStorage.setItem("tricut_session_lang", lang); } catch {}
   pulseBeam(320);
   applyI18N();
 });

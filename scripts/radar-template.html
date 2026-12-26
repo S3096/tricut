@@ -2179,7 +2179,16 @@ body.route-arrived-bwd .wrap { animation: tricutArriveBwd 380ms cubic-bezier(0.1
 <script>
 const RADAR = /*__RADAR_DATA__*/{};
 
-let LANG = (typeof localStorage !== "undefined" && (localStorage.getItem("tricut_suite_lang") || localStorage.getItem("tricut_radar_lang"))) || "en";
+try {
+  localStorage.removeItem("tricut_lang");
+  localStorage.removeItem("tricut_suite_lang");
+  localStorage.removeItem("tricut_pg_lang");
+  localStorage.removeItem("tricut_radar_lang");
+} catch {}
+const _radarUrlLang = (typeof window !== "undefined" && window.location) ? new URLSearchParams(window.location.search).get("lang") : "";
+let _radarSessionLang = "";
+try { _radarSessionLang = sessionStorage.getItem("tricut_session_lang") || ""; } catch {}
+let LANG = (_radarUrlLang || _radarSessionLang || "en") === "zh" ? "zh" : "en";
 let VIEW = (typeof localStorage !== "undefined" && localStorage.getItem("tricut_radar_view")) || "table";
 let QUICK = "";
 let ACTIVE_REPO = "";
@@ -2587,10 +2596,7 @@ function toggleTheme(ev) {
 
 function toggleLang() {
   LANG = LANG === "en" ? "zh" : "en";
-  try {
-    localStorage.setItem("tricut_radar_lang", LANG);
-    localStorage.setItem("tricut_suite_lang", LANG);
-  } catch {}
+  try { sessionStorage.setItem("tricut_session_lang", LANG); } catch {}
   pulseBeam(340);
   applyLanguage();
   renderAll();
