@@ -47,11 +47,12 @@
 
 即便每个配置文件单独扫都是 **0 漏洞**，一条藏在文档或 Issue 里的间接提示词注入，也能顺手把这些“各自合法”的工具串起来，静默偷走本机密钥。
 
-**Tricut** 是一个默认离线、零遥测的纯 Go 单文件安全工具，从开工前体检到运行时拦截，帮你做三件事：
+**Tricut** 是一个默认离线、零遥测的纯 Go 单文件安全工具，从单机体检、运行时拦截到团队治理，帮你做四件事：
 
 - **开工前体检，直接告诉你改哪 1–2 处（`tricut scan`）** — 零执行扫描 **17+ 国内外 AI 生态**（**118 项检测能力**），把跨工具泄密链画成五层攻击图，并用最小割算法（`11.5 µs`）算出**改动最小的 1–2 处配置修改**切断全部链条，不必对着 200 条告警发呆。
 - **安装前把关，修复随时可回滚（`tricut vet` / `tricut fix`）** — 给陌生 `SKILL.md` 或 MCP 服务做安装前准入裁决（`SAFE / REVIEW / BLOCK`），提供 **22 项带 Diff 预览与快照回滚的自动修复**及 Ed25519 签名锁。
 - **干活时实时护航，防编码走私与劫持（`tricut proxy` / `tricut run`）** — 挡在 AI 助手与 MCP/大模型之间：拦住被劫持的越权调用、Base64/分片慢速滴漏泄密与陌生收件人外发，还支持主动蜜罐、零密钥句柄、网页弹窗审批与系统级内核沙箱（**80/80 红队通过**）。
+- **团队舰队治理与影子 MCP 盘点（`tricut hub` / `/#hub`）** — 可选的零 CGO 企业控制面：单机控制台自带 **舰队大屏** Tab（`tricut up` → `/#hub`），也可独立部署中心服务（`tricut hub`）汇总多机态势、盘点组织影子 MCP，并支持纯 Go ACID WAL、多租户 RBAC 与 Ed25519 签名策略下发。
 
 <p align="center">
   <img src="docs/lethal-trifecta-zh.svg" alt="五层有向能力攻击图与最小割断链" width="100%" />
@@ -222,7 +223,7 @@ tricut redteam --lang zh     # 内存演练 80 组零风险攻防测试（<20 ms
 ### 6. 纯前端 Go WASM 靶场、零 CGO 企业控制面与合规存证（`tricut hub` / `compliance`）
 
 - **100% 纯前端 Go WebAssembly 靶场**：把同一套 Go 扫描器与最小割编译为 `tricut.wasm`（[s3096.github.io/tricut/playground](https://s3096.github.io/tricut/playground/)），内置 5 套预设，粘贴 `mcp.json` 或 `SKILL.md` 秒出结果，零后端、数据绝不离开浏览器。
-- **零 CGO 企业集群控制面（`tricut hub`）**：纯 Go 实现带 SHA-256 校验的 ACID WAL + 原子 `fsync`/`rename` 快照（无需搭 SQLite/Postgres），内置多租户组织/团队三级 RBAC（`--rbac-config`）、非回环绑定强制鉴权、每租户独立哈希链审计日志、Ed25519 签名策略分发（`tricut hub pull-policy`）、集群漂移告警与 Prometheus `/metrics`。
+- **零 CGO 企业舰队控制面（`tricut hub` 与主台 `/#hub`）**：个人/单端口使用时直接内嵌在主控制台侧边栏 **舰队大屏** Tab（`tricut up` 访问 `/hub` 自动跳转 `/#hub`，带节点/Shadow MCP 详情抽屉、实时 SSE、ACID WAL/RBAC/漂移徽章、CSV 导出与 `/metrics`）；团队集中部署时可独立运行 `tricut hub` 接收各开发机 `tricut scan --host --push-hub <url>` 上报。底层采用纯 Go SHA-256 校验 ACID WAL + 原子 `fsync`/`rename` 快照（无需搭 SQLite/Postgres），支持多租户组织/团队三级 RBAC（`--rbac-config`）、非回环绑定强制鉴权、每租户独立哈希链审计日志、Ed25519 签名策略分发（`tricut hub pull-policy`）与集群漂移告警。
 - **证据链驱动的七大合规评估（`tricut compliance`）**：将真实扫描结果与运行时证据（含 SHA-256 存证摘要）映射至 **NIST AI RMF、ISO/IEC 42001、欧盟 AI 法案、SOC 2 AI、中国等保/TC260-003、OWASP ASI01–ASI10 与 MITRE ATLAS™**，支持输出 CISO 管理简报与 ArcSight CEF / OTel OTLP SIEM 日志。
 
 ---
@@ -332,6 +333,8 @@ tricut bundle --repo . --out tricut-auditor-bundle.tar.gz
 
 # 零 CGO 企业集群控制面（ACID WAL、多租户 RBAC、Ed25519 签名策略分发）
 tricut hub --data-dir .tricut/hub-data --rbac-config rbac.yaml --listen 0.0.0.0:8787
+tricut scan --host --push-hub http://hub-host:8787 --hub-key "$TRICUT_HUB_KEY"
+tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub -o .tricut/policy.yaml
 ```
 
 </details>

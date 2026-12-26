@@ -47,11 +47,12 @@ If you use **Claude Code, Cursor, Windsurf, OpenCode, DeepSeek, WorkBuddy**, or 
 
 Even when every single file passes normal secret scanning with **0 vulnerabilities**, one indirect prompt injection can chain these tools together to quietly steal your credentials.
 
-**Tricut** is an offline-first, single-binary Go security tool that protects your AI agent setup in three ways:
+**Tricut** is an offline-first, single-binary Go security tool that protects your AI agent setup in four ways:
 
 - **Audit before you open a repo (`tricut scan`)** — Zero-execution scan across **17+ AI ecosystems** (**118 detectors**) that maps cross-tool leak paths into a 5-tier attack graph and calculates the **1–2 smallest config edits** (`11.5 µs` exact Min-Cut) that break every chain.
 - **Vet & fix safely (`tricut vet` / `tricut fix`)** — Gives a `SAFE / REVIEW / BLOCK` verdict on unknown skills or MCP servers before install, applies **22 rollback-safe patches** with diff previews, and signs Ed25519 lockfiles.
 - **Defend live at runtime (`tricut proxy` / `tricut run`)** — Sits between your AI agent and MCP/LLM tools to block hijacked commands, Base64/chunked secret smuggling, and unauthorized recipients, with optional decoy canaries, zero-secret credential handles, browser approval popups, and OS sandboxes (**80/80 red-team pass**).
+- **Govern fleets & Shadow MCPs (`tricut hub` / `/#hub`)** — Optional zero-CGO control plane built directly into the main console's **Fleet Hub** tab (`tricut up` → `/#hub`) or run standalone (`tricut hub`) with pure-Go ACID WAL, multi-tenant RBAC, Shadow MCP inventory, drift alerts, and Ed25519-signed policy distribution.
 
 <p align="center">
   <img src="docs/lethal-trifecta-en.svg" alt="Lethal Trifecta 5-Tier Attack Graph & Min-Cut Severance" width="100%" />
@@ -222,7 +223,7 @@ Static scanning catches misconfigurations before you start; **Runtime Shield** s
 ### 6. Browser Go WASM Playground, Zero-CGO Hub & Compliance (`tricut hub` / `compliance`)
 
 - **100% client-side Go WebAssembly Playground**: Runs the exact same Go scanner and Min-Cut solver (`tricut.wasm`) directly in Chrome/Safari/Firefox ([s3096.github.io/tricut/playground](https://s3096.github.io/tricut/playground/)) with 5 presets, zero backend, and zero data leaving the browser.
-- **Zero-CGO Enterprise Fleet Hub (`tricut hub`)**: Pure-Go SHA-256 checksummed ACID WAL + atomic `fsync`/`rename` snapshots (no external SQLite/Postgres), multi-tenant Org/Team RBAC (`--rbac-config`), fail-closed non-loopback auth, per-org hash-chained admin audit logs, Ed25519-signed policy distribution (`tricut hub pull-policy`), fleet drift alerts, and Prometheus `/metrics`.
+- **Zero-CGO Enterprise Fleet Hub (`tricut hub` & unified `/#hub` tab)**: Built right into the main console (`tricut up` → **Fleet Hub** tab, with `/hub` redirecting seamlessly to `/#hub`, node/Shadow MCP detail drawers, live SSE, CSV export, and `/metrics`), or deployed standalone (`tricut hub`) as a central team server ingesting workstation snapshots via `tricut scan --host --push-hub <url>`. Powered by a pure-Go SHA-256 checksummed ACID WAL + atomic `fsync`/`rename` snapshots (no external SQLite/Postgres), multi-tenant Org/Team RBAC (`--rbac-config`), fail-closed non-loopback auth, per-org hash-chained admin audit logs, Ed25519-signed policy distribution (`tricut hub pull-policy`), and fleet drift alerts.
 - **Evidence-backed 7-framework compliance (`tricut compliance`)**: Maps real findings and runtime evidence (with SHA-256 attestation digests) across **NIST AI RMF, ISO/IEC 42001, EU AI Act, SOC 2 AI, China MLPS/TC260-003, OWASP ASI01–ASI10, and MITRE ATLAS™**, plus executive CISO briefs and ArcSight CEF / OTel OTLP exports.
 
 ---
@@ -332,6 +333,8 @@ tricut bundle --repo . --out tricut-auditor-bundle.tar.gz
 
 # Zero-CGO Enterprise Fleet Control Plane (ACID WAL, multi-tenant RBAC, signed policies)
 tricut hub --data-dir .tricut/hub-data --rbac-config rbac.yaml --listen 0.0.0.0:8787
+tricut scan --host --push-hub http://hub-host:8787 --hub-key "$TRICUT_HUB_KEY"
+tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub -o .tricut/policy.yaml
 ```
 
 </details>
