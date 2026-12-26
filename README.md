@@ -4,11 +4,11 @@
 
 **Find and stop secret leaks and hijacked tool calls in Claude Code, Cursor, and MCP.**
 
-Single zero-CGO Go binary (`v1.1.1`) · 2 direct dependencies · 0 telemetry · 0 CDN
+Single zero-CGO Go binary (`v1.2.0`) · 2 direct dependencies · 0 telemetry · 0 CDN
 
 <p>
   <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://github.com/S3096/tricut/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
-  <a href="https://github.com/S3096/tricut/releases/tag/v1.1.1"><img src="https://img.shields.io/badge/release-v1.1.1-3B82F6?style=flat-square" alt="Release v1.1.1" /></a>
+  <a href="https://github.com/S3096/tricut/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/release-v1.2.0-3B82F6?style=flat-square" alt="Release v1.2.0" /></a>
   <a href="https://www.npmjs.com/package/tricut"><img src="https://img.shields.io/npm/v/tricut?style=flat-square&color=CB3837&logo=npm&logoColor=white" alt="npm tricut" /></a>
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 License" /></a>
@@ -50,7 +50,7 @@ Even when every single file passes normal secret scanning with **0 vulnerabiliti
 
 **Tricut** is an offline-first, single-binary Go security tool that protects your AI agent setup in four ways:
 
-- **Audit before you open a repo (`tricut scan`)** — Zero-execution scan across **17+ AI ecosystems** (**118 detectors**) that maps cross-tool leak paths into a 5-tier attack graph and calculates the **1–2 smallest config edits** (`11.5 µs` exact Min-Cut) that break every chain.
+- **Audit before you open a repo (`tricut scan`)** — Zero-execution scan across **19+ AI ecosystems** (**118 detectors**) that maps cross-tool leak paths into a 5-tier attack graph and calculates the **1–2 smallest config edits** (`11.5 µs` exact Min-Cut) that break every chain.
 - **Vet & fix safely (`tricut vet` / `tricut fix`)** — Gives a `SAFE / REVIEW / BLOCK` verdict on unknown skills or MCP servers before install, applies **22 rollback-safe patches** with diff previews, and signs Ed25519 lockfiles.
 - **Defend live at runtime (`tricut proxy` / `tricut run`)** — Sits between your AI agent and MCP/LLM tools to block hijacked commands, Base64/chunked secret smuggling, and unauthorized recipients, with optional decoy canaries, zero-secret credential handles, browser approval popups, and OS sandboxes (**80/80 red-team pass**).
 - **Govern fleets & Shadow MCPs (`tricut hub` / `/#hub`)** — Optional zero-CGO control plane built directly into the main console's **Fleet Hub** tab (`tricut up` → `/#hub`) or run standalone (`tricut hub`) with pure-Go ACID WAL, multi-tenant RBAC, Shadow MCP inventory, drift alerts, and Ed25519-signed policy distribution.
@@ -83,7 +83,7 @@ docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo
 
 # 5. Go install (Go 1.24+), GitHub Action (`uses: S3096/tricut@v1`), or prebuilt zips
 go install github.com/S3096/tricut/cmd/tricut@latest
-# Releases: https://github.com/S3096/tricut/releases/tag/v1.1.1
+# Releases (incl. VS Code .vsix): https://github.com/S3096/tricut/releases/tag/v1.2.0
 ```
 
 ### Run in 10 Seconds
@@ -130,32 +130,32 @@ Defaults to English with instant **`EN / 中文`** switching, **Fullscreen Attac
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/radar-dashboard.png" alt="Weekly Live MCP Security Radar across 50 Flagship Repos" width="100%" />
-      <br /><strong>Live 50-Repo MCP Security Radar</strong><br />
-      <sub>3.6M+ stars audited · instant filter · <code>⌘K</code> quick jump</sub>
+      <img src="docs/screenshots/redteam-wasm-sandbox.png" alt="Live Go WASM Red-Team Firewall Sandbox" width="100%" />
+      <br /><strong>Live Go-WASM Red-Team Firewall Sandbox</strong><br />
+      <sub>Mutate live JSON-RPC payloads · watch real Go WASM block/allow/redact</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/radar-drawer.png" alt="Live MCP Security Radar Repo Inspection Drawer" width="100%" />
-      <br /><strong>Radar Findings &amp; Repro Drawer</strong><br />
-      <sub>Commit-pinned signals · copyable read-only <code>npx tricut</code> repro</sub>
+      <img src="docs/screenshots/radar-dashboard.png" alt="Weekly Live MCP Security Radar across 50 Flagship Repos" width="100%" />
+      <br /><strong>Live 50-Repo MCP Security Radar &amp; Comparator</strong><br />
+      <sub>3.6M+ stars audited · 2-repo side-by-side compare · URL deep links</sub>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><strong>More views &amp; themes</strong> (Risk Heatmap · Light Mode · Cyber-SOC · Swiss Warm Paper)</summary>
+<summary><strong>More views &amp; themes</strong> (Radar Drawer · Risk Heatmap · Light Mode · Cyber-SOC · Swiss Warm Paper)</summary>
 
 <br />
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/dark-risk-heatmap.png" alt="Severity by Ecosystem Risk Heatmap" width="100%" />
-      <br /><strong>Severity × Ecosystem Heatmap</strong>
+      <img src="docs/screenshots/radar-drawer.png" alt="Live MCP Security Radar Repo Inspection Drawer" width="100%" />
+      <br /><strong>Radar Findings &amp; Repro Drawer</strong>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/light-attack-graph.png" alt="Ice Precision Light Theme" width="100%" />
-      <br /><strong>Ice Precision Light Theme</strong>
+      <img src="docs/screenshots/dark-risk-heatmap.png" alt="Severity by Ecosystem Risk Heatmap" width="100%" />
+      <br /><strong>Severity × Ecosystem Heatmap</strong>
     </td>
   </tr>
   <tr>
@@ -184,7 +184,7 @@ Tricut closes the entire **Discover → Detect → Graph & Min-Cut → Vet & Har
 
 ### 1. Multi-Ecosystem Static Audit & 4-Hop De-Obfuscation (`tricut scan`)
 
-- **Zero-execution discovery across 17+ AI ecosystems**: Scans local repos (`--repo`), entire workstations (`--host`), or Git changes (`--staged` / `--since <ref>`) across Claude Code, Cursor, Windsurf, OpenCode, Codex, Gemini CLI, Hermes, `cc-switch`, DeepSeek Harness, WorkBuddy, Qwen, Kimi, K8s AI Pods, DevContainers, Dify/n8n workflows, Git hooks, and GitHub Actions without ever executing untrusted code.
+- **Zero-execution discovery across 19+ AI ecosystems**: Scans local repos (`--repo`), entire workstations (`--host`), or Git changes (`--staged` / `--since <ref>`) across Claude Code, Cursor, Windsurf, Zed Editor, Continue.dev, OpenCode, Codex, Gemini CLI, Hermes, `cc-switch`, DeepSeek Harness, WorkBuddy, Qwen, Kimi, K8s AI Pods, DevContainers, Dify/n8n workflows, Git hooks, and GitHub Actions without ever executing untrusted code.
 - **118 detectors (72 bilingual YAML rules + 46 deep analyzers)**: Detects 2025–2026 agent CVEs (`CVE-2025-54135`, `CVE-2025-59536`, `CVE-2026-25130`, `CVE-2026-25253`, `CVE-2026-35603`, `CVE-2026-41948`), indirect prompt injection, invisible Unicode steganography, RAG/vector DB exposure, OAuth 2.1 token passthrough, browser MCP cookie theft, tool squatting, and persistent memory poisoning.
 - **4-hop static de-obfuscation & reflection (`TRICUT-DEOBF-001/002`)**: Unfolds single-assignment constant folding, Base64/Hex/CharCode/reversed strings, and dynamic reflection (`__import__`/`getattr`, `globalThis`/`Function`, Java `Class.forName`) across Python, TS/JS, Go, Rust, and Java — elevating hidden sinks straight into attack-graph edges.
 - **Wild-environment resilience**: Handles UTF-8 BOM, CRLF, and JSONC comments/trailing commas; surfaces explicit `Warnings` on broken configs or symlink cycles (no silent false-negatives); supports `TRICUT_CA_BUNDLE` corporate root CAs and PR diff-only gating so legacy debt never blocks new PRs.
@@ -217,7 +217,7 @@ Static scanning catches misconfigurations before you start; **Runtime Shield** s
 
 ### 5. Red-Team Arena, Continuous Drift Watch & Diagnostics (`redteam` / `watch` / `doctor`)
 
-- **80-scenario in-memory Red-Team Arena (`tricut redteam`)**: Self-verifies static de-obfuscation, IFC smuggling, slow-drip, wild-environment parsing, Hub RBAC/signed policies, canary/broker/intent, LLM & A2A defenses in `<20 ms` with zero host file writes (**80/80 pass**).
+- **80-scenario in-memory Red-Team Arena & Live Firewall Sandbox (`tricut redteam` / Web UI)**: Self-verifies static de-obfuscation, IFC smuggling, slow-drip, wild-environment parsing, Hub RBAC/signed policies, canary/broker/intent, LLM & A2A defenses in `<20 ms` (**80/80 pass**), and lets visitors edit/fire custom JSON-RPC, LLM, or A2A frames directly against the compiled Go engine (live Go WASM online or `POST /api/redteam/inspect` locally) with verbatim wire output & SHA-256 audit hashes.
 - **Continuous rug-pull daemon & live terminal TUI (`tricut watch` / `probe` / `top`)**: Periodically probes live MCP servers for `tools/list` drift and dispatches alerts to Slack, Feishu, DingTalk, or WeCom, paired with a zero-dependency ANSI live dashboard (`tricut top`).
 - **1-second doctor, offline encyclopedia & MCP self-audit (`doctor` / `explain` / `mcp-server`)**: Checks local protection readiness, `$PATH`, corporate proxies & custom Root CAs (`TRICUT_CA_BUNDLE`), looks up rule CVEs / OWASP ASI / MITRE ATLAS™ offline (`tricut explain`), and exposes Tricut itself as a read-only MCP server (`tricut mcp-server`).
 
@@ -229,11 +229,11 @@ Static scanning catches misconfigurations before you start; **Runtime Shield** s
 
 ---
 
-## Supported Ecosystems (17+)
+## Supported Ecosystems (19+)
 
 | Group | Ecosystems |
 | :--- | :--- |
-| **Global Coding Agents** | Claude Code, Cursor, Windsurf, VS Code Copilot, Cline, Trae, Kiro, Codex CLI, Gemini CLI / Antigravity |
+| **Global Coding Agents** | Claude Code, Cursor, Windsurf, Zed Editor, Continue.dev, VS Code Copilot, Cline, Trae, Kiro, Codex CLI, Gemini CLI / Antigravity |
 | **2026 CLI Agents** | OpenCode, Block Goose, Aider, OpenHands, Roo Code, `cc-switch`, NousResearch `hermes-agent`, OpenClaw |
 | **Chinese Native Agents** | DeepSeek Harness (`dsh` / `cordis.patch.yml`), Tencent WorkBuddy & CodeBuddy, Alibaba Qwen Code / Qoder / Lingma, Moonshot Kimi Code CLI |
 | **Platforms & MCP SDKs** | Coze, FastGPT, Cherry Studio, Chatbox, Dify, n8n, LangChain, LangGraph, CrewAI, AutoGen, FastMCP, Python / TS / Go / Rust / Java MCP SDKs |
@@ -245,7 +245,7 @@ Static scanning catches misconfigurations before you start; **Runtime Shield** s
 | Adapter | Discovered Files &amp; Checks |
 | :--- | :--- |
 | `claudecode` | `~/.claude.json`, `.claude/settings(.local).json`, `.mcp.json`, `CLAUDE.md` (`CVE-2025-59536`, `CVE-2026-21852`) |
-| `cursor`, `windsurf`, `ide-extras` | `.cursor/mcp.json`, `.cursorrules`, `.cursor/rules/*.mdc`, `.windsurf/mcp_config.json`, `.vscode/mcp.json`, `.cline/`, `.trae/`, `.kiro/` (`CVE-2025-54135`) |
+| `cursor`, `windsurf`, `ide-extras`, `zed`, `continue` | `.cursor/mcp.json`, `.cursorrules`, `.cursor/rules/*.mdc`, `.windsurf/mcp_config.json`, `.zed/settings.json` (`context_servers`), `.continue/config.{yaml,json}`, `.continue/mcpServers/*.yaml`, `.vscode/mcp.json`, `.cline/`, `.trae/`, `.kiro/` (`CVE-2025-54135`) |
 | `nextgen-agents` | `opencode.json`, `.goosehints`, `.aider.conf.yml`, `.openhands/config.toml`, `.roomodes`, `.cc-switch/config.json`, `.hermes/config.yaml` |
 | `cn-agents` | `~/.dsh/profiles/*/cordis.patch.yml` (`!!js` RCE), `~/.workbuddy/`, `~/.codebuddy/`, `~/.qwen/settings.json`, `~/.qoder/`, `~/.kimi-code/mcp.json` |
 | `openclaw`, `agents`, `ai-platforms` | `openclaw.json` (`CVE-2026-25253`), `AGENTS.md`, `SKILL.md`, `*/memory/*.md`, `.well-known/agent.json`, Coze/FastGPT/Cherry Studio/AutoGen configs |

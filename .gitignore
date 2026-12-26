@@ -17,3 +17,6 @@ tricut-report.html
 .idea/
 .vscode/
 *.swp
+editors/vscode/node_modules/
+editors/vscode/dist/
+*.vsix

@@ -2,6 +2,28 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [1.2.0] — Interactive Go-WASM Red-Team Sandbox, Zed & Continue.dev Adapters, and Flagship UX Polish
+
+### Added
+- **Real Go-WASM Red-Team Firewall Sandbox & Live 80-Scenario Browser Execution (`internal/redteam/inspect.go`, `cmd/tricut-wasm/main.go`, `POST /api/redteam/inspect`)**:
+  - Added an interactive **"Try to Bypass It Yourself"** Firewall Sandbox inside the Red-Team Arena powered by the compiled Go `PolicyEngine` / `LLMProxy` runtime (via real `tricut.wasm` in browser DemoMode and `POST /api/redteam/inspect` in local `tricut up`), featuring 7 attack + benign `ALLOW` presets, editable JSON-RPC/LLM/A2A payloads, `Strict`/`Audit` switching, verbatim wire output diffs, real µs/ms latency, and verified 64-char SHA-256 audit ledger hashes.
+  - Wired **Run 80 Live Attacks** online to execute `redteam.Run()` live inside Go WASM with a streaming 80-line trace console, SHA-256 chain head digest, clickable raw-packet inspector drawers, and 1-click **"Load & Mutate in Live Sandbox"**.
+- **Native Zed Editor & Continue.dev Ecosystem Adapters (`internal/adapter/zed_continue.go`, closes `#4` & `#5`)**:
+  - Added zero-execution `ZedAdapter` discovering JSONC `context_servers` / `agent_servers` across `~/.config/zed/settings.json`, platform AppData, and `.zed/settings.json` (supporting nested `command: {path, args, env}`, flat commands, remote SSE/HTTP URLs, and skipping `enabled: false` entries).
+  - Added zero-execution `ContinueAdapter` discovering `~/.continue/config.{yaml,yml,json}`, `~/.continue/mcpServers/*`, repo `.continue/mcpServers/*.yaml`, legacy `experimental.modelContextProtocolServers`, and `.continue/rules/*` / `.continuerules`, expanding Tricut coverage to **19+ AI ecosystems**.
+- **3-Site Flagship UX Upgrades (`docs/demo/`, `docs/playground/`, `docs/radar/`)**:
+  - **Live Demo**: Added a 30-second 5-step Guided Interactive Tour strip, 60fps cursor-centered `⌘/Ctrl+Wheel` zoom, 1:1 viewBox-scaled drag pan, double-click fit/reset, and unified `Fleet Hub` (`/hub -> /#hub`) consolidation.
+  - **WASM Playground**: Added clickable 5-tier graph nodes & Min-Cut actions jumping directly to file/line with aurora pulse feedback, `?preset=` / `#code=` shareable URLs, `Reset` button, IDE `Tab`/`Shift+Tab` indenting, and `1`–`5`/`F`/`/` shortcuts.
+  - **Live 50-Repo Security Radar**: Added a floating **Head-to-Head 2-Repo Comparator** dock & modal (side-by-side winner highlights, shared/unique rule breakdown, Swap & Share), URL-synced deep links (`?repo=`, filters, `?cmp=`), removable active filter pills, `j`/`k`/`c` keyboard triage, and Bento auto-scroll.
+- **Packaged VS Code / Cursor / Windsurf Extension (`editors/vscode/`, `v1.2.0`)**:
+  - Updated activation events & save watchers for Zed and Continue.dev configs, added Apache-2.0 `LICENSE`, and published `tricut-vscode-1.2.0.vsix` as a Release asset.
+
+### Fixed
+- **Go 1.24 WASM Deadlock & Cache Hygiene (`internal/redteam/redteam.go`, `internal/analyzer/ruleengine/update.go`, `internal/semanticguard/guard.go`)**:
+  - Converted `RT-64`, `RT-76`, and `RT-79` to 100% pure in-memory verification (zero TCP sockets / zero browser `fetch()` deadlocks), added `defer recover()` guards to all WASM JS exports, and added build-version cache-busting + auto-recovery for stale browser WASM caches.
+- **Strict English-First Default & GitHub Pages Routing**:
+  - Cleared legacy persisted `localStorage` language keys so fresh visits across all 3 web apps strictly default to English (with `sessionStorage` tab sync and `?lang=` support), and fixed root `/tricut/` vs `/tricut/demo/` relative Suite Switcher links.
+
 ## [1.1.1] — Ecosystem Distribution, Live MCP Radar & Flagship 3-Site UI
 
 ### Added

@@ -25,6 +25,8 @@ func NewDefaultEngine() *Engine {
 			adapter.OpenClawAdapter{},
 			adapter.GenericAgentAdapter{},
 			adapter.IDEExtrasAdapter{},
+			adapter.ZedAdapter{},
+			adapter.ContinueAdapter{},
 			adapter.ChineseAgentsAdapter{},
 			adapter.NextGenAgentsAdapter{},
 			adapter.AIPlatformsAdapter{},

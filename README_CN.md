@@ -4,11 +4,11 @@
 
 **帮 Claude Code、Cursor 与 MCP 防住“跨工具泄密”与“运行时劫持”的开源安全工具。**
 
-零 CGO 纯 Go 单二进制（`v1.1.1`）· 仅 2 个直接依赖 · 0 遥测 · 0 外链 CDN
+零 CGO 纯 Go 单二进制（`v1.2.0`）· 仅 2 个直接依赖 · 0 遥测 · 0 外链 CDN
 
 <p>
   <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://github.com/S3096/tricut/actions/workflows/ci.yml/badge.svg" alt="CI 状态" /></a>
-  <a href="https://github.com/S3096/tricut/releases/tag/v1.1.1"><img src="https://img.shields.io/badge/release-v1.1.1-3B82F6?style=flat-square" alt="版本 v1.1.1" /></a>
+  <a href="https://github.com/S3096/tricut/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/release-v1.2.0-3B82F6?style=flat-square" alt="版本 v1.2.0" /></a>
   <a href="https://www.npmjs.com/package/tricut"><img src="https://img.shields.io/npm/v/tricut?style=flat-square&color=CB3837&logo=npm&logoColor=white" alt="npm tricut" /></a>
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 协议" /></a>
@@ -50,7 +50,7 @@
 
 **Tricut** 是一个默认离线、零遥测的纯 Go 单文件安全工具，从单机体检、运行时拦截到团队治理，帮你做四件事：
 
-- **开工前体检，直接告诉你改哪 1–2 处（`tricut scan`）** — 零执行扫描 **17+ 国内外 AI 生态**（**118 项检测能力**），把跨工具泄密链画成五层攻击图，并用最小割算法（`11.5 µs`）算出**改动最小的 1–2 处配置修改**切断全部链条，不必对着 200 条告警发呆。
+- **开工前体检，直接告诉你改哪 1–2 处（`tricut scan`）** — 零执行扫描 **19+ 国内外 AI 生态**（**118 项检测能力**），把跨工具泄密链画成五层攻击图，并用最小割算法（`11.5 µs`）算出**改动最小的 1–2 处配置修改**切断全部链条，不必对着 200 条告警发呆。
 - **安装前把关，修复随时可回滚（`tricut vet` / `tricut fix`）** — 给陌生 `SKILL.md` 或 MCP 服务做安装前准入裁决（`SAFE / REVIEW / BLOCK`），提供 **22 项带 Diff 预览与快照回滚的自动修复**及 Ed25519 签名锁。
 - **干活时实时护航，防编码走私与劫持（`tricut proxy` / `tricut run`）** — 挡在 AI 助手与 MCP/大模型之间：拦住被劫持的越权调用、Base64/分片慢速滴漏泄密与陌生收件人外发，还支持主动蜜罐、零密钥句柄、网页弹窗审批与系统级内核沙箱（**80/80 红队通过**）。
 - **团队舰队治理与影子 MCP 盘点（`tricut hub` / `/#hub`）** — 可选的零 CGO 企业控制面：单机控制台自带 **舰队大屏** Tab（`tricut up` → `/#hub`），也可独立部署中心服务（`tricut hub`）汇总多机态势、盘点组织影子 MCP，并支持纯 Go ACID WAL、多租户 RBAC 与 Ed25519 签名策略下发。
@@ -83,7 +83,7 @@ docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo
 
 # 5. Go 安装（Go 1.24+）、GitHub Action（`uses: S3096/tricut@v1`）或全平台预编译包
 go install github.com/S3096/tricut/cmd/tricut@latest
-# 预编译包：https://github.com/S3096/tricut/releases/tag/v1.1.1
+# 预编译包（含 VS Code .vsix 扩展）：https://github.com/S3096/tricut/releases/tag/v1.2.0
 ```
 
 ### 10 秒上手
@@ -130,32 +130,32 @@ tricut redteam --lang zh     # 内存演练 80 组零风险攻防测试（<20 ms
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/radar-dashboard.png" alt="50 大开源项目周更 MCP 安全雷达榜" width="100%" />
-      <br /><strong>50 仓实时 MCP 安全雷达榜</strong><br />
-      <sub>360 万+ Star 实扫 · 即时筛选 · <code>⌘K</code> 全局跳转</sub>
+      <img src="docs/screenshots/redteam-wasm-sandbox.png" alt="真实 Go WASM 实时红队攻防沙箱" width="100%" />
+      <br /><strong>真实 Go WASM 红队实时改包沙箱</strong><br />
+      <sub>自由编辑 JSON-RPC 载荷 · 实时查看 Go 引擎拦截/放行/脱敏原包</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/radar-drawer.png" alt="MCP 安全雷达单仓检出与复现抽屉" width="100%" />
-      <br /><strong>雷达单仓详情与一键复现抽屉</strong><br />
-      <sub>精确 Commit 检出信号 · 一键复制只读 <code>npx tricut</code> 复现命令</sub>
+      <img src="docs/screenshots/radar-dashboard.png" alt="50 大开源项目周更 MCP 安全雷达榜" width="100%" />
+      <br /><strong>50 仓实时 MCP 安全雷达榜与双仓对比</strong><br />
+      <sub>360 万+ Star 实扫 · 双仓并排对比 · URL 深度分享链接</sub>
     </td>
   </tr>
 </table>
 
 <details>
-<summary><strong>查看更多界面与主题</strong>（风险热力矩阵 · 极昼浅色 · 赛博 SOC · 瑞士暖纸报版）</summary>
+<summary><strong>查看更多界面与主题</strong>（雷达单仓抽屉 · 风险热力矩阵 · 赛博 SOC · 瑞士暖纸报版）</summary>
 
 <br />
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/dark-risk-heatmap.png" alt="严重度与生态风险热力矩阵" width="100%" />
-      <br /><strong>严重度 × 生态风险热力矩阵</strong>
+      <img src="docs/screenshots/radar-drawer.png" alt="MCP 安全雷达单仓检出与复现抽屉" width="100%" />
+      <br /><strong>雷达单仓详情与一键复现抽屉</strong>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/light-attack-graph.png" alt="极昼浅色主题" width="100%" />
-      <br /><strong>极昼浅色主题（Ice Precision）</strong>
+      <img src="docs/screenshots/dark-risk-heatmap.png" alt="严重度与生态风险热力矩阵" width="100%" />
+      <br /><strong>严重度 × 生态风险热力矩阵</strong>
     </td>
   </tr>
   <tr>
@@ -182,9 +182,9 @@ tricut redteam --lang zh     # 内存演练 80 组零风险攻防测试（<20 ms
   <img src="docs/architecture-pipeline-zh.svg" alt="Tricut 五阶段全栈安全架构" width="100%" />
 </p>
 
-### 1. 17+ 生态零执行静态审计与 4 跳静态反混淆（`tricut scan`）
+### 1. 19+ 生态零执行静态审计与 4 跳静态反混淆（`tricut scan`）
 
-- **零执行全景发现**：支持整仓（`--repo`）、整台开发机（`--host`）以及 Git 极速增量（`--staged` / `--since <ref>`），开箱适配 Claude Code、Cursor、Windsurf、OpenCode、Codex、Gemini CLI、Hermes、`cc-switch`、DeepSeek Harness、WorkBuddy、Qwen、Kimi、K8s AI Pod、DevContainer、Dify/n8n、Git Hook 与 GitHub Actions，扫描期间绝不运行任何不可信代码。
+- **零执行全景发现**：支持整仓（`--repo`）、整台开发机（`--host`）以及 Git 极速增量（`--staged` / `--since <ref>`），开箱适配 Claude Code、Cursor、Windsurf、Zed Editor、Continue.dev、OpenCode、Codex、Gemini CLI、Hermes、`cc-switch`、DeepSeek Harness、WorkBuddy、Qwen、Kimi、K8s AI Pod、DevContainer、Dify/n8n、Git Hook 与 GitHub Actions，扫描期间绝不运行任何不可信代码。
 - **118 项检测能力（72 条双语 YAML 规则 + 46 项深度分析引擎）**：覆盖 2025–2026 高危智能体 CVE（`CVE-2025-54135`、`CVE-2025-59536`、`CVE-2026-25130`、`CVE-2026-25253`、`CVE-2026-35603`、`CVE-2026-41948`）、间接提示词注入、不可见 Unicode 隐写、RAG/向量库未鉴权、OAuth 2.1 令牌透传、Browser MCP Cookie 窃取、工具名仿冒与长期记忆投毒。
 - **4 跳静态反混淆与动态反射分析（`TRICUT-DEOBF-001/002`）**：跨 Python / TS / JS / Go / Rust / Java 还原单赋值常量折叠、Base64/Hex/字符码/反转拼接以及 `__import__`/`getattr`、`globalThis`/`Function`、Java `Class.forName` 等隐蔽反射调用，并把还原出的隐蔽能力自动反哺回攻击图。
 - **真实“脏环境”高容错**：原生兼容 Windows UTF-8 BOM、CRLF 与 JSONC 注释/尾逗号；对编辑到一半损坏的 JSON 或循环软链接输出显式 `Warnings`（拒绝静默跳过导致漏检）；原生支持企业代理与自定义私有根证书（`TRICUT_CA_BUNDLE`），PR 增量模式彻底消除历史债噪音。
@@ -217,7 +217,7 @@ tricut redteam --lang zh     # 内存演练 80 组零风险攻防测试（<20 ms
 
 ### 5. 80 项零风险红队靶场、持续漂移监控与环境诊断（`redteam` / `watch` / `doctor`）
 
-- **80 组纯内存红队自测（`tricut redteam`）**：不写宿主文件、`<20 ms` 自测反混淆、IFC 编码走私、慢速滴漏、野路子容错、Hub RBAC/签名策略、蜜罐/零密钥/意图对齐、大模型与 A2A 防线（**80/80 通过**）。
+- **80 组纯内存红队自测 & 实时改包防火墙沙箱（`tricut redteam` / Web 控制台）**：不写宿主文件、`<20 ms` 自测反混淆、IFC 编码走私、慢速滴漏、野路子容错、Hub RBAC/签名策略、蜜罐/零密钥/意图对齐、大模型与 A2A 防线（**80/80 通过**）；支持直接在网页编辑任意 JSON-RPC / LLM / A2A 报文发给真实 Go 引擎（线上跑真实 Go WASM，本地走 `POST /api/redteam/inspect`），实时输出原包拦截/放行/脱敏结果与 SHA-256 哈希。
 - **持续漂移守望与实时终端大屏（`tricut watch` / `probe` / `top`）**：定时探测在线 MCP 的 `tools/list` 指纹漂移，推送飞书、钉钉、企微或 Slack 告警，并附带零依赖纯 ANSI 实时监控终端（`tricut top`）。
 - **1 秒本机体检、离线百科与 AI 自检（`doctor` / `explain` / `mcp-server`）**：一键核查本机防护覆盖率、`$PATH`、企业代理与自定义根证书（`TRICUT_CA_BUNDLE`）；离线速查任意规则的 CVE / OWASP ASI / MITRE ATLAS™（`tricut explain`）；还可把 Tricut 自身作为只读 MCP Server 挂给 AI 助手自检（`tricut mcp-server`）。
 
@@ -229,11 +229,11 @@ tricut redteam --lang zh     # 内存演练 80 组零风险攻防测试（<20 ms
 
 ---
 
-## 原生支持 17+ 国内外 AI 生态
+## 原生支持 19+ 国内外 AI 生态
 
 | 分类 | 已适配生态 |
 | :--- | :--- |
-| **全球主流编程助手** | Claude Code、Cursor、Windsurf、VS Code Copilot、Cline、Trae、Kiro、Codex CLI、Gemini CLI / Antigravity |
+| **全球主流编程助手** | Claude Code、Cursor、Windsurf、Zed Editor、Continue.dev、VS Code Copilot、Cline、Trae、Kiro、Codex CLI、Gemini CLI / Antigravity |
 | **2026 爆款 CLI** | OpenCode、Block Goose、Aider、OpenHands、Roo Code、`cc-switch`、NousResearch `hermes-agent`、OpenClaw |
 | **国产核心生态** | DeepSeek Harness（`dsh` / `cordis.patch.yml`）、腾讯 WorkBuddy & CodeBuddy、阿里 Qwen Code / Qoder / Lingma、月之暗面 Kimi Code CLI |
 | **平台与 MCP SDK** | Coze（扣子）、FastGPT、Cherry Studio、Chatbox、Dify、n8n、LangChain、LangGraph、CrewAI、AutoGen、FastMCP、Python / TS / Go / Rust / Java MCP SDK |
@@ -245,7 +245,7 @@ tricut redteam --lang zh     # 内存演练 80 组零风险攻防测试（<20 ms
 | 适配器 | 自动发现与检测范围 |
 | :--- | :--- |
 | `claudecode` | `~/.claude.json`、`.claude/settings(.local).json`、`.mcp.json`、`CLAUDE.md`（`CVE-2025-59536`、`CVE-2026-21852`） |
-| `cursor`, `windsurf`, `ide-extras` | `.cursor/mcp.json`、`.cursorrules`、`.cursor/rules/*.mdc`、`.windsurf/mcp_config.json`、`.vscode/mcp.json`、`.cline/`、`.trae/`、`.kiro/` |
+| `cursor`, `windsurf`, `ide-extras`, `zed`, `continue` | `.cursor/mcp.json`、`.cursorrules`、`.cursor/rules/*.mdc`、`.windsurf/mcp_config.json`、`.zed/settings.json`（`context_servers`）、`.continue/config.{yaml,json}`、`.continue/mcpServers/*.yaml`、`.vscode/mcp.json`、`.cline/`、`.trae/`、`.kiro/` |
 | `nextgen-agents` | `opencode.json`、`.goosehints`、`.aider.conf.yml`、`.openhands/config.toml`、`.roomodes`、`.cc-switch/config.json`、`.hermes/config.yaml` |
 | `cn-agents` | `~/.dsh/profiles/*/cordis.patch.yml`（`!!js` RCE）、`~/.workbuddy/`、`~/.codebuddy/`、`~/.qwen/settings.json`、`~/.qoder/`、`~/.kimi-code/mcp.json` |
 | `openclaw`, `agents`, `ai-platforms` | `openclaw.json`（`CVE-2026-25253`）、`AGENTS.md`、`SKILL.md`、`*/memory/*.md`、`.well-known/agent.json`、Coze/FastGPT/Cherry Studio/AutoGen |

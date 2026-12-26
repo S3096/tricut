@@ -29,7 +29,7 @@ interface TricutScanResult {
   };
 }
 
-const WATCHED_PATTERN = /(\.mcp\.json|mcp\.json|claude_desktop_config\.json|openclaw\.json|opencode\.json|cc-switch\.json|\.cc-switch[/\\]config\.json|hermes\.ya?ml|\.hermes[/\\]config\.ya?ml|HERMES\.md|\.goosehints|\.aider\.conf\.ya?ml|\.roomodes|cordis\.patch\.ya?ml|SKILL\.md|AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.instructions\.md|\.cursorrules|\.windsurfrules|devcontainer\.json|agent(?:-card)?\.json|docker-compose\.ya?ml|Dockerfile|\.tricut\.ya?ml|settings\.json)$/i;
+const WATCHED_PATTERN = /(\.mcp\.json|mcp\.json|claude_desktop_config\.json|openclaw\.json|opencode\.json|cc-switch\.json|\.cc-switch[/\\]config\.json|hermes\.ya?ml|\.hermes[/\\]config\.ya?ml|HERMES\.md|\.zed[/\\]settings\.json|\.continue[/\\](?:config\.(?:ya?ml|json)|mcpServers[/\\][^/\\]+\.(?:ya?ml|json))|\.continuerules|\.goosehints|\.aider\.conf\.ya?ml|\.roomodes|cordis\.patch\.ya?ml|SKILL\.md|AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.instructions\.md|\.cursorrules|\.windsurfrules|devcontainer\.json|agent(?:-card)?\.json|docker-compose\.ya?ml|Dockerfile|\.tricut\.ya?ml|settings\.json)$/i;
 
 let diagnosticCollection: vscode.DiagnosticCollection;
 let statusBarItem: vscode.StatusBarItem;

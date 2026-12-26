@@ -1,6 +1,6 @@
 {
   "name": "tricut",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "mcpName": "io.github.S3096/tricut",
   "type": "module",
   "description": "Zero-dependency AI Agent, MCP, LLM Gateway & A2A Security Auditor with Lethal Trifecta Min-Cut Hardening",
