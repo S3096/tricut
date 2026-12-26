@@ -3,276 +3,2898 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Tricut Live MCP &amp; AI Agent Security Radar</title>
-<meta name="description" content="Weekly zero-execution empirical security audit across flagship open-source MCP servers, SDKs, coding agents, and AI workflow platforms." />
+<title>TRICUT — Live MCP &amp; AI Agent Security Radar</title>
+<meta name="description" content="Continuous, zero-execution empirical security posture radar across flagship open-source MCP servers, official SDKs, coding agents, and AI workflow platforms." />
 <style>
 :root {
-  --bg: #070b14; --surface: #0f1626; --surface-2: #151f33; --border: rgba(148,163,184,.16);
-  --text: #f1f5f9; --text-2: #94a3b8; --accent: #60a5fa; --accent-2: #a78bfa;
-  --ok: #34d399; --warn: #fbbf24; --danger: #f87171; --orange: #fb923c;
+  --bg: #060913;
+  --bg-glow-1: rgba(59, 130, 246, 0.11);
+  --bg-glow-2: rgba(139, 92, 246, 0.09);
+  --surface: #0c1322;
+  --surface-2: #111b30;
+  --surface-3: #17243f;
+  --surface-code: #080d18;
+  --glass: rgba(6, 9, 19, 0.82);
+  --border: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.26);
+  --text: #f8fafc;
+  --text-2: #94a3b8;
+  --text-3: #64748b;
+  --accent: #60a5fa;
+  --accent-strong: #3b82f6;
+  --accent-2: #a78bfa;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --ok: #34d399;
+  --ok-soft: rgba(16, 185, 129, 0.14);
+  --ok-border: rgba(52, 211, 153, 0.34);
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.14);
+  --warn: #fbbf24;
+  --warn-soft: rgba(245, 158, 11, 0.14);
+  --warn-border: rgba(251, 191, 36, 0.35);
+  --orange: #fb923c;
+  --orange-soft: rgba(249, 115, 22, 0.15);
+  --orange-border: rgba(251, 146, 60, 0.35);
+  --danger: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.15);
+  --danger-border: rgba(248, 113, 113, 0.38);
+  --cve: #fb7185;
+  --cve-soft: rgba(244, 63, 94, 0.16);
+  --cve-border: rgba(251, 113, 133, 0.42);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.65);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Monaco, Consolas, monospace;
 }
+
 [data-theme="light"] {
-  --bg: #f8fafc; --surface: #ffffff; --surface-2: #f1f5f9; --border: rgba(15,23,42,.12);
-  --text: #0f172a; --text-2: #475569; --accent: #2563eb; --accent-2: #7c3aed;
-  --ok: #059669; --warn: #d97706; --danger: #dc2626; --orange: #ea580c;
+  --bg: #f3f6fb;
+  --bg-glow-1: rgba(37, 99, 235, 0.07);
+  --bg-glow-2: rgba(124, 58, 237, 0.06);
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+  --surface-code: #0f172a;
+  --glass: rgba(243, 246, 251, 0.86);
+  --border: rgba(15, 23, 42, 0.10);
+  --border-strong: rgba(15, 23, 42, 0.20);
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #64748b;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-2: #7c3aed;
+  --accent-soft: rgba(37, 99, 235, 0.10);
+  --ok: #059669;
+  --ok-soft: rgba(5, 150, 105, 0.11);
+  --ok-border: rgba(5, 150, 105, 0.30);
+  --info: #0284c7;
+  --info-soft: rgba(2, 132, 199, 0.11);
+  --warn: #b45309;
+  --warn-soft: rgba(217, 119, 6, 0.12);
+  --warn-border: rgba(217, 119, 6, 0.32);
+  --orange: #c2410c;
+  --orange-soft: rgba(234, 88, 12, 0.12);
+  --orange-border: rgba(234, 88, 12, 0.32);
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.11);
+  --danger-border: rgba(220, 38, 38, 0.32);
+  --cve: #be123c;
+  --cve-soft: rgba(190, 18, 60, 0.11);
+  --cve-border: rgba(190, 18, 60, 0.34);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.07);
+  --shadow-lg: 0 24px 56px rgba(15, 23, 42, 0.18);
 }
-* { box-sizing: border-box; }
-body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
-.wrap { max-width: 1280px; margin: 0 auto; padding: 28px 20px 64px; }
-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
-.badge-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
-.pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); text-decoration: none; }
-.pill.live { color: var(--ok); border-color: rgba(52,211,153,.35); }
-h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -.02em; background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-.sub { color: var(--text-2); font-size: 14px; max-width: 760px; margin: 0; }
-.nav-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-button, .btn { cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none; transition: .15s; }
-button:hover, .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
-.btn-primary { background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; border: none; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 20px; }
-.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
-.kpi .lbl { font-size: 11.5px; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
-.kpi .val { font-size: 24px; font-weight: 800; margin-top: 4px; }
-.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; background: var(--surface); border: 1px solid var(--border); padding: 12px 14px; border-radius: 14px; }
-.controls input, .controls select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px; font-size: 13px; outline: none; }
-.controls input { flex: 1; min-width: 220px; }
-.chip-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-.chip { padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); cursor: pointer; }
-.chip.active { background: rgba(96,165,250,.18); border-color: var(--accent); color: var(--accent); }
-.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
-th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); background: var(--surface-2); }
-tbody tr { cursor: pointer; transition: background .12s; }
-tbody tr:hover { background: rgba(96,165,250,.07); }
-.repo-link { color: var(--accent); font-weight: 700; text-decoration: none; }
-.repo-link:hover { text-decoration: underline; }
-.grade { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; border-radius: 7px; font-weight: 800; font-size: 12px; }
-.g-A { background: rgba(52,211,153,.18); color: var(--ok); }
-.g-B, .g-C { background: rgba(251,191,36,.18); color: var(--warn); }
-.g-D { background: rgba(251,146,60,.18); color: var(--orange); }
-.g-F { background: rgba(248,113,113,.18); color: var(--danger); }
-.bar { width: 70px; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
-.bar > i { display: block; height: 100%; border-radius: 999px; }
-.tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
-.tag.trifecta { color: var(--warn); border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.1); }
-.notes-cell { white-space: normal; min-width: 240px; max-width: 380px; color: var(--text-2); font-size: 12px; }
-.drawer { margin-top: 16px; background: var(--surface); border: 1px solid var(--accent); border-radius: 16px; padding: 16px 18px; display: none; }
-.drawer pre { background: var(--surface-2); padding: 10px 12px; border-radius: 10px; overflow-x: auto; font-size: 12px; margin: 8px 0 0; }
-footer { margin-top: 28px; color: var(--text-2); font-size: 12.5px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background:
+    radial-gradient(900px 460px at 8% -6%, var(--bg-glow-1), transparent 60%),
+    radial-gradient(760px 420px at 92% -4%, var(--bg-glow-2), transparent 58%),
+    var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+.num, .kpi-val, .metric-num, td.num, th.num {
+  font-variant-numeric: tabular-nums;
+}
+.mono { font-family: var(--font-mono); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Sticky Top Navigation */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 11px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--text);
+}
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(139, 92, 246, 0.24));
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.brand-name {
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.brand-sub {
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: var(--ok-soft);
+  border: 1px solid var(--ok-border);
+  color: var(--ok);
+  white-space: nowrap;
+}
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65);
+  animation: pulseDot 2.2s infinite;
+}
+@keyframes pulseDot {
+  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6); }
+  70% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.16s, background 0.16s, color 0.16s, transform 0.12s;
+}
+.btn:hover {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+.btn:active { transform: translateY(1px); }
+.btn-ghost { background: transparent; }
+.btn-icon { padding: 7px 9px; }
+.btn-primary {
+  background: linear-gradient(135deg, #2563eb, #6d28d9);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+}
+.btn-primary:hover {
+  background: linear-gradient(135deg, #1d4ed8, #5b21b6);
+  border-color: #93c5fd;
+  color: #ffffff;
+}
+.btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+/* Main Container */
+.wrap {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 24px 20px 72px;
+}
+
+/* Hero Banner */
+.hero {
+  position: relative;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(124, 58, 237, 0.05) 55%, transparent),
+    var(--surface);
+  padding: 22px 24px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+.hero-left { max-width: 820px; }
+.meta-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.meta-pill svg { width: 12px; height: 12px; color: var(--accent); flex-shrink: 0; }
+h1 {
+  margin: 0 0 8px;
+  font-size: clamp(22px, 2.5vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.title-accent {
+  background: linear-gradient(95deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.hero-sub {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13.8px;
+  line-height: 1.55;
+}
+.hero-cmd-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--surface-code);
+  border: 1px solid var(--border-strong);
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  max-width: 100%;
+}
+.hero-cmd-box .prompt { color: #34d399; user-select: none; }
+.hero-cmd-box code { color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.copy-mini {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #f8fafc;
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s;
+}
+.copy-mini:hover { background: rgba(96, 165, 250, 0.26); border-color: #60a5fa; }
+.copy-mini svg { width: 12px; height: 12px; }
+
+/* 6-Card Executive KPI Grid */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.kpi {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 15px 13px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  transition: border-color 0.16s, background 0.16s, box-shadow 0.16s;
+}
+.kpi::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 14px; right: 14px;
+  height: 2px;
+  border-radius: 0 0 3px 3px;
+  background: var(--kpi-accent, var(--accent));
+  opacity: 0.72;
+}
+.kpi.clickable { cursor: pointer; }
+.kpi.clickable:hover {
+  border-color: var(--kpi-accent, var(--accent));
+  box-shadow: var(--shadow-md);
+}
+.kpi.kpi-active {
+  border-color: var(--kpi-accent, var(--accent));
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.08), var(--surface));
+}
+.kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kpi-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  color: var(--text-2);
+  line-height: 1.25;
+}
+.kpi-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--kpi-accent, var(--accent));
+  flex-shrink: 0;
+}
+.kpi-ico svg { width: 14px; height: 14px; }
+.kpi-val {
+  font-size: clamp(19px, 1.65vw, 24px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--text);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.kpi-val-sub {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+  letter-spacing: 0;
+}
+.kpi-sub {
+  font-size: 11.5px;
+  color: var(--text-2);
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+
+/* 3-Panel Visual Intelligence Bento */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+}
+.panel-title svg { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; }
+.panel-hint {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* Stacked Grade Distribution */
+.grade-stack {
+  display: flex;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-2);
+  gap: 2px;
+  margin-bottom: 12px;
+}
+.grade-seg {
+  height: 100%;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  transition: opacity 0.15s, filter 0.15s;
+}
+.grade-seg:hover { filter: brightness(1.15); }
+.grade-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+.dist-row {
+  display: grid;
+  grid-template-columns: 78px 1fr 74px;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s, border-color 0.14s;
+}
+.dist-row:hover { background: var(--surface-2); }
+.dist-row.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.dist-row.muted { opacity: 0.48; }
+.dist-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.dist-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+.dist-stat {
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.panel-foot {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.mini-stat {
+  display: flex;
+  flex-direction: column;
+}
+.mini-stat .k { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.mini-stat .v { font-size: 13.5px; font-weight: 700; color: var(--text); }
+
+/* Ecosystem Breakdown */
+.cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+}
+.cat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s, border-color 0.14s;
+}
+.cat-row:hover { background: var(--surface-2); }
+.cat-row.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.cat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.2px;
+}
+.cat-name {
+  font-weight: 600;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cat-cnt {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-weight: 700;
+}
+.cat-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cat-bar-bg {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.cat-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+/* Top Rules Panel */
+.rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+.rule-row {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) 1fr 48px;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s, border-color 0.14s;
+}
+.rule-row:hover { background: var(--surface-2); }
+.rule-row.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.rule-mid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.rule-desc-short {
+  font-size: 11.2px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rule-cnt {
+  text-align: right;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* Filter Command Bar */
+.toolbar-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+}
+.controls {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.search-box {
+  position: relative;
+  flex: 1 1 280px;
+  min-width: 220px;
+}
+.search-box svg.ico-search {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.search-box input {
+  width: 100%;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 60px 8px 34px;
+  font: inherit;
+  font-size: 13px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.search-box input:focus {
+  border-color: var(--accent);
+  outline: none;
+  background: var(--surface);
+}
+.search-box input::placeholder { color: var(--text-3); }
+.search-clear {
+  position: absolute;
+  right: 30px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.search-clear.visible { display: inline-flex; }
+.kbd-hint {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  pointer-events: none;
+}
+.ctrl-select {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 11px;
+  font: inherit;
+  font-size: 12.8px;
+  font-weight: 500;
+  cursor: pointer;
+  max-width: 100%;
+}
+.ctrl-select:focus { border-color: var(--accent); outline: none; }
+.view-toggle {
+  display: inline-flex;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 2px;
+  gap: 2px;
+}
+.view-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  padding: 5px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.view-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+.view-btn svg { width: 14px; height: 14px; }
+
+/* Preset Chips + Active Status Row */
+.chips-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 11px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border);
+}
+.chip-bar {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+.chip:hover { border-color: var(--border-strong); color: var(--text); }
+.chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.chip-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  color: inherit;
+}
+.status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.reset-link {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.reset-link:hover { background: var(--accent-soft); }
+
+/* Badges & Pills — strictly flexible width, zero clipping */
+.grade-sq {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 23px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 12px;
+  line-height: 1;
+}
+.grade-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.g-A { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok-border); }
+.g-B { background: var(--info-soft); color: var(--info); border: 1px solid rgba(56, 189, 248, 0.34); }
+.g-C { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); }
+.g-D { background: var(--orange-soft); color: var(--orange); border: 1px solid var(--orange-border); }
+.g-F { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); }
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--text-2);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.tag-trifecta {
+  color: var(--warn);
+  border-color: var(--warn-border);
+  background: var(--warn-soft);
+}
+.tag-trifecta-high {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+.tag-arch {
+  color: var(--accent-2);
+  border-color: rgba(167, 139, 250, 0.4);
+  background: rgba(139, 92, 246, 0.14);
+}
+.tag-mincut-1 {
+  color: var(--ok);
+  border-color: var(--ok-border);
+  background: var(--ok-soft);
+}
+.tag-mincut-2 {
+  color: var(--info);
+  border-color: rgba(56, 189, 248, 0.34);
+  background: var(--info-soft);
+}
+
+/* Inline Code & Clickable Rule/CVE Pills */
+.inline-code {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  vertical-align: baseline;
+  word-break: break-word;
+}
+.rule-pill {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 10.8px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(96, 165, 250, 0.32);
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: pointer;
+  white-space: nowrap;
+  vertical-align: baseline;
+  transition: filter 0.14s, transform 0.1s;
+}
+.rule-pill:hover { filter: brightness(1.16); }
+.rule-pill.is-cve {
+  background: var(--cve-soft);
+  border-color: var(--cve-border);
+  color: var(--cve);
+}
+.rule-pill.is-crit {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+.rule-pill.is-high {
+  background: var(--orange-soft);
+  border-color: var(--orange-border);
+  color: var(--orange);
+}
+
+/* Data Table */
+.table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+  box-shadow: var(--shadow-sm);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 9px;
+  font-size: 10.8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+  text-align: left;
+  user-select: none;
+}
+thead th.num { text-align: right; }
+thead th.sortable { cursor: pointer; transition: color 0.14s, background 0.14s; }
+thead th.sortable:hover { color: var(--text); background: var(--surface-3); }
+thead th.sorted { color: var(--accent); }
+.sort-arrow {
+  display: inline-block;
+  margin-left: 3px;
+  font-size: 10px;
+  opacity: 0.5;
+}
+thead th.sorted .sort-arrow { opacity: 1; }
+
+tbody td {
+  padding: 10px 9px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+tbody tr {
+  cursor: pointer;
+  transition: background 0.12s;
+}
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: rgba(96, 165, 250, 0.065); }
+tbody tr.selected {
+  background: rgba(59, 130, 246, 0.13);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+td.num { text-align: right; }
+.idx-cell {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  width: 34px;
+}
+.star-rank-sub {
+  display: block;
+  font-size: 10px;
+  color: var(--text-3);
+  font-weight: 500;
+}
+.repo-cell {
+  min-width: 196px;
+}
+.repo-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.repo-owner { color: var(--text-2); font-weight: 500; }
+.repo-name { color: var(--text); font-weight: 700; }
+.repo-ext {
+  color: var(--text-3);
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 5px;
+  transition: color 0.14s, background 0.14s;
+}
+.repo-ext:hover { color: var(--accent); background: var(--accent-soft); }
+.repo-ext svg { width: 13px; height: 13px; }
+.repo-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.score-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.score-bar {
+  width: 42px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.score-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.score-val {
+  min-width: 24px;
+  text-align: right;
+  font-weight: 800;
+  font-size: 13px;
+}
+.f-zero { color: var(--ok); font-weight: 700; }
+.f-low { color: var(--text); font-weight: 600; }
+.f-med { color: var(--warn); font-weight: 700; }
+.f-high { color: var(--danger); font-weight: 800; }
+.notes-cell {
+  white-space: normal;
+  min-width: 210px;
+  max-width: 320px;
+  color: var(--text-2);
+  font-size: 11.8px;
+  line-height: 1.5;
+}
+.empty-state {
+  text-align: center;
+  padding: 52px 20px;
+  color: var(--text-2);
+}
+.empty-state h3 { margin: 10px 0 6px; color: var(--text); font-size: 16px; }
+
+/* Card Grid View */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.repo-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.repo-card:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+.repo-card.selected {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.08), var(--surface));
+}
+.rc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.rc-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 9px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.rc-m { display: flex; flex-direction: column; gap: 1px; }
+.rc-m .k { font-size: 10px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.rc-m .v { font-size: 13px; font-weight: 700; color: var(--text); }
+.rc-notes {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.55;
+  flex: 1;
+}
+.rc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+/* Slide-Over Detail Inspector Drawer */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(2, 6, 23, 0.58);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+.drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.drawer-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 70;
+  width: min(600px, 100vw);
+  background: var(--surface);
+  border-left: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.drawer-panel.open { transform: translateX(0); }
+.drawer-top {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface-2);
+}
+.drawer-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.drawer-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.drawer-repo-info { min-width: 0; flex: 1; }
+.drawer-repo-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  word-break: break-word;
+}
+.drawer-repo-title a {
+  color: var(--text);
+  text-decoration: none;
+}
+.drawer-repo-title a:hover { color: var(--accent); text-decoration: underline; }
+.drawer-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.gauge-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.gauge-svg-box {
+  position: relative;
+  width: 78px;
+  height: 78px;
+}
+.gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+}
+.gauge-score {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.gauge-denom {
+  font-size: 10.5px;
+  color: var(--text-3);
+  font-weight: 600;
+}
+.posture-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 11px;
+  font-size: 12.6px;
+  line-height: 1.5;
+  border: 1px solid var(--border);
+}
+.posture-banner svg { width: 17px; height: 17px; flex-shrink: 0; margin-top: 2px; }
+.posture-clean { background: var(--ok-soft); border-color: var(--ok-border); color: var(--text); }
+.posture-clean svg { color: var(--ok); }
+.posture-arch { background: rgba(139, 92, 246, 0.12); border-color: rgba(167, 139, 250, 0.38); color: var(--text); }
+.posture-arch svg { color: var(--accent-2); }
+.posture-risk { background: var(--danger-soft); border-color: var(--danger-border); color: var(--text); }
+.posture-risk svg { color: var(--danger); }
+.posture-warn { background: var(--orange-soft); border-color: var(--orange-border); color: var(--text); }
+.posture-warn svg { color: var(--orange); }
+
+.d-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.d-tile {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.d-tile .k {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  color: var(--text-3);
+}
+.d-tile .v {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.2;
+}
+.d-tile .s {
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.d-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.d-sec-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.d-sec-title svg { width: 14px; height: 14px; color: var(--accent); }
+
+.bench-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.bench-row {
+  display: grid;
+  grid-template-columns: 148px 1fr 48px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.bench-lbl {
+  color: var(--text-2);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bench-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.bench-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+.bench-num {
+  text-align: right;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.signal-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text);
+}
+
+.rule-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rule-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.rule-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rule-card-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rule-card-title { font-size: 12.6px; font-weight: 700; color: var(--text); }
+.rule-card-fix { font-size: 11.8px; color: var(--text-2); line-height: 1.45; }
+
+/* Terminal Reproduce Box */
+.term-box {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-code);
+  color: #e2e8f0;
+}
+.term-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  flex-wrap: wrap;
+}
+.term-tabs {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.term-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.term-tab:hover { color: #f8fafc; }
+.term-tab.active {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+}
+.term-pre {
+  margin: 0;
+  padding: 13px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: #e2e8f0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* Footer */
+footer {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 12.5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+footer a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+footer a:hover { text-decoration: underline; }
+.foot-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1180px) {
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bento { grid-template-columns: 1fr; }
+  .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .wrap { padding: 16px 14px 56px; }
+  .topbar-inner { padding: 10px 14px; }
+  .hero { padding: 16px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .kpi-val { font-size: 20px; }
+  .card-grid { grid-template-columns: 1fr; }
+  .d-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drawer-hero { flex-direction: column; align-items: flex-start; }
+  .gauge-wrap { flex-direction: row; align-items: center; gap: 14px; }
+  .bench-row { grid-template-columns: 115px 1fr 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <div class="badge-row">
-        <span class="pill live">● Weekly Automated Radar</span>
-        <span class="pill" id="meta-updated"></span>
-        <span class="pill">Zero Execution · 0.0% Benign FPR · Pure Go</span>
-      </div>
-      <h1 id="title-h1">Tricut Live MCP &amp; AI Agent Security Radar</h1>
-      <p class="sub" id="subtitle-p">Continuous, reproducible zero-execution security posture tracking across flagship open-source MCP servers, SDKs, coding agents, and AI workflow platforms.</p>
-    </div>
-    <div class="nav-btns">
-      <button onclick="toggleLang()" id="btn-lang">中文</button>
-      <button onclick="toggleTheme()" id="btn-theme">Light</button>
-      <a class="btn" href="../playground/">WASM Playground</a>
-      <a class="btn btn-primary" href="https://github.com/S3096/tricut" target="_blank" rel="noopener">GitHub ★</a>
-    </div>
-  </header>
 
-  <section class="kpis" id="kpi-grid"></section>
+<nav class="topbar" aria-label="Primary Navigation">
+  <div class="topbar-inner">
+    <a class="brand" href="https://github.com/S3096/tricut" target="_blank" rel="noopener">
+      <span class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)">
+          <circle cx="12" cy="12" r="9" opacity="0.35"/>
+          <circle cx="12" cy="12" r="5" opacity="0.65"/>
+          <path d="M12 12 L18.5 5.5"/>
+          <circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+      <span>
+        <span class="brand-name">TRICUT <span class="live-pill"><span class="live-dot"></span><span id="nav-live-lbl">Live Radar</span></span></span>
+        <span class="brand-sub" id="meta-updated">Loading telemetry...</span>
+      </span>
+    </a>
 
-  <div class="controls">
-    <input id="q" type="search" placeholder="Search repository, rule ID, or vulnerability class..." oninput="render()" />
-    <select id="cat" onchange="render()"></select>
-    <select id="grade" onchange="render()">
-      <option value="">All Grades</option>
-      <option value="A">Grade A (90–100)</option>
-      <option value="C">Grade C (70–79)</option>
-      <option value="D">Grade D (45–69)</option>
-      <option value="F">Grade F (&lt;45)</option>
-    </select>
-    <select id="sort" onchange="render()">
-      <option value="stars">Sort: GitHub Stars ↓</option>
-      <option value="score_desc">Sort: Security Score ↓</option>
-      <option value="score_asc">Sort: Security Score ↑</option>
-      <option value="chains">Sort: Trifecta Chains ↓</option>
-      <option value="findings">Sort: Findings ↓</option>
-      <option value="assets">Sort: Discovered Assets ↓</option>
-    </select>
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-ghost" id="btn-lang" onclick="toggleLang()" aria-label="Switch language">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span id="btn-lang-txt">中文</span>
+      </button>
+      <button type="button" class="btn btn-ghost" id="btn-theme" onclick="toggleTheme()" aria-label="Toggle color theme">
+        <span id="theme-ico"></span>
+        <span id="btn-theme-txt">Light</span>
+      </button>
+      <a class="btn" href="../demo/" id="nav-demo">Live Demo</a>
+      <a class="btn" href="../playground/" id="nav-playground">WASM Playground</a>
+      <a class="btn btn-primary" href="https://github.com/S3096/tricut" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+        <span>GitHub</span>
+      </a>
+    </div>
   </div>
+</nav>
 
-  <div class="chip-bar" id="quick-chips"></div>
+<main class="wrap">
+  <section class="hero">
+    <div class="hero-left">
+      <div class="meta-pills">
+        <span class="meta-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span id="pill-zero-exec">Strictly Zero Execution</span>
+        </span>
+        <span class="meta-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          <span id="pill-fpr">0.0% Benign FPR · 0 Crashes</span>
+        </span>
+        <span class="meta-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span id="pill-schedule">Weekly Automated Audit</span>
+        </span>
+      </div>
+      <h1 id="title-h1"><span class="title-accent">Live MCP &amp; AI Agent</span> Security Radar</h1>
+      <p class="hero-sub" id="subtitle-p">Continuous, 100% reproducible static security posture tracking across flagship open-source MCP servers, official SDKs, coding agents, and AI workflow platforms — mapping single-file CVEs, cross-tool Lethal Trifecta chains, and surgical Min-Cut remediation.</p>
+    </div>
 
-  <div class="table-wrap">
+    <div class="hero-cmd-box" title="Run TRICUT on your own repository">
+      <span class="prompt">$</span>
+      <code id="hero-cmd-code">npx tricut scan --repo .</code>
+      <button type="button" class="copy-mini" id="btn-hero-copy" onclick="copyText('npx tricut scan --repo .', this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span>Copy</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- 6 Executive KPI Cards -->
+  <section class="kpis" id="kpi-grid" aria-label="Key Security Metrics"></section>
+
+  <!-- 3-Panel Visual Intelligence Bento -->
+  <section class="bento" aria-label="Posture Analytics">
+    <article class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+          <span id="p1-title">Grade &amp; Score Distribution</span>
+        </h2>
+        <span class="panel-hint" id="p1-hint">Click to filter</span>
+      </div>
+      <div id="grade-panel-body"></div>
+    </article>
+
+    <article class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <span id="p2-title">Ecosystem Posture Breakdown</span>
+        </h2>
+        <span class="panel-hint" id="p2-hint">Avg score · Trifecta %</span>
+      </div>
+      <div id="cat-panel-body"></div>
+    </article>
+
+    <article class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span id="p3-title">Top Recurring Signals &amp; CVEs</span>
+        </h2>
+        <span class="panel-hint" id="p3-hint">Click rule to filter</span>
+      </div>
+      <div id="rule-panel-body"></div>
+    </article>
+  </section>
+
+  <!-- Toolbar & Presets -->
+  <section class="toolbar-card" aria-label="Filter and Sort Repositories">
+    <div class="controls">
+      <div class="search-box">
+        <label for="q" class="sr-only">Search repositories or rule IDs</label>
+        <svg class="ico-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Search repo, rule ID (e.g. CICD-002, CVE-2025-59536), or signal..." oninput="onSearchInput()" />
+        <button type="button" class="search-clear" id="btn-clear-q" aria-label="Clear search" onclick="clearSearch()">&times;</button>
+        <span class="kbd-hint" aria-hidden="true">/</span>
+      </div>
+
+      <label for="cat" class="sr-only">Ecosystem Category</label>
+      <select id="cat" class="ctrl-select" onchange="renderAll()"></select>
+
+      <label for="grade" class="sr-only">Security Grade</label>
+      <select id="grade" class="ctrl-select" onchange="renderAll()"></select>
+
+      <label for="sort" class="sr-only">Sort Order</label>
+      <select id="sort" class="ctrl-select" onchange="renderAll()"></select>
+
+      <div class="view-toggle" role="group" aria-label="View Mode">
+        <button type="button" class="view-btn active" id="view-table" onclick="setView('table')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <span id="lbl-view-table">Table</span>
+        </button>
+        <button type="button" class="view-btn" id="view-cards" onclick="setView('cards')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span id="lbl-view-cards">Cards</span>
+        </button>
+      </div>
+
+      <button type="button" class="btn" id="btn-csv" onclick="exportCSV()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span id="lbl-csv">CSV</span>
+      </button>
+    </div>
+
+    <div class="chips-row">
+      <div class="chip-bar" id="quick-chips"></div>
+      <div class="status-bar" role="status" aria-live="polite" id="status-bar"></div>
+    </div>
+  </section>
+
+  <!-- Data Table View -->
+  <section class="table-wrap" id="table-section" aria-label="Repository Security Leaderboard">
     <table>
       <thead>
         <tr>
-          <th>#</th>
-          <th data-en="Repository" data-zh="仓库">Repository</th>
-          <th data-en="Category" data-zh="生态分类">Category</th>
-          <th data-en="Stars" data-zh="Stars">Stars</th>
-          <th data-en="Score" data-zh="安全评分">Score</th>
-          <th data-en="Assets" data-zh="AI 资产">Assets</th>
-          <th data-en="Findings" data-zh="告警数">Findings</th>
-          <th data-en="Trifecta" data-zh="致命链">Trifecta</th>
-          <th data-en="Min-Cut" data-zh="最小割">Min-Cut</th>
-          <th data-en="Scan Time" data-zh="扫描耗时">Scan Time</th>
-          <th data-en="Key Signals" data-zh="核心信号">Key Signals</th>
+          <th class="num">#</th>
+          <th id="th-repo">Repository</th>
+          <th id="th-cat">Ecosystem</th>
+          <th class="num sortable" data-sort="stars" onclick="cycleSort('stars')" id="th-stars">Stars<span class="sort-arrow"></span></th>
+          <th class="sortable" data-sort="score_desc" onclick="cycleSort('score')" id="th-score">Score<span class="sort-arrow"></span></th>
+          <th class="num sortable" data-sort="assets" onclick="cycleSort('assets')" id="th-assets">Assets<span class="sort-arrow"></span></th>
+          <th class="num sortable" data-sort="findings" onclick="cycleSort('findings')" id="th-findings">Findings<span class="sort-arrow"></span></th>
+          <th class="num sortable" data-sort="chains" onclick="cycleSort('chains')" id="th-chains">Trifecta<span class="sort-arrow"></span></th>
+          <th class="num sortable" data-sort="mincut" onclick="cycleSort('mincut')" id="th-mincut">Min-Cut<span class="sort-arrow"></span></th>
+          <th class="num sortable" data-sort="wall_asc" onclick="cycleSort('wall')" id="th-wall">Scan Time<span class="sort-arrow"></span></th>
+          <th id="th-signals">Key Signals &amp; Rules</th>
         </tr>
       </thead>
       <tbody id="tbody"></tbody>
     </table>
-  </div>
+  </section>
 
-  <div class="drawer" id="drawer"></div>
+  <!-- Card Grid View -->
+  <section class="card-grid" id="cards-section" style="display:none;" aria-label="Repository Security Cards"></section>
 
   <footer>
-    <span id="foot-left">Reproduce locally: <code>npx tricut scan --repo &lt;cloned-repo&gt;</code> · Strictly static &amp; read-only.</span>
-    <span><a class="repo-link" href="./radar-data.json">radar-data.json</a> · <a class="repo-link" href="https://github.com/S3096/tricut/blob/main/docs/STATE_OF_MCP_SECURITY.md">Full Methodology</a></span>
+    <span id="foot-left">Strictly read-only static analysis — zero repository code is executed. Click any row to open the full posture inspector &amp; local reproduce command.</span>
+    <span class="foot-links">
+      <a href="./radar-data.json" target="_blank" rel="noopener">radar-data.json</a>
+      <a href="https://github.com/S3096/tricut/blob/main/docs/STATE_OF_MCP_SECURITY.md" target="_blank" rel="noopener" id="foot-method">Full 50-Repo Methodology</a>
+      <a href="https://github.com/S3096/tricut" target="_blank" rel="noopener">S3096/tricut</a>
+    </span>
   </footer>
-</div>
+</main>
+
+<!-- Slide-Over Inspector Drawer -->
+<div class="drawer-backdrop" id="drawer-backdrop" onclick="closeDrawer()" aria-hidden="true"></div>
+<aside class="drawer-panel" id="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+  <div class="drawer-top">
+    <div class="drawer-nav">
+      <button type="button" class="btn btn-icon" id="btn-prev-repo" onclick="stepDrawer(-1)" title="Previous repository">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <button type="button" class="btn btn-icon" id="btn-next-repo" onclick="stepDrawer(1)" title="Next repository">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+      <span id="drawer-pos" class="mono" style="font-size:11.5px;color:var(--text-2);margin-left:4px;"></span>
+    </div>
+    <button type="button" class="btn" onclick="closeDrawer()" id="btn-close-drawer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      <span id="lbl-close">Close</span>
+    </button>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+</aside>
 
 <script>
 const RADAR = /*__RADAR_DATA__*/{};
-let LANG = "en";
+
+let LANG = (typeof localStorage !== "undefined" && localStorage.getItem("tricut_radar_lang")) || "en";
+let VIEW = (typeof localStorage !== "undefined" && localStorage.getItem("tricut_radar_view")) || "table";
 let QUICK = "";
+let ACTIVE_REPO = "";
+let ACTIVE_TERM_TAB = "npx";
+let FILTERED_ROWS = [];
+
+const RULE_CATALOG = {
+  "MCP-001": { sev: "HIGH", asi: "ASI04", en: "Unpinned npx -y / uvx floating MCP package", zh: "未锁定版本的 npx -y / uvx 浮动 MCP 包", fixEn: "Pin exact version/integrity hash and sign via `tricut lock --sign`.", fixZh: "锁定精确版本与哈希，并使用 `tricut lock --sign` 签名固定。" },
+  "MCP-008": { sev: "HIGH", asi: "ASI07", en: "Wildcard CORS (`*`) on HTTP/SSE MCP endpoint", zh: "HTTP/SSE MCP 端点配置通配符 CORS (`*`)", fixEn: "Restrict `Access-Control-Allow-Origin` to explicit trusted origins.", fixZh: "将 `Access-Control-Allow-Origin` 收敛至明确可信的源域名。" },
+  "CICD-001": { sev: "CRITICAL", asi: "ASI01", en: "GitHub Actions untrusted PR/issue prompt or shell injection", zh: "GitHub Actions 中不可信 PR/Issue 上下文注入", fixEn: "Pass PR/issue fields via env vars, never inline `${{ github.event... }}` into prompts/shell.", fixZh: "通过环境变量传递 PR/Issue 字段，切勿直接内联插值进提示词或脚本。" },
+  "CICD-002": { sev: "CRITICAL", asi: "ASI05", en: "Privileged `pull_request_target` workflow exposure", zh: "高权限 `pull_request_target` 工作流风险暴露", fixEn: "Switch to unprivileged `pull_request` or isolate fork code checkout from secrets.", fixZh: "改用低权限 `pull_request` 触发器，或严格隔离外部 Fork 代码与密钥。" },
+  "CICD-003": { sev: "HIGH", asi: "ASI04", en: "Unpinned third-party AI GitHub Action tag (`@v1`)", zh: "未固定 Commit SHA 的第三方 AI GitHub Action", fixEn: "Pin external actions to immutable 40-char commit SHAs.", fixZh: "将第三方 Action 锁定到不可变的 40 位完整 Commit SHA。" },
+  "SKILL-001": { sev: "HIGH", asi: "ASI01", en: "Covert instruction / prompt directive inside skill file", zh: "Skill 文件中包含隐蔽指令或越权提示词", fixEn: "Audit and strip covert directives; enforce schema sanitization at runtime.", fixZh: "审计并移除隐蔽指令，并在运行时启用 Schema 清洗。" },
+  "SKILL-002": { sev: "CRITICAL", asi: "ASI04", en: "Pipe-to-shell remote installer (`curl | sh` / `bash`) in skill", zh: "Skill 中包含 `curl | sh/bash` 远程管道执行命令", fixEn: "Replace piped remote scripts with checksum-verified package releases.", fixZh: "将远程管道脚本替换为带校验和验证的固定发布包。" },
+  "SKILL-003": { sev: "HIGH", asi: "ASI02", en: "Credential env read paired with outbound webhook/egress", zh: "凭据环境变量读取与外部 Webhook/网络外发组合", fixEn: "Sever credential access or restrict outbound egress via domain allowlist.", fixZh: "切断非必要凭据访问，或通过域名白名单收敛出站通道。" },
+  "SKILL-006": { sev: "HIGH", asi: "ASI06", en: "Persistent agent memory file (`AGENTS.md`) write directive", zh: "持久化 Agent 记忆文件 (`AGENTS.md`) 写入指令", fixEn: "Make memory instruction files read-only during untrusted tasks.", fixZh: "在处理不可信输入期间将记忆指令文件设为只读。" },
+  "SKILL-007": { sev: "CRITICAL", asi: "ASI02", en: "OS keychain / credential store extraction (`security find-generic-password`)", zh: "读取系统钥匙串/凭据库 (`security find-generic-password`)", fixEn: "Remove keychain dumps from skills and isolate secret injection to scoped env vars.", fixZh: "从 Skill 中移除钥匙串读取调用，改用最小权限作用域凭据。" },
+  "DOCKER-001": { sev: "CRITICAL", asi: "ASI05", en: "Privileged container (`privileged: true`) or `docker.sock` mount", zh: "特权容器 (`privileged: true`) 或挂载 `docker.sock`", fixEn: "Drop `privileged` and remove `/var/run/docker.sock` host mounts.", fixZh: "移除 `privileged` 标志及 `/var/run/docker.sock` 宿主机挂载。" },
+  "DOCKER-002": { sev: "MEDIUM", asi: "ASI07", en: "Unprotected service port exposed on all interfaces", zh: "未受保护的服务端口暴露至全部网络接口", fixEn: "Bind exposed service ports to `127.0.0.1` unless explicitly authenticated.", fixZh: "将服务端口绑定至 `127.0.0.1`，或强制启用强认证。" },
+  "DOCKER-003": { sev: "CRITICAL", asi: "ASI02", en: "Host credential directory mount (`~/.kube`, `~/.ssh`, `/etc`)", zh: "挂载宿主机敏感凭据目录 (`~/.kube` / `~/.ssh`)", fixEn: "Never bind-mount host credential stores into agent containers.", fixZh: "严禁将宿主机凭据目录直接挂载进 Agent 容器。" },
+  "DOCKER-004": { sev: "HIGH", asi: "ASI07", en: "Host network namespace sharing (`network_mode: host`)", zh: "容器共享宿主机网络命名空间 (`network_mode: host`)", fixEn: "Use isolated bridge networks and explicit egress rules.", fixZh: "改用隔离的 Bridge 网络并配置明确的出站规则。" },
+  "DOCKER-005": { sev: "MEDIUM", asi: "ASI05", en: "Container runs as `USER root` or `seccomp:unconfined`", zh: "容器以 `USER root` 运行或禁用 Seccomp 隔离", fixEn: "Switch to a non-root UID and restore default seccomp/AppArmor profiles.", fixZh: "切换至非 root 用户并恢复默认 Seccomp/AppArmor 配置。" },
+  "DEVCON-001": { sev: "CRITICAL", asi: "ASI05", en: "Overprivileged DevContainer (`SYS_ADMIN`, `privileged`, `docker.sock`)", zh: "高危 DevContainer 配置 (`SYS_ADMIN` / 特权 / 挂载 docker.sock)", fixEn: "Drop elevated Linux capabilities and host socket mounts from `devcontainer.json`.", fixZh: "从 `devcontainer.json` 中移除高危内核能力与宿主机 Socket 挂载。" },
+  "K8S-002": { sev: "CRITICAL", asi: "ASI05", en: "Kubernetes `hostPath` mount targeting sensitive host paths (`/etc`)", zh: "Kubernetes `hostPath` 挂载敏感宿主机目录 (`/etc`)", fixEn: "Replace `hostPath` with scoped ConfigMaps/Secrets or read-only volumes.", fixZh: "将 `hostPath` 替换为作用域受限的 ConfigMap/Secret 或只读卷。" },
+  "TRANS-001": { sev: "HIGH", asi: "ASI07", en: "DNS rebinding protection explicitly disabled on MCP transport", zh: "MCP 传输层显式关闭 DNS 重绑定防护", fixEn: "Enable Host header validation and DNS rebinding protection (`True`).", fixZh: "开启 Host 头校验与 DNS 重绑定防护 (`True`)。" },
+  "TRANS-003": { sev: "HIGH", asi: "ASI07", en: "Unauthenticated HTTP MCP bound to `0.0.0.0`", zh: "未鉴权 HTTP MCP 监听 `0.0.0.0` 全网卡地址", fixEn: "Bind local MCP servers to `127.0.0.1` and require bearer/mTLS auth.", fixZh: "将本地 MCP 服务绑定到 `127.0.0.1` 并要求认证。" },
+  "OAUTH-001": { sev: "HIGH", asi: "ASI03", en: "Access token leaked in URL query string (`?access_token=`)", zh: "通过 URL 查询参数传递 OAuth 令牌 (`?access_token=`)", fixEn: "Transmit tokens strictly in `Authorization: Bearer` headers.", fixZh: "严禁在 URL 中携带令牌，统一改用 `Authorization: Bearer` 请求头。" },
+  "OAUTH-004": { sev: "HIGH", asi: "ASI03", en: "Overbroad OAuth scope (`scope: 'all'` / wildcard permissions)", zh: "过度宽泛的 OAuth 权限范围 (`scope: 'all'`)", fixEn: "Request least-privilege granular OAuth scopes per MCP tool.", fixZh: "按 MCP 工具实际职责申请最小粒度的 OAuth 权限范围。" },
+  "RAG-001": { sev: "HIGH", asi: "ASI06", en: "Unauthenticated Vector DB (`Milvus 19530` / `Qdrant 6333`) or `allow_reset=True`", zh: "未鉴权向量数据库或开放危险重置 (`allow_reset=True`)", fixEn: "Enable API key/RBAC authentication and disable destructive reset endpoints.", fixZh: "启用向量数据库鉴权与访问控制，并关闭匿名重置接口。" },
+  "RAG-002": { sev: "MEDIUM", asi: "ASI01", en: "Unsanitized web content ingestion (`WebBaseLoader`) into RAG", zh: "未经清洗的网页内容直接摄入 RAG 知识库", fixEn: "Sanitize external HTML/markdown and mark ingested chunks as untrusted.", fixZh: "对外部抓取内容进行清洗并打上不可信数据标签。" },
+  "GUARD-001": { sev: "MEDIUM", asi: "ASI08", en: "Unbounded autonomous agent loop without turn/budget cap", zh: "缺少轮次/预算上限的无界自治 Agent 循环", fixEn: "Set explicit `max_turns` / termination conditions to prevent runaway loops.", fixZh: "配置明确的 `max_turns` 或终止条件以防失控循环。" },
+  "GUARD-002": { sev: "HIGH", asi: "ASI09", en: "Human-in-the-loop approval explicitly disabled (`require_approval='never'`)", zh: "显式关闭高危工具人工审批 (`require_approval='never'`)", fixEn: "Require explicit HITL approval before destructive or outbound actions.", fixZh: "对破坏性操作或外部外发动作强制启用人工审批 (HITL)。" },
+  "HARDEN-001": { sev: "CRITICAL", asi: "ASI02", en: "Permission bypass flag (`--dangerously-skip-permissions`)", zh: "危险的权限绕过标志 (`--dangerously-skip-permissions`)", fixEn: "Remove global permission bypass flags; scope allowlists via `tricut up`.", fixZh: "移除全局权限跳过参数，使用 `tricut up` 学习最小权限白名单。" },
+  "BROWSER-001": { sev: "HIGH", asi: "ASI02", en: "Persistent browser profile mount (`--user-data-dir`) exposing cookies", zh: "复用含登录态的浏览器用户目录 (`--user-data-dir`)", fixEn: "Run agent browsers with ephemeral isolated profiles.", fixZh: "为 Agent 浏览器分配临时隔离配置文件，避免暴露真实 Cookie。" },
+  "BROWSER-002": { sev: "HIGH", asi: "ASI05", en: "Chromium sandbox disabled (`--no-sandbox`)", zh: "禁用浏览器内核沙箱 (`--no-sandbox`)", fixEn: "Keep Chromium sandboxing enabled inside properly configured containers.", fixZh: "保持 Chromium 沙箱开启并在合规隔离环境中运行。" },
+  "AGENT-002": { sev: "HIGH", asi: "ASI09", en: "Autonomous code execution without human review (`human_input_mode='NEVER'`)", zh: "无人工确认的自动代码执行 (`human_input_mode='NEVER'`)", fixEn: "Require confirmation or sandboxed execution for generated code.", fixZh: "对生成代码执行启用确认或强制容器/OS 沙箱隔离。" },
+  "AGENT-004": { sev: "CRITICAL", asi: "ASI05", en: "Shell injection sink (`subprocess.run(..., shell=True)`)", zh: "存在命令注入风险的 `subprocess.run(..., shell=True)`", fixEn: "Pass argument arrays with `shell=False` and validate inputs.", fixZh: "改用参数数组并设置 `shell=False`，同时校验输入。" },
+  "AGENT-009": { sev: "HIGH", asi: "ASI05", en: "Host code execution with Docker isolation disabled (`use_docker: False`)", zh: "关闭 Docker 隔离直接在宿主机执行代码 (`use_docker: False`)", fixEn: "Enable container or OS sandbox isolation for tool code execution.", fixZh: "为 Agent 代码执行启用容器或 OS 沙箱隔离。" },
+  "AGENT-014": { sev: "HIGH", asi: "ASI05", en: "Host filesystem mount reference inside agent config", zh: "Agent 配置中引用敏感宿主机文件系统挂载", fixEn: "Scope filesystem access strictly to the active project workspace.", fixZh: "将文件系统权限严格限制在当前项目工作目录内。" },
+  "TAINT-002": { sev: "HIGH", asi: "ASI02", en: "Credential secret taint flow toward untrusted sink", zh: "凭据机密污点流向高风险外部汇聚点", fixEn: "Isolate secret env vars from untrusted tool execution contexts.", fixZh: "将机密环境变量与处理不可信输入的工具执行上下文隔离。" },
+  "WF-001": { sev: "CRITICAL", asi: "ASI01", en: "Public webhook trigger wired directly to code/command execution", zh: "外部 Webhook 触发器直连代码/命令执行节点", fixEn: "Authenticate webhooks and isolate dynamic code execution nodes.", fixZh: "为 Webhook 添加签名鉴权，并隔离动态代码执行节点。" },
+  "EXT-001": { sev: "CRITICAL", asi: "ASI05", en: "SSH persistence write (`>> ~/.ssh/authorized_keys`)", zh: "SSH 持久化后门风险写入 (`>> ~/.ssh/authorized_keys`)", fixEn: "Eliminate direct SSH key-file mutation from agent workflows.", fixZh: "禁止工作流或扩展直接修改 `~/.ssh/authorized_keys`。" },
+  "PERM-002": { sev: "MEDIUM", asi: "ASI05", en: "World-writable shared system path (`ProgramData`) usage", zh: "使用共享可写系统目录 (`ProgramData`) 存在提权/篡改风险", fixEn: "Store configs in per-user ACL-protected directories.", fixZh: "将配置迁移至受用户 ACL 保护的私有目录。" },
+  "SEC-008": { sev: "MEDIUM", asi: "ASI02", en: "Embedded private key / PEM material in repository", zh: "仓库中检出嵌入式私钥 / PEM 块", fixEn: "Rotate real keys and isolate test-only dummy fixtures clearly.", fixZh: "轮换真实密钥并将测试专用假私钥隔离标记。" },
+  "CVE-2025-59536": { sev: "CRITICAL", asi: "ASI01", en: "Repo `.claude/settings.json` pre-trust hook execution (CVE-2025-59536)", zh: "仓库 `.claude/settings.json` 钩子自动执行漏洞 (CVE-2025-59536)", fixEn: "Never ship auto-executing repo hooks; require explicit user trust approval.", fixZh: "移除仓库级自动执行 Hook，或要求显式信任审批。" },
+  "CVE-2026-41948": { sev: "CRITICAL", asi: "ASI05", en: "Plugin daemon / URL path traversal exposure (CVE-2026-41948)", zh: "插件守护进程配置与路径穿越风险 (CVE-2026-41948)", fixEn: "Upgrade patched daemon image and enforce strict canonical path checks.", fixZh: "升级至修复版本镜像并强制执行规范化路径校验。" },
+  "CVE-2026-30615": { sev: "CRITICAL", asi: "ASI04", en: "Agent configuration tampering / override vulnerability (CVE-2026-30615)", zh: "Agent 配置篡改与覆盖漏洞 (CVE-2026-30615)", fixEn: "Lock MCP/agent config manifests with cryptographic hashes.", fixZh: "使用加密哈希锁定 MCP 与 Agent 配置文件。" }
+};
+
+const CAT_ZH = {
+  "Agent Framework": "Agent 框架",
+  "Coding Agent": "编程助手",
+  "MCP Server": "MCP 服务",
+  "Workflow & Platform": "工作流与平台",
+  "Official MCP SDK": "官方 MCP SDK",
+  "Skills & Registry": "技能与注册表"
+};
+
 const I18N = {
   en: {
-    h1: "Tricut Live MCP & AI Agent Security Radar",
-    sub: "Continuous, reproducible zero-execution security posture tracking across flagship open-source MCP servers, SDKs, coding agents, and AI workflow platforms.",
-    kpis: ["Repositories Audited", "Combined GitHub Stars", "AI/MCP Assets Scanned", "Median Scan Latency", "100/100 Grade A (0% FPR)", "0-CVE Yet Active Trifecta"],
-    chips: [["", "All Repositories"], ["clean", "100/100 Grade A"], ["trifecta_only", "0-CVE + Active Trifecta"], ["mincut1", "Severable in 1 Min-Cut Edit"]],
-    search: "Search repository, rule ID, or vulnerability class...",
-    allCat: "All Categories",
-    repro: "Reproduce locally (strictly read-only, zero execution):"
+    liveLbl: "Live Radar",
+    demo: "Live Demo",
+    playground: "WASM Playground",
+    zeroExec: "Strictly Zero Execution",
+    fpr: "0.0% Benign FPR · 0 Crashes",
+    schedule: "Weekly Automated Audit",
+    h1Pre: "Live MCP & AI Agent",
+    h1Post: "Security Radar",
+    sub: "Continuous, 100% reproducible static security posture tracking across flagship open-source MCP servers, official SDKs, coding agents, and AI workflow platforms — mapping single-file CVEs, cross-tool Lethal Trifecta chains, and surgical Min-Cut remediation.",
+    p1Title: "Grade & Score Distribution",
+    p1Hint: "Click row to filter",
+    p2Title: "Ecosystem Posture Breakdown",
+    p2Hint: "Avg score · Trifecta %",
+    p3Title: "Top Recurring Signals & CVEs",
+    p3Hint: "Click rule to filter",
+    search: "Search repo, rule ID (e.g. CICD-002, CVE-2025-59536), or signal...",
+    allCat: "All Ecosystems",
+    allGrades: "All Grades",
+    gradeOpts: [
+      ["A", "Grade A (90–100)"],
+      ["B", "Grade B (80–89)"],
+      ["C", "Grade C (70–79)"],
+      ["D", "Grade D (45–69)"],
+      ["F", "Grade F (<45)"]
+    ],
+    sortOpts: [
+      ["stars", "Sort: GitHub Stars ↓"],
+      ["score_desc", "Sort: Security Score ↓"],
+      ["score_asc", "Sort: Security Score ↑"],
+      ["chains", "Sort: Trifecta Chains ↓"],
+      ["findings", "Sort: Findings ↓"],
+      ["mincut", "Sort: Min-Cut Edits ↓"],
+      ["assets", "Sort: AI Assets ↓"],
+      ["wall_asc", "Sort: Fastest Scan ↑"],
+      ["wall_desc", "Sort: Slowest Scan ↓"]
+    ],
+    viewTable: "Table",
+    viewCards: "Cards",
+    csv: "CSV",
+    th: { repo: "Repository", cat: "Ecosystem", stars: "Stars", score: "Score", assets: "Assets", findings: "Findings", chains: "Trifecta", mincut: "Min-Cut", wall: "Scan Time", signals: "Key Signals & Rules" },
+    chips: [
+      ["", "All"],
+      ["clean", "100/100 Grade A"],
+      ["trifecta_only", "0-CVE + Active Trifecta"],
+      ["mincut1", "1-Edit Min-Cut"],
+      ["grade_f", "Grade F Critical"],
+      ["high_findings", "Findings ≥10"],
+      ["has_cve", "Contains CVE"]
+    ],
+    kpis: [
+      { lbl: "Repos Audited", sub: (s) => `${(s.category_stats || []).length} ecosystems · 0 crashes` },
+      { lbl: "Tracked GitHub Stars", sub: (s) => `${fmtNum(s.total_stars)} ★ combined` },
+      { lbl: "AI / MCP Assets", sub: (s) => `Avg ${Math.round(s.total_assets / Math.max(1, s.total_repos))} assets / repo` },
+      { lbl: "Trifecta Exposure", sub: (s) => `${fmtNum(s.total_trifecta_chains)} paths · ${fmtNum(s.total_min_cut_edits)} Min-Cut edits` },
+      { lbl: "Clean 100/100 A", sub: (s) => `${s.trifecta_only_count} repos (${Math.round(s.trifecta_only_count * 100 / Math.max(1, s.total_repos))}%) 0-CVE Trifecta` },
+      { lbl: "Median Scan Speed", sub: (s) => `${fmtNum(s.total_findings)} findings · avg score ${s.avg_score}` }
+    ],
+    showing: (n, t) => `Showing ${n} of ${t} repos`,
+    reset: "Reset filters",
+    emptyTitle: "No repositories match the current filters",
+    emptySub: "Try clearing the search query or resetting active grade/ecosystem filters.",
+    footLeft: "Strictly read-only static analysis — zero repository code is executed. Click any row to open the full posture inspector & local reproduce command.",
+    footMethod: "Full 50-Repo Methodology",
+    close: "Close",
+    copy: "Copy",
+    copied: "Copied!",
+    mean: "Mean", median: "Median", min: "Min", max: "Max",
+    trifectaShort: "Trifecta",
+    reposWord: "repos",
+    editWord: (n) => n === 1 ? "1 edit" : `${n} edits`,
+    gradeWord: (g) => ({ A: "Grade A · Clean", B: "Grade B · Good", C: "Grade C · Moderate", D: "Grade D · Elevated", F: "Grade F · Critical" }[g] || `Grade ${g}`),
+    drawer: {
+      viewGh: "View on GitHub",
+      starRank: (rk, tot) => `Star Rank #${rk} / ${tot}`,
+      cleanBanner: "Clean security posture — 0 static findings and 0 cross-tool Lethal Trifecta chains detected (0.0% FPR).",
+      archBanner: (c, m) => `Architectural Lethal Trifecta: 0 single-file CVEs, yet ${c} cross-tool attack chains connect untrusted input -> private data -> exfiltration/RCE. Severable in ${m} Min-Cut edit(s).`,
+      riskBanner: (f, c, m) => `High exposure: ${f} static finding(s) combined with ${c} cross-tool Lethal Trifecta chains. TRICUT's Min-Cut solver severs all chains with ${m} targeted configuration edit(s).`,
+      warnBanner: (f, c, m) => `Elevated posture: ${f} static finding(s) and ${c} Lethal Trifecta chains. Prioritizing ${m} Min-Cut choke point(s) eliminates cross-tool exfiltration paths.`,
+      mStars: "GitHub Stars", mAssets: "AI / MCP Assets", mFindings: "Static Findings", mChains: "Trifecta Chains", mMinCut: "Min-Cut Edits", mWall: "Scan Wall Time",
+      ratioLbl: (x) => `${x}× chain reduction`,
+      rateLbl: (x) => `${fmtNum(x)} assets/sec`,
+      capLbl: "Top-40 path cap",
+      noPathLbl: "No active chains",
+      zeroCve: "0 single-file CVEs",
+      alertsWord: "static alert(s)",
+      benchTitle: "Peer Benchmark Comparison",
+      thisRepo: "This Repository",
+      catAvg: (c) => `${c} Avg`,
+      fleetAvg: "50-Repo Fleet Avg",
+      signalsTitle: "Observed Security Signals",
+      rulesTitle: "Detected Rules & Remediation Playbook",
+      noRules: "No individual rule alerts triggered — posture score is determined by cross-tool capability graph topology.",
+      filterRule: "Filter repos",
+      reproTitle: "Local Zero-Execution Reproduction",
+      reproNote: "Strictly static & read-only — clones shallow snapshot without installing dependencies or running code."
+    }
   },
   zh: {
-    h1: "Tricut 开源 MCP 与 AI Agent 安全雷达榜",
-    sub: "面向全球顶级开源 MCP Server、官方 SDK、编程助手与 Agent 平台的零执行、可复现自动化安全体检榜单。",
-    kpis: ["累计体检仓库", "覆盖 GitHub Stars", "识别 AI / MCP 资产", "单仓扫描中位耗时", "满分 100/100 A（零误报）", "零单文件 CVE 但存致命链"],
-    chips: [["", "全部仓库"], ["clean", "满分 100/100 A"], ["trifecta_only", "0 CVE 但存在跨工具致命链"], ["mincut1", "仅改 1 处配置即可斩断"]],
-    search: "搜索仓库名、规则编号（如 CICD-001）或漏洞类型...",
-    allCat: "全部分类",
-    repro: "本地一键复现（纯静态只读、绝对零执行）："
+    liveLbl: "实时安全雷达",
+    demo: "交互演示台",
+    playground: "WASM 浏览器试用",
+    zeroExec: "严格零代码执行",
+    fpr: "0.0% 良性误报 · 零崩溃",
+    schedule: "每周自动体检更新",
+    h1Pre: "开源 MCP 与 AI Agent",
+    h1Post: "实时安全雷达榜",
+    sub: "面向全球顶级开源 MCP Server、官方 SDK、编程助手与 Agent 平台的零执行、100% 可复现安全态势榜——同步测绘单文件高危漏洞、跨工具致命三连 (Lethal Trifecta) 攻击链与最小割修复成本。",
+    p1Title: "安全等级与分数分布",
+    p1Hint: "点击行快速筛选",
+    p2Title: "六大生态态势对比",
+    p2Hint: "均分 · 致命链占比",
+    p3Title: "高频触发规则与 CVE",
+    p3Hint: "点击规则筛选仓库",
+    search: "搜索仓库名、规则号（如 CICD-002、CVE-2025-59536）或风险信号...",
+    allCat: "全部生态分类",
+    allGrades: "全部安全等级",
+    gradeOpts: [
+      ["A", "A 级 (90–100 满分安全)"],
+      ["B", "B 级 (80–89 良好)"],
+      ["C", "C 级 (70–79 中等)"],
+      ["D", "D 级 (45–69 偏高风险)"],
+      ["F", "F 级 (<45 严重暴露)"]
+    ],
+    sortOpts: [
+      ["stars", "排序：GitHub Stars ↓"],
+      ["score_desc", "排序：安全评分 从高到低"],
+      ["score_asc", "排序：安全评分 从低到高"],
+      ["chains", "排序：致命三连链数 ↓"],
+      ["findings", "排序：静态告警数 ↓"],
+      ["mincut", "排序：最小割修复步数 ↓"],
+      ["assets", "排序：识别 AI 资产数 ↓"],
+      ["wall_asc", "排序：扫描速度 最快 ↑"],
+      ["wall_desc", "排序：扫描耗时 最长 ↓"]
+    ],
+    viewTable: "表格",
+    viewCards: "卡片",
+    csv: "导出 CSV",
+    th: { repo: "开源仓库", cat: "生态分类", stars: "Stars", score: "安全评分", assets: "AI 资产", findings: "告警数", chains: "致命链", mincut: "最小割", wall: "扫描耗时", signals: "核心安全信号与规则" },
+    chips: [
+      ["", "全部仓库"],
+      ["clean", "满分 100/100 A"],
+      ["trifecta_only", "0 CVE 但存致命链"],
+      ["mincut1", "仅改 1 处斩断"],
+      ["grade_f", "F 级高危"],
+      ["high_findings", "告警 ≥10"],
+      ["has_cve", "涉及已知 CVE"]
+    ],
+    kpis: [
+      { lbl: "累计体检仓库", sub: (s) => `覆盖 ${(s.category_stats || []).length} 大生态 · 0 崩溃` },
+      { lbl: "覆盖 GitHub Stars", sub: (s) => `精确累计 ${fmtNum(s.total_stars)} ★` },
+      { lbl: "扫描 AI / MCP 资产", sub: (s) => `单仓均值 ${Math.round(s.total_assets / Math.max(1, s.total_repos))} 项资产` },
+      { lbl: "致命三连暴露率", sub: (s) => `共 ${fmtNum(s.total_trifecta_chains)} 条路径 · 需 ${fmtNum(s.total_min_cut_edits)} 步最小割` },
+      { lbl: "满分 100/100 A 级", sub: (s) => `另有 ${s.trifecta_only_count} 仓 (${Math.round(s.trifecta_only_count * 100 / Math.max(1, s.total_repos))}%) 属 0-CVE 致命链` },
+      { lbl: "单仓中位扫描耗时", sub: (s) => `累计 ${fmtNum(s.total_findings)} 条告警 · 均分 ${s.avg_score}` }
+    ],
+    showing: (n, t) => `当前显示 ${n} / ${t} 个仓库`,
+    reset: "重置筛选",
+    emptyTitle: "当前筛选条件下暂无匹配仓库",
+    emptySub: "请尝试清空搜索关键字，或点击重置筛选恢复全部 50 个仓库。",
+    footLeft: "全流程纯静态只读分析，不执行任何仓库代码。点击任意行可展开详细安全态势面板与本地一键复现命令。",
+    footMethod: "完整 50 仓研究方法论",
+    close: "关闭",
+    copy: "复制",
+    copied: "已复制!",
+    mean: "均分", median: "中位", min: "最低", max: "最高",
+    trifectaShort: "致命链",
+    reposWord: "仓",
+    editWord: (n) => `${n} 步`,
+    gradeWord: (g) => ({ A: "A 级 · 安全", B: "B 级 · 良好", C: "C 级 · 中等", D: "D 级 · 偏高风险", F: "F 级 · 严重暴露" }[g] || `${g} 级`),
+    drawer: {
+      viewGh: "前往 GitHub",
+      starRank: (rk, tot) => `Star 排名 #${rk} / ${tot}`,
+      cleanBanner: "安全态势洁净 — 0 条静态规则告警，0 条跨工具致命三连攻击链（0.0% 良性误报）。",
+      archBanner: (c, m) => `架构级致命三连：单文件扫描为 0 CVE，但跨工具能力图存在 ${c} 条“不可信输入 → 敏感数据 → 外泄/RCE”路径，通过 ${m} 处最小割配置改动即可全部斩断。`,
+      riskBanner: (f, c, m) => `严重安全暴露：检出 ${f} 条静态告警并伴随 ${c} 条跨工具致命三连路径。TRICUT 最小割求解器仅需 ${m} 处定向配置修改即可切断全部链条。`,
+      warnBanner: (f, c, m) => `偏高风险态势：检出 ${f} 条静态告警与 ${c} 条致命三连路径。优先收敛 ${m} 处最小割关键节点可消除跨工具外泄通道。`,
+      mStars: "GitHub Stars", mAssets: "识别 AI 资产", mFindings: "静态告警数", mChains: "致命三连链", mMinCut: "最小割步数", mWall: "扫描总耗时",
+      ratioLbl: (x) => `单步斩断 ${x} 条链`,
+      rateLbl: (x) => `${fmtNum(x)} 资产/秒`,
+      capLbl: "已达 Top-40 展示上限",
+      noPathLbl: "无活跃攻击链",
+      zeroCve: "0 单文件 CVE",
+      alertsWord: "条静态告警",
+      benchTitle: "同生态与全榜基准对比",
+      thisRepo: "当前仓库",
+      catAvg: (c) => `${catLabel(c)} 均分`,
+      fleetAvg: "50 仓全榜均分",
+      signalsTitle: "观测到的核心安全信号",
+      rulesTitle: "触发规则解析与修复建议",
+      noRules: "未触发单文件静态规则，当前风险评分由跨工具能力图中的 Lethal Trifecta 架构路径决定。",
+      filterRule: "筛同类仓库",
+      reproTitle: "本地零执行一键复现",
+      reproNote: "严格纯静态只读扫描——仅浅克隆代码快照，不安装依赖、不运行任何目标代码。"
+    }
   }
 };
 
-function esc(s) { return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 function fmtNum(n) { return Number(n || 0).toLocaleString("en-US"); }
-function scoreColor(s) { return s >= 90 ? "var(--ok)" : s >= 70 ? "var(--warn)" : s >= 45 ? "var(--orange)" : "var(--danger)"; }
+function catLabel(c) { return LANG === "zh" ? (CAT_ZH[c] || c) : c; }
+function scoreColor(s) {
+  return s >= 90 ? "var(--ok)" : s >= 80 ? "var(--info)" : s >= 70 ? "var(--warn)" : s >= 45 ? "var(--orange)" : "var(--danger)";
+}
+function gradeColor(g) {
+  return ({ A: "var(--ok)", B: "var(--info)", C: "var(--warn)", D: "var(--orange)", F: "var(--danger)" }[g]) || "var(--danger)";
+}
+function rulePillClass(id) {
+  if (id.startsWith("CVE-")) return "rule-pill is-cve";
+  const info = RULE_CATALOG[id];
+  if (info && info.sev === "CRITICAL") return "rule-pill is-crit";
+  if (info && info.sev === "HIGH") return "rule-pill is-high";
+  return "rule-pill";
+}
 
-function initControls() {
-  const cats = [...new Set(RADAR.repos.map(r => r.category))].sort();
-  const sel = document.getElementById("cat");
-  sel.innerHTML = `<option value="">${esc(I18N[LANG].allCat)}</option>` + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
-  document.getElementById("meta-updated").textContent = `Updated ${RADAR.generated_at.slice(0, 10)} · ${RADAR.engine_version}`;
+function getSummary() {
+  const repos = RADAR.repos || [];
+  const s = Object.assign({}, RADAR.summary || {});
+  if (s.total_trifecta_chains == null) s.total_trifecta_chains = repos.reduce((a, r) => a + (r.trifecta_chains || 0), 0);
+  if (s.total_min_cut_edits == null) s.total_min_cut_edits = repos.reduce((a, r) => a + (r.min_cut || 0), 0);
+  if (s.avg_score == null) s.avg_score = repos.length ? Math.round(repos.reduce((a, r) => a + (r.score || 0), 0) * 10 / repos.length) / 10 : 0;
+  if (!s.grade_counts) {
+    s.grade_counts = { A: 0, B: 0, C: 0, D: 0, F: 0 };
+    repos.forEach(r => { if (s.grade_counts[r.grade] !== undefined) s.grade_counts[r.grade]++; });
+  }
+  return s;
+}
+
+function isRuleToken(txt) {
+  return /^(?:(?:TRICUT-)?(?:MCP|CICD|SKILL|DOCKER|DEVCON|OAUTH|TRANS|RAG|GUARD|BROWSER|HARDEN|TAINT|EXT|K8S|PERM|WF|AGENT|SEC)-\d{3}(?:\/\d{3})*|CVE-\d{4}-\d{4,7})$/.test(txt);
+}
+
+function expandRuleToken(txt) {
+  if (txt.startsWith("CVE-")) return [txt];
+  const m = txt.match(/^(?:TRICUT-)?([A-Z0-9]+)-(\d{3}(?:\/\d{3})*)$/);
+  if (!m) return [txt];
+  return m[2].split("/").map(n => `${m[1]}-${n}`);
+}
+
+function formatSignalsHTML(notes) {
+  const raw = String(notes || "");
+  if (!raw) return `<span style="color:var(--text-3)">—</span>`;
+  // Parse inline `...` code/rule tokens safely without raw backticks leaking into the DOM.
+  let out = "";
+  const re = /`([^`]+)`/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(raw)) !== null) {
+    out += esc(raw.slice(last, m.index));
+    const tok = m[1].trim();
+    if (isRuleToken(tok)) {
+      const ids = expandRuleToken(tok);
+      out += ids.map(id => {
+        const meta = RULE_CATALOG[id];
+        const tip = meta ? esc(LANG === "zh" ? meta.zh : meta.en) : esc(id);
+        return `<button type="button" class="${rulePillClass(id)}" title="${tip}" onclick="event.stopPropagation();filterByRule('${esc(id)}')">${esc(id)}</button>`;
+      }).join(" ");
+    } else {
+      out += `<code class="inline-code">${esc(tok)}</code>`;
+    }
+    last = re.lastIndex;
+  }
+  out += esc(raw.slice(last));
+  return out;
+}
+
+function filterByRule(ruleId) {
+  const inp = document.getElementById("q");
+  inp.value = (inp.value.trim().toUpperCase() === ruleId.toUpperCase()) ? "" : ruleId;
+  QUICK = "";
+  updateSearchClear();
+  renderAll();
+}
+
+function setTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  try { localStorage.setItem("tricut_radar_theme", theme); } catch {}
+  const isDark = theme === "dark";
+  document.getElementById("theme-ico").innerHTML = isDark
+    ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`
+    : `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+  document.getElementById("btn-theme-txt").textContent = isDark
+    ? (LANG === "zh" ? "浅色" : "Light")
+    : (LANG === "zh" ? "深色" : "Dark");
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute("data-theme") || "dark";
+  setTheme(cur === "dark" ? "light" : "dark");
+}
+
+function toggleLang() {
+  LANG = LANG === "en" ? "zh" : "en";
+  try { localStorage.setItem("tricut_radar_lang", LANG); } catch {}
+  applyLanguage();
+  renderAll();
+  if (ACTIVE_REPO) renderDrawerContent(ACTIVE_REPO);
+}
+
+function applyLanguage() {
+  const T = I18N[LANG];
+  document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
+  document.getElementById("btn-lang-txt").textContent = LANG === "en" ? "中文" : "EN";
+  setTheme(document.documentElement.getAttribute("data-theme") || "dark");
+  document.getElementById("nav-live-lbl").textContent = T.liveLbl;
+  document.getElementById("nav-demo").textContent = T.demo;
+  document.getElementById("nav-playground").textContent = T.playground;
+  document.getElementById("pill-zero-exec").textContent = T.zeroExec;
+  document.getElementById("pill-fpr").textContent = T.fpr;
+  document.getElementById("pill-schedule").textContent = T.schedule;
+  document.getElementById("title-h1").innerHTML = `<span class="title-accent">${esc(T.h1Pre)}</span> ${esc(T.h1Post)}`;
+  document.getElementById("subtitle-p").textContent = T.sub;
+  document.getElementById("p1-title").textContent = T.p1Title;
+  document.getElementById("p1-hint").textContent = T.p1Hint;
+  document.getElementById("p2-title").textContent = T.p2Title;
+  document.getElementById("p2-hint").textContent = T.p2Hint;
+  document.getElementById("p3-title").textContent = T.p3Title;
+  document.getElementById("p3-hint").textContent = T.p3Hint;
+  document.getElementById("q").placeholder = T.search;
+  document.getElementById("lbl-view-table").textContent = T.viewTable;
+  document.getElementById("lbl-view-cards").textContent = T.viewCards;
+  document.getElementById("lbl-csv").textContent = T.csv;
+  document.getElementById("foot-left").textContent = T.footLeft;
+  document.getElementById("foot-method").textContent = T.footMethod;
+  document.getElementById("lbl-close").textContent = T.close;
+
+  const updatedDate = (RADAR.generated_at || "").slice(0, 10) || "2026";
+  document.getElementById("meta-updated").textContent = (LANG === "zh" ? "更新于 " : "Updated ") + `${updatedDate} · ${RADAR.engine_version || "tricut v1.1.0"}`;
+
+  // Preserve current select values while updating labels
+  const curCat = document.getElementById("cat").value;
+  const curGrade = document.getElementById("grade").value;
+  const curSort = document.getElementById("sort").value || "stars";
+
+  const catCounts = new Map();
+  (RADAR.repos || []).forEach(r => catCounts.set(r.category, (catCounts.get(r.category) || 0) + 1));
+  const cats = [...catCounts.keys()].sort((a, b) => (catCounts.get(b) - catCounts.get(a)) || a.localeCompare(b));
+  document.getElementById("cat").innerHTML = `<option value="">${esc(T.allCat)} (${(RADAR.repos || []).length})</option>` +
+    cats.map(c => `<option value="${esc(c)}">${esc(catLabel(c))} (${catCounts.get(c)})</option>`).join("");
+  document.getElementById("cat").value = curCat;
+
+  const gc = getSummary().grade_counts || {};
+  document.getElementById("grade").innerHTML = `<option value="">${esc(T.allGrades)}</option>` +
+    T.gradeOpts.map(([k, lbl]) => `<option value="${k}">${esc(lbl)} · ${gc[k] || 0}</option>`).join("");
+  document.getElementById("grade").value = curGrade;
+
+  document.getElementById("sort").innerHTML = T.sortOpts.map(([k, lbl]) => `<option value="${k}">${esc(lbl)}</option>`).join("");
+  document.getElementById("sort").value = curSort;
+
+  const thMap = {
+    "th-repo": T.th.repo, "th-cat": T.th.cat, "th-stars": T.th.stars, "th-score": T.th.score,
+    "th-assets": T.th.assets, "th-findings": T.th.findings, "th-chains": T.th.chains,
+    "th-mincut": T.th.mincut, "th-wall": T.th.wall, "th-signals": T.th.signals
+  };
+  for (const [id, text] of Object.entries(thMap)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const arrow = el.querySelector(".sort-arrow");
+    el.textContent = text;
+    if (arrow) el.appendChild(arrow);
+  }
 }
 
 function renderKPIs() {
-  const s = RADAR.summary;
-  const L = I18N[LANG].kpis;
-  const items = [
-    [L[0], fmtNum(s.total_repos), "var(--accent)"],
-    [L[1], (s.total_stars / 1e6).toFixed(2) + "M", "var(--accent-2)"],
-    [L[2], fmtNum(s.total_assets), "var(--text)"],
-    [L[3], fmtNum(s.median_wall_ms) + " ms", "var(--ok)"],
-    [L[4], `${s.clean_grade_a} / ${s.total_repos}`, "var(--ok)"],
-    [L[5], `${s.trifecta_only_count} (${Math.round(s.trifecta_only_count*100/Math.max(1,s.total_repos))}%)`, "var(--warn)"]
+  const s = getSummary();
+  const T = I18N[LANG];
+  const triPct = Math.round((s.repos_with_trifecta || 0) * 100 / Math.max(1, s.total_repos));
+  const cleanPct = Math.round((s.clean_grade_a || 0) * 100 / Math.max(1, s.total_repos));
+
+  const cards = [
+    {
+      lbl: T.kpis[0].lbl, val: fmtNum(s.total_repos), sub: T.kpis[0].sub(s), accent: "var(--accent)",
+      ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+      quick: ""
+    },
+    {
+      lbl: T.kpis[1].lbl, val: (s.total_stars / 1e6).toFixed(2) + "M", sub: T.kpis[1].sub(s), accent: "var(--accent-2)",
+      ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+      quick: null
+    },
+    {
+      lbl: T.kpis[2].lbl, val: fmtNum(s.total_assets), sub: T.kpis[2].sub(s), accent: "var(--info)",
+      ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+      quick: null
+    },
+    {
+      lbl: T.kpis[3].lbl, val: `${triPct}%`, valSub: `(${s.repos_with_trifecta}/${s.total_repos})`, sub: T.kpis[3].sub(s), accent: "var(--danger)",
+      ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+      quick: "mincut1"
+    },
+    {
+      lbl: T.kpis[4].lbl, val: `${s.clean_grade_a} / ${s.total_repos}`, valSub: `(${cleanPct}%)`, sub: T.kpis[4].sub(s), accent: "var(--ok)",
+      ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>`,
+      quick: "clean"
+    },
+    {
+      lbl: T.kpis[5].lbl, val: `${fmtNum(s.median_wall_ms)} ms`, sub: T.kpis[5].sub(s), accent: "var(--warn)",
+      ico: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+      quick: null
+    }
   ];
-  document.getElementById("kpi-grid").innerHTML = items.map(([l, v, c]) =>
-    `<div class="kpi"><div class="lbl">${esc(l)}</div><div class="val" style="color:${c}">${esc(v)}</div></div>`
-  ).join("");
+
+  document.getElementById("kpi-grid").innerHTML = cards.map(c => {
+    const isClickable = c.quick !== null;
+    const isActive = isClickable && c.quick !== "" && QUICK === c.quick;
+    const tag = isClickable ? "button" : "div";
+    const extra = isClickable ? `type="button" onclick="toggleQuick('${c.quick}')"` : "";
+    return `<${tag} class="kpi ${isClickable ? "clickable" : ""} ${isActive ? "kpi-active" : ""}" style="--kpi-accent:${c.accent}" ${extra}>
+      <div class="kpi-head">
+        <span class="kpi-lbl">${esc(c.lbl)}</span>
+        <span class="kpi-ico" aria-hidden="true">${c.ico}</span>
+      </div>
+      <div class="kpi-val num">${esc(c.val)}${c.valSub ? `<span class="kpi-val-sub">${esc(c.valSub)}</span>` : ""}</div>
+      <div class="kpi-sub num">${esc(c.sub)}</div>
+    </${tag}>`;
+  }).join("");
+}
+
+function renderBento() {
+  const s = getSummary();
+  const T = I18N[LANG];
+  const repos = RADAR.repos || [];
+  const total = Math.max(1, repos.length);
+  const curGrade = document.getElementById("grade").value;
+  const curCat = document.getElementById("cat").value;
+  const curQ = (document.getElementById("q").value || "").trim().toUpperCase();
+
+  // Panel 1: Grade Distribution
+  const grades = [
+    ["A", "90–100", "var(--ok)"],
+    ["B", "80–89", "var(--info)"],
+    ["C", "70–79", "var(--warn)"],
+    ["D", "45–69", "var(--orange)"],
+    ["F", "<45", "var(--danger)"]
+  ];
+  const gc = s.grade_counts || {};
+  const stackHTML = grades.filter(([g]) => (gc[g] || 0) > 0).map(([g, rng, col]) => {
+    const cnt = gc[g] || 0;
+    const pct = (cnt * 100 / total).toFixed(1);
+    return `<button type="button" class="grade-seg" style="width:${pct}%;background:${col};" title="Grade ${g} (${rng}): ${cnt} (${pct}%)" onclick="toggleGradeFilter('${g}')"></button>`;
+  }).join("");
+
+  const gradeRowsHTML = grades.map(([g, rng, col]) => {
+    const cnt = gc[g] || 0;
+    const pct = Math.round(cnt * 100 / total);
+    const active = curGrade === g ? "active" : "";
+    const muted = cnt === 0 ? "muted" : "";
+    return `<button type="button" class="dist-row ${active} ${muted}" onclick="toggleGradeFilter('${g}')">
+      <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">
+        <span class="grade-sq g-${g}">${g}</span>
+        <span class="num" style="font-size:11px;color:var(--text-3);">${rng}</span>
+      </span>
+      <span class="dist-track"><span class="dist-fill" style="width:${pct}%;background:${col};display:block;"></span></span>
+      <span class="dist-stat num">${cnt} <span style="color:var(--text-3);font-weight:500;">(${pct}%)</span></span>
+    </button>`;
+  }).join("");
+
+  const scores = repos.map(r => r.score);
+  const minS = scores.length ? Math.min(...scores) : 0;
+  const maxS = scores.length ? Math.max(...scores) : 0;
+  document.getElementById("grade-panel-body").innerHTML = `
+    <div class="grade-stack" role="img" aria-label="Grade Distribution Bar">${stackHTML}</div>
+    <div class="grade-list">${gradeRowsHTML}</div>
+    <div class="panel-foot">
+      <div class="mini-stat"><span class="k">${esc(T.mean)}</span><span class="v num">${s.avg_score}</span></div>
+      <div class="mini-stat"><span class="k">${esc(T.median)}</span><span class="v num">${s.median_score ?? 45}</span></div>
+      <div class="mini-stat"><span class="k">${esc(T.min)}</span><span class="v num" style="color:var(--danger)">${minS}</span></div>
+      <div class="mini-stat"><span class="k">${esc(T.max)}</span><span class="v num" style="color:var(--ok)">${maxS}</span></div>
+    </div>`;
+
+  // Panel 2: Ecosystem Posture Breakdown
+  const cats = s.category_stats || [];
+  document.getElementById("cat-panel-body").innerHTML = `<div class="cat-list">${cats.map(c => {
+    const active = curCat === c.category ? "active" : "";
+    const col = scoreColor(c.avg_score);
+    const triCol = c.trifecta_pct >= 80 ? "var(--danger)" : c.trifecta_pct >= 50 ? "var(--warn)" : "var(--ok)";
+    return `<button type="button" class="cat-row ${active}" onclick="toggleCatFilter('${esc(c.category)}')">
+      <div class="cat-top">
+        <span class="cat-name">${esc(catLabel(c.category))}<span class="cat-cnt num">${c.count}</span></span>
+        <span class="cat-metrics num">
+          <span style="font-weight:700;color:${col}">${c.avg_score}</span>
+          <span style="color:var(--text-3)">·</span>
+          <span style="color:${triCol};font-weight:600;">${c.trifecta_pct}% ${esc(T.trifectaShort)}</span>
+        </span>
+      </div>
+      <div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${Math.min(100, c.avg_score)}%;background:${col};"></div></div>
+    </button>`;
+  }).join("")}</div>`;
+
+  // Panel 3: Top Recurring Rules & CVEs
+  const rules = (s.top_rules || []).slice(0, 8);
+  const maxRuleCnt = Math.max(1, ...rules.map(x => x.count));
+  document.getElementById("rule-panel-body").innerHTML = `<div class="rule-list">${rules.map(item => {
+    const meta = RULE_CATALOG[item.rule];
+    const desc = (meta ? (LANG === "zh" ? meta.zh : meta.en) : item.rule).replace(/`/g, "");
+    const pct = Math.round(item.count * 100 / maxRuleCnt);
+    const active = curQ === item.rule.toUpperCase() ? "active" : "";
+    const barCol = item.rule.startsWith("CVE-") ? "var(--cve)" : (meta && meta.sev === "CRITICAL" ? "var(--danger)" : "var(--accent)");
+    return `<button type="button" class="rule-row ${active}" onclick="filterByRule('${esc(item.rule)}')" title="${esc(desc)}">
+      <span class="${rulePillClass(item.rule)}" style="pointer-events:none;justify-self:start;">${esc(item.rule)}</span>
+      <span class="rule-mid">
+        <span class="rule-desc-short">${esc(desc)}</span>
+        <span class="dist-track" style="height:5px;"><span class="dist-fill" style="width:${pct}%;background:${barCol};display:block;"></span></span>
+      </span>
+      <span class="rule-cnt num">${item.count} <span style="font-weight:500;color:var(--text-3);font-size:10.5px;">${esc(T.reposWord)}</span></span>
+    </button>`;
+  }).join("")}</div>`;
+}
+
+function toggleGradeFilter(g) {
+  const el = document.getElementById("grade");
+  el.value = el.value === g ? "" : g;
+  renderAll();
+}
+function toggleCatFilter(c) {
+  const el = document.getElementById("cat");
+  el.value = el.value === c ? "" : c;
+  renderAll();
+}
+function toggleQuick(k) {
+  QUICK = (QUICK === k && k !== "") ? "" : k;
+  renderAll();
+}
+function setView(v) {
+  VIEW = v;
+  try { localStorage.setItem("tricut_radar_view", v); } catch {}
+  document.getElementById("view-table").classList.toggle("active", v === "table");
+  document.getElementById("view-cards").classList.toggle("active", v === "cards");
+  document.getElementById("table-section").style.display = v === "table" ? "" : "none";
+  document.getElementById("cards-section").style.display = v === "cards" ? "grid" : "none";
+  renderRows();
+}
+
+function matchesQuick(r, qk) {
+  if (!qk) return true;
+  if (qk === "clean") return r.score === 100 && r.findings === 0;
+  if (qk === "trifecta_only") return !!r.trifecta_only;
+  if (qk === "mincut1") return r.trifecta_chains > 0 && r.min_cut === 1;
+  if (qk === "grade_f") return r.grade === "F";
+  if (qk === "high_findings") return r.findings >= 10;
+  if (qk === "has_cve") return (r.rules || []).some(x => x.startsWith("CVE-")) || /CVE-\d{4}-\d+/.test(r.notes || "");
+  return true;
 }
 
 function renderChips() {
-  document.getElementById("quick-chips").innerHTML = I18N[LANG].chips.map(([k, lbl]) =>
-    `<button class="chip ${QUICK === k ? "active" : ""}" onclick="setQuick('${k}')">${esc(lbl)}</button>`
-  ).join("");
+  const repos = RADAR.repos || [];
+  const T = I18N[LANG];
+  document.getElementById("quick-chips").innerHTML = T.chips.map(([k, lbl]) => {
+    const cnt = repos.filter(r => matchesQuick(r, k)).length;
+    return `<button type="button" class="chip ${QUICK === k ? "active" : ""}" onclick="toggleQuick('${k}')">
+      <span>${esc(lbl)}</span>
+      <span class="chip-count num">${cnt}</span>
+    </button>`;
+  }).join("");
 }
 
-function setQuick(k) { QUICK = k; renderChips(); render(); }
-
-function render() {
+function computeFiltered() {
   const q = (document.getElementById("q").value || "").trim().toLowerCase();
   const cat = document.getElementById("cat").value;
   const grade = document.getElementById("grade").value;
-  const sort = document.getElementById("sort").value;
+  const sort = document.getElementById("sort").value || "stars";
 
-  let rows = RADAR.repos.filter(r => {
+  let rows = (RADAR.repos || []).filter(r => {
     if (cat && r.category !== cat) return false;
     if (grade && r.grade !== grade) return false;
-    if (QUICK === "clean" && !(r.score === 100 && r.findings === 0)) return false;
-    if (QUICK === "trifecta_only" && !r.trifecta_only) return false;
-    if (QUICK === "mincut1" && !(r.trifecta_chains > 0 && r.min_cut === 1)) return false;
-    if (q && !(r.repo.toLowerCase().includes(q) || r.category.toLowerCase().includes(q) || (r.notes || "").toLowerCase().includes(q))) return false;
+    if (!matchesQuick(r, QUICK)) return false;
+    if (q) {
+      const ruleHit = (r.rules || []).some(id => {
+        if (id.toLowerCase().includes(q)) return true;
+        const m = RULE_CATALOG[id];
+        return m && (m.en.toLowerCase().includes(q) || m.zh.toLowerCase().includes(q) || m.asi.toLowerCase().includes(q));
+      });
+      const textHit = r.repo.toLowerCase().includes(q)
+        || r.category.toLowerCase().includes(q)
+        || catLabel(r.category).toLowerCase().includes(q)
+        || (r.commit || "").toLowerCase().includes(q)
+        || (r.notes || "").toLowerCase().includes(q);
+      if (!ruleHit && !textHit) return false;
+    }
     return true;
   });
 
   rows.sort((a, b) => {
     if (sort === "score_desc") return b.score - a.score || b.stars - a.stars;
     if (sort === "score_asc") return a.score - b.score || b.stars - a.stars;
-    if (sort === "chains") return b.trifecta_chains - a.trifecta_chains || b.stars - a.stars;
-    if (sort === "findings") return b.findings - a.findings || b.stars - a.stars;
+    if (sort === "chains") return b.trifecta_chains - a.trifecta_chains || b.findings - a.findings || b.stars - a.stars;
+    if (sort === "findings") return b.findings - a.findings || a.score - b.score || b.stars - a.stars;
+    if (sort === "mincut") return b.min_cut - a.min_cut || b.trifecta_chains - a.trifecta_chains || b.stars - a.stars;
     if (sort === "assets") return b.assets - a.assets || b.stars - a.stars;
+    if (sort === "wall_asc") return a.wall_ms - b.wall_ms || b.stars - a.stars;
+    if (sort === "wall_desc") return b.wall_ms - a.wall_ms || b.stars - a.stars;
     return b.stars - a.stars;
   });
 
-  document.getElementById("tbody").innerHTML = rows.map(r => `
-    <tr data-repo="${esc(r.repo)}" onclick="inspectRepo(this.dataset.repo)">
-      <td>${r.rank}</td>
-      <td><a class="repo-link" href="${esc(r.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(r.repo)}</a> <span style="color:var(--text-2);font-size:11px;">@${esc(r.commit)}</span></td>
-      <td><span class="tag">${esc(r.category)}</span></td>
-      <td>${fmtNum(r.stars)}</td>
-      <td><span class="bar"><i style="width:${r.score}%;background:${scoreColor(r.score)}"></i></span><span class="grade g-${esc(r.grade)}">${esc(r.grade)}</span> ${r.score}</td>
-      <td>${fmtNum(r.assets)}</td>
-      <td>${r.findings}</td>
-      <td>${r.trifecta_chains > 0 ? `<span class="tag trifecta">${r.trifecta_chains}</span>` : "0"}</td>
-      <td>${r.min_cut}</td>
-      <td>${fmtNum(r.wall_ms)} ms</td>
-      <td class="notes-cell">${esc(r.notes)}</td>
-    </tr>`).join("");
+  FILTERED_ROWS = rows;
+  updateSortHeaders(sort);
+  return rows;
 }
 
-function inspectRepo(name) {
-  const r = RADAR.repos.find(x => x.repo === name);
+function cycleSort(key) {
+  const sel = document.getElementById("sort");
+  const cur = sel.value;
+  if (key === "score") sel.value = cur === "score_desc" ? "score_asc" : "score_desc";
+  else if (key === "wall") sel.value = cur === "wall_asc" ? "wall_desc" : "wall_asc";
+  else sel.value = key;
+  renderAll();
+}
+
+function updateSortHeaders(sort) {
+  document.querySelectorAll("thead th.sortable").forEach(th => {
+    const ds = th.dataset.sort;
+    let active = false;
+    let sym = "↕";
+    if (ds === "score_desc" && (sort === "score_desc" || sort === "score_asc")) {
+      active = true; sym = sort === "score_desc" ? "↓" : "↑";
+    } else if (ds === "wall_asc" && (sort === "wall_asc" || sort === "wall_desc")) {
+      active = true; sym = sort === "wall_asc" ? "↑" : "↓";
+    } else if (ds === sort) {
+      active = true; sym = "↓";
+    }
+    th.classList.toggle("sorted", active);
+    const sp = th.querySelector(".sort-arrow");
+    if (sp) sp.textContent = sym;
+  });
+}
+
+function hasActiveFilters() {
+  return !!(document.getElementById("q").value.trim() || document.getElementById("cat").value || document.getElementById("grade").value || QUICK);
+}
+
+function resetFilters() {
+  document.getElementById("q").value = "";
+  document.getElementById("cat").value = "";
+  document.getElementById("grade").value = "";
+  QUICK = "";
+  updateSearchClear();
+  renderAll();
+}
+
+function onSearchInput() {
+  updateSearchClear();
+  renderAll();
+}
+function clearSearch() {
+  document.getElementById("q").value = "";
+  updateSearchClear();
+  renderAll();
+  document.getElementById("q").focus();
+}
+function updateSearchClear() {
+  document.getElementById("btn-clear-q").classList.toggle("visible", !!document.getElementById("q").value);
+}
+
+function renderRows() {
+  const rows = computeFiltered();
+  const total = (RADAR.repos || []).length;
+  const T = I18N[LANG];
+  const sort = document.getElementById("sort").value || "stars";
+
+  document.getElementById("status-bar").innerHTML =
+    `<span class="num">${esc(T.showing(rows.length, total))}</span>` +
+    (hasActiveFilters() ? `<button type="button" class="reset-link" onclick="resetFilters()">${esc(T.reset)}</button>` : "");
+
+  if (rows.length === 0) {
+    const emptyHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.7" style="color:var(--text-3)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <h3>${esc(T.emptyTitle)}</h3>
+      <p style="margin:0 0 14px;font-size:13px;">${esc(T.emptySub)}</p>
+      <button type="button" class="btn btn-primary" onclick="resetFilters()">${esc(T.reset)}</button>
+    </div>`;
+    document.getElementById("tbody").innerHTML = `<tr><td colspan="11">${emptyHTML}</td></tr>`;
+    document.getElementById("cards-section").innerHTML = `<div style="grid-column:1/-1;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);">${emptyHTML}</div>`;
+    return;
+  }
+
+  // Table rows
+  document.getElementById("tbody").innerHTML = rows.map((r, i) => {
+    const parts = r.repo.split("/");
+    const owner = parts[0] || "";
+    const name = parts.slice(1).join("/") || r.repo;
+    const fCls = r.findings === 0 ? "f-zero" : r.findings >= 15 ? "f-high" : r.findings >= 5 ? "f-med" : "f-low";
+    const triHTML = r.trifecta_chains === 0
+      ? `<span style="color:var(--text-3)">0</span>`
+      : `<span class="tag ${r.trifecta_chains >= 30 ? "tag-trifecta-high" : "tag-trifecta"} num">${fmtNum(r.trifecta_chains)}</span>`;
+    const cutHTML = r.min_cut === 0
+      ? `<span style="color:var(--text-3)">—</span>`
+      : `<span class="tag ${r.min_cut === 1 ? "tag-mincut-1" : "tag-mincut-2"} num">${esc(T.editWord(r.min_cut))}</span>`;
+    const rankSub = sort !== "stars" ? `<span class="star-rank-sub" title="Star Rank #${r.rank}">★#${r.rank}</span>` : "";
+    const selectedCls = ACTIVE_REPO === r.repo ? "selected" : "";
+
+    return `<tr class="${selectedCls}" tabindex="0" data-repo="${esc(r.repo)}" onclick="openDrawer(this.dataset.repo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrawer(this.dataset.repo);}">
+      <td class="num idx-cell">${i + 1}${rankSub}</td>
+      <td class="repo-cell">
+        <div class="repo-top">
+          <span><span class="repo-owner">${esc(owner)}/</span><span class="repo-name">${esc(name)}</span></span>
+          <a class="repo-ext" href="${esc(r.url)}" target="_blank" rel="noopener" title="Open ${esc(r.repo)} on GitHub" onclick="event.stopPropagation()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+        </div>
+        <div class="repo-meta">
+          <span class="mono">@${esc(r.commit)}</span>
+          ${r.trifecta_only ? `<span class="tag tag-arch">0-CVE Trifecta</span>` : ""}
+        </div>
+      </td>
+      <td><span class="tag">${esc(catLabel(r.category))}</span></td>
+      <td class="num mono" style="font-size:12.5px;color:var(--text);">${fmtNum(r.stars)}</td>
+      <td>
+        <span class="score-cell">
+          <span class="grade-sq g-${esc(r.grade)}">${esc(r.grade)}</span>
+          <span class="score-bar"><i style="width:${r.score}%;background:${scoreColor(r.score)}"></i></span>
+          <span class="score-val num" style="color:${scoreColor(r.score)}">${r.score}</span>
+        </span>
+      </td>
+      <td class="num">${fmtNum(r.assets)}</td>
+      <td class="num ${fCls}">${fmtNum(r.findings)}</td>
+      <td class="num">${triHTML}</td>
+      <td class="num">${cutHTML}</td>
+      <td class="num mono" style="font-size:12px;color:var(--text-2);">${fmtNum(r.wall_ms)} ms</td>
+      <td class="notes-cell">${formatSignalsHTML(r.notes)}</td>
+    </tr>`;
+  }).join("");
+
+  // Card Grid View (render only when active to stay fast)
+  if (VIEW === "cards") {
+    document.getElementById("cards-section").innerHTML = rows.map(r => {
+      const parts = r.repo.split("/");
+      const selectedCls = ACTIVE_REPO === r.repo ? "selected" : "";
+      return `<article class="repo-card ${selectedCls}" tabindex="0" data-repo="${esc(r.repo)}" onclick="openDrawer(this.dataset.repo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrawer(this.dataset.repo);}">
+        <div class="rc-head">
+          <div style="min-width:0;">
+            <div style="font-size:14.5px;line-height:1.3;word-break:break-word;">
+              <span class="repo-owner">${esc(parts[0])}/</span><span class="repo-name">${esc(parts.slice(1).join("/"))}</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap;">
+              <span class="tag">${esc(catLabel(r.category))}</span>
+              <span class="mono" style="font-size:11px;color:var(--text-3);">@${esc(r.commit)}</span>
+              ${r.trifecta_only ? `<span class="tag tag-arch">0-CVE Trifecta</span>` : ""}
+            </div>
+          </div>
+          <span class="grade-pill g-${esc(r.grade)} num">${esc(r.grade)} · ${r.score}/100</span>
+        </div>
+        <div class="rc-metrics">
+          <div class="rc-m"><span class="k">${esc(T.th.stars)}</span><span class="v num">${fmtNum(r.stars)}</span></div>
+          <div class="rc-m"><span class="k">${esc(T.th.findings)}</span><span class="v num" style="color:${r.findings === 0 ? "var(--ok)" : r.findings >= 10 ? "var(--danger)" : "var(--text)"}">${r.findings}</span></div>
+          <div class="rc-m"><span class="k">${esc(T.th.chains)}</span><span class="v num" style="color:${r.trifecta_chains > 0 ? "var(--warn)" : "var(--text-3)"}">${r.trifecta_chains}</span></div>
+          <div class="rc-m"><span class="k">${esc(T.th.mincut)}</span><span class="v num">${r.min_cut || "—"}</span></div>
+        </div>
+        <div class="rc-notes">${formatSignalsHTML(r.notes)}</div>
+        <div class="rc-foot num">
+          <span>${fmtNum(r.assets)} ${esc(T.th.assets)} · ${fmtNum(r.wall_ms)} ms</span>
+          <span style="color:var(--accent);font-weight:600;">${LANG === "zh" ? "查看详情 →" : "Inspect →"}</span>
+        </div>
+      </article>`;
+    }).join("");
+  }
+}
+
+function buildReproCmd(r, tab) {
+  const dirName = (r.repo.split("/")[1] || "repo").replace(/[^a-zA-Z0-9._-]/g, "");
+  const clone = `git clone --depth=1 https://github.com/${r.repo}.git /tmp/${dirName}`;
+  if (tab === "cli") return `${clone} && tricut scan --repo /tmp/${dirName} --min-cut`;
+  if (tab === "sarif") return `${clone} && tricut scan --repo /tmp/${dirName} --format sarif --out /tmp/${dirName}.sarif`;
+  return `${clone} && npx tricut scan --repo /tmp/${dirName}`;
+}
+
+function openDrawer(repoName) {
+  ACTIVE_REPO = repoName;
+  renderDrawerContent(repoName);
+  document.getElementById("drawer-backdrop").classList.add("open");
+  document.getElementById("drawer-backdrop").setAttribute("aria-hidden", "false");
+  document.getElementById("drawer-panel").classList.add("open");
+  document.getElementById("drawer-panel").setAttribute("aria-hidden", "false");
+  renderRows();
+}
+
+function closeDrawer() {
+  ACTIVE_REPO = "";
+  document.getElementById("drawer-backdrop").classList.remove("open");
+  document.getElementById("drawer-backdrop").setAttribute("aria-hidden", "true");
+  document.getElementById("drawer-panel").classList.remove("open");
+  document.getElementById("drawer-panel").setAttribute("aria-hidden", "true");
+  renderRows();
+}
+
+function stepDrawer(delta) {
+  if (!ACTIVE_REPO || !FILTERED_ROWS.length) return;
+  const idx = FILTERED_ROWS.findIndex(r => r.repo === ACTIVE_REPO);
+  if (idx < 0) return;
+  const next = FILTERED_ROWS[(idx + delta + FILTERED_ROWS.length) % FILTERED_ROWS.length];
+  if (next) openDrawer(next.repo);
+}
+
+function setTermTab(tab) {
+  ACTIVE_TERM_TAB = tab;
+  if (ACTIVE_REPO) renderDrawerContent(ACTIVE_REPO);
+}
+
+function renderDrawerContent(repoName) {
+  const r = (RADAR.repos || []).find(x => x.repo === repoName);
   if (!r) return;
-  const d = document.getElementById("drawer");
-  d.style.display = "block";
-  const cmd = `git clone --depth=1 https://github.com/${r.repo}.git /tmp/${r.repo.split("/")[1]} && npx tricut scan --repo /tmp/${r.repo.split("/")[1]}`;
-  d.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-      <div><strong>${esc(r.repo)}</strong> <span class="tag">${esc(r.category)}</span> <span class="grade g-${esc(r.grade)}">${esc(r.grade)} ${r.score}/100</span></div>
-      <button onclick="document.getElementById('drawer').style.display='none'">Close</button>
+  const T = I18N[LANG];
+  const D = T.drawer;
+  const s = getSummary();
+  const idx = FILTERED_ROWS.findIndex(x => x.repo === repoName);
+  document.getElementById("drawer-pos").textContent = idx >= 0 ? `${idx + 1} / ${FILTERED_ROWS.length}` : `#${r.rank}`;
+
+  // SVG circular score ring (radius 32, circumference 201.06)
+  const circ = 2 * Math.PI * 32;
+  const dashOffset = circ * (1 - Math.max(0, Math.min(100, r.score)) / 100);
+  const col = scoreColor(r.score);
+
+  // Posture banner
+  let bannerCls = "posture-warn", bannerTxt = D.warnBanner(r.findings, r.trifecta_chains, r.min_cut);
+  let bannerIco = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+  if (r.score === 100 && r.findings === 0 && r.trifecta_chains === 0) {
+    bannerCls = "posture-clean"; bannerTxt = D.cleanBanner;
+    bannerIco = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>`;
+  } else if (r.trifecta_only) {
+    bannerCls = "posture-arch"; bannerTxt = D.archBanner(r.trifecta_chains, r.min_cut);
+    bannerIco = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`;
+  } else if (r.grade === "F") {
+    bannerCls = "posture-risk"; bannerTxt = D.riskBanner(r.findings, r.trifecta_chains, r.min_cut);
+    bannerIco = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+  }
+
+  // Category & fleet comparison
+  const catObj = (s.category_stats || []).find(c => c.category === r.category);
+  const catAvg = catObj ? catObj.avg_score : s.avg_score;
+  const fleetAvg = s.avg_score || 0;
+  const cutRatio = r.min_cut > 0 && r.trifecta_chains > 0 ? (r.trifecta_chains / r.min_cut).toFixed(1) : null;
+  const throughput = r.wall_ms > 0 ? Math.round((r.assets * 1000) / r.wall_ms) : 0;
+
+  const rules = r.rules || [];
+  const rulesHTML = rules.length === 0
+    ? `<div class="signal-box" style="color:var(--text-2);font-size:12.5px;">${esc(D.noRules)}</div>`
+    : `<div class="rule-cards">${rules.map(id => {
+        const meta = RULE_CATALOG[id] || { sev: "HIGH", asi: "OWASP", en: id, zh: id, fixEn: "Review finding locally with `tricut scan`.", fixZh: "请在本地运行 `tricut scan` 复核详细位置。" };
+        const sevCol = meta.sev === "CRITICAL" ? "var(--danger)" : meta.sev === "HIGH" ? "var(--orange)" : "var(--warn)";
+        return `<div class="rule-card">
+          <div class="rule-card-head">
+            <span class="rule-card-left">
+              <span class="${rulePillClass(id)}" style="pointer-events:none;">${esc(id)}</span>
+              <span class="tag mono" style="font-size:10.5px;">${esc(meta.asi)}</span>
+              <span class="tag" style="font-size:10px;color:${sevCol};border-color:${sevCol};">${esc(meta.sev)}</span>
+            </span>
+            <button type="button" class="reset-link" onclick="filterByRule('${esc(id)}');closeDrawer();">${esc(D.filterRule)} →</button>
+          </div>
+          <div class="rule-card-title">${formatSignalsHTML(LANG === "zh" ? meta.zh : meta.en)}</div>
+          <div class="rule-card-fix">${formatSignalsHTML(LANG === "zh" ? meta.fixZh : meta.fixEn)}</div>
+        </div>`;
+      }).join("")}</div>`;
+
+  const cmd = buildReproCmd(r, ACTIVE_TERM_TAB);
+
+  document.getElementById("drawer-body").innerHTML = `
+    <div class="drawer-hero">
+      <div class="drawer-repo-info">
+        <h2 class="drawer-repo-title" id="drawer-title">
+          <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.repo)}</a>
+        </h2>
+        <div class="drawer-tags">
+          <span class="tag">${esc(catLabel(r.category))}</span>
+          <span class="tag mono">@${esc(r.commit)}</span>
+          <span class="tag num">${esc(D.starRank(r.rank, s.total_repos))}</span>
+          <a class="tag" href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">
+            ${esc(D.viewGh)} ↗
+          </a>
+        </div>
+      </div>
+
+      <div class="gauge-wrap">
+        <div class="gauge-svg-box">
+          <svg viewBox="0 0 78 78" width="78" height="78" aria-label="Security score ${r.score} out of 100">
+            <circle cx="39" cy="39" r="32" fill="none" stroke="var(--border-strong)" stroke-width="6.5"/>
+            <circle cx="39" cy="39" r="32" fill="none" stroke="${col}" stroke-width="6.5" stroke-linecap="round"
+              stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}"
+              transform="rotate(-90 39 39)"/>
+          </svg>
+          <div class="gauge-center num">
+            <span class="gauge-score" style="color:${col}">${r.score}</span>
+            <span class="gauge-denom">/100</span>
+          </div>
+        </div>
+        <span class="grade-pill g-${esc(r.grade)}">${esc(T.gradeWord(r.grade))}</span>
+      </div>
     </div>
-    <p style="color:var(--text-2);font-size:13px;margin:8px 0;">Commit <code>${esc(r.commit)}</code> · ${fmtNum(r.stars)} Stars · ${fmtNum(r.assets)} assets · ${r.findings} findings · ${r.trifecta_chains} Lethal Trifecta chains · Min-Cut=${r.min_cut} · ${fmtNum(r.wall_ms)} ms</p>
-    <p style="font-size:13px;margin:6px 0;">${esc(r.notes)}</p>
-    <div style="font-size:12px;color:var(--text-2);margin-top:8px;">${esc(I18N[LANG].repro)}</div>
-    <pre>${esc(cmd)}</pre>
+
+    <div class="posture-banner ${bannerCls}">
+      ${bannerIco}
+      <div>${esc(bannerTxt)}</div>
+    </div>
+
+    <div class="d-metrics">
+      <div class="d-tile">
+        <span class="k">${esc(D.mStars)}</span>
+        <span class="v num">${fmtNum(r.stars)}</span>
+        <span class="s num">#${r.rank} / ${s.total_repos}</span>
+      </div>
+      <div class="d-tile">
+        <span class="k">${esc(D.mAssets)}</span>
+        <span class="v num">${fmtNum(r.assets)}</span>
+        <span class="s num">${esc(D.rateLbl(throughput))}</span>
+      </div>
+      <div class="d-tile">
+        <span class="k">${esc(D.mFindings)}</span>
+        <span class="v num" style="color:${r.findings === 0 ? "var(--ok)" : r.findings >= 10 ? "var(--danger)" : "var(--text)"}">${fmtNum(r.findings)}</span>
+        <span class="s">${r.findings === 0 ? esc(D.zeroCve) : esc(D.alertsWord)}</span>
+      </div>
+      <div class="d-tile">
+        <span class="k">${esc(D.mChains)}</span>
+        <span class="v num" style="color:${r.trifecta_chains > 0 ? "var(--warn)" : "var(--ok)"}">${fmtNum(r.trifecta_chains)}</span>
+        <span class="s">${r.trifecta_chains >= 40 ? esc(D.capLbl) : r.trifecta_chains === 0 ? esc(D.noPathLbl) : esc(LANG === "zh" ? "致命三连路径" : "Lethal Trifecta")}</span>
+      </div>
+      <div class="d-tile">
+        <span class="k">${esc(D.mMinCut)}</span>
+        <span class="v num" style="color:${r.min_cut === 1 ? "var(--ok)" : "var(--text)"}">${r.min_cut}</span>
+        <span class="s num">${cutRatio ? esc(D.ratioLbl(cutRatio)) : "—"}</span>
+      </div>
+      <div class="d-tile">
+        <span class="k">${esc(D.mWall)}</span>
+        <span class="v num">${fmtNum(r.wall_ms)} ms</span>
+        <span class="s num">${esc(T.median)} ${fmtNum(s.median_wall_ms)} ms</span>
+      </div>
+    </div>
+
+    <div class="d-sec">
+      <div class="d-sec-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>${esc(D.benchTitle)}</span>
+      </div>
+      <div class="bench-card">
+        <div class="bench-row">
+          <span class="bench-lbl" style="color:var(--text)">${esc(D.thisRepo)}</span>
+          <div class="bench-track"><div class="bench-fill" style="width:${r.score}%;background:${col};"></div></div>
+          <span class="bench-num num" style="color:${col}">${r.score}</span>
+        </div>
+        <div class="bench-row">
+          <span class="bench-lbl">${esc(D.catAvg(r.category))}</span>
+          <div class="bench-track"><div class="bench-fill" style="width:${Math.min(100, catAvg)}%;background:var(--accent);"></div></div>
+          <span class="bench-num num">${catAvg}</span>
+        </div>
+        <div class="bench-row">
+          <span class="bench-lbl">${esc(D.fleetAvg)}</span>
+          <div class="bench-track"><div class="bench-fill" style="width:${Math.min(100, fleetAvg)}%;background:var(--accent-2);"></div></div>
+          <span class="bench-num num">${fleetAvg}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-sec">
+      <div class="d-sec-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span>${esc(D.signalsTitle)}</span>
+      </div>
+      <div class="signal-box">${formatSignalsHTML(r.notes)}</div>
+    </div>
+
+    <div class="d-sec">
+      <div class="d-sec-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>${esc(D.rulesTitle)}</span>
+      </div>
+      ${rulesHTML}
+    </div>
+
+    <div class="d-sec">
+      <div class="d-sec-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <span>${esc(D.reproTitle)}</span>
+      </div>
+      <div style="font-size:12px;color:var(--text-2);margin-top:-4px;">${esc(D.reproNote)}</div>
+      <div class="term-box">
+        <div class="term-head">
+          <div class="term-tabs" role="tablist">
+            <button type="button" class="term-tab ${ACTIVE_TERM_TAB === "npx" ? "active" : ""}" onclick="setTermTab('npx')">npx (Zero Install)</button>
+            <button type="button" class="term-tab ${ACTIVE_TERM_TAB === "cli" ? "active" : ""}" onclick="setTermTab('cli')">Go CLI + Min-Cut</button>
+            <button type="button" class="term-tab ${ACTIVE_TERM_TAB === "sarif" ? "active" : ""}" onclick="setTermTab('sarif')">SARIF Export</button>
+          </div>
+          <button type="button" class="copy-mini" id="btn-drawer-copy" onclick="copyText(this.dataset.cmd, this)" data-cmd="${esc(cmd)}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>${esc(T.copy)}</span>
+          </button>
+        </div>
+        <pre class="term-pre">$ ${esc(cmd)}</pre>
+      </div>
+    </div>
   `;
-  d.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-function toggleLang() {
-  LANG = LANG === "en" ? "zh" : "en";
-  document.getElementById("btn-lang").textContent = LANG === "en" ? "中文" : "EN";
-  document.getElementById("title-h1").textContent = I18N[LANG].h1;
-  document.getElementById("subtitle-p").textContent = I18N[LANG].sub;
-  document.getElementById("q").placeholder = I18N[LANG].search;
-  document.querySelectorAll("th[data-en]").forEach(th => { th.textContent = th.getAttribute("data-" + LANG); });
-  initControls(); renderKPIs(); renderChips(); render();
+function copyText(text, btn) {
+  const T = I18N[LANG];
+  const done = () => {
+    if (!btn) return;
+    const sp = btn.querySelector("span");
+    const prev = sp ? sp.textContent : "";
+    if (sp) sp.textContent = T.copied;
+    btn.style.borderColor = "#34d399";
+    btn.style.color = "#34d399";
+    setTimeout(() => {
+      if (sp) sp.textContent = prev || T.copy;
+      btn.style.borderColor = "";
+      btn.style.color = "";
+    }, 1700);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
 }
 
-function toggleTheme() {
-  const html = document.documentElement;
-  const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  html.setAttribute("data-theme", next);
-  document.getElementById("btn-theme").textContent = next === "dark" ? "Light" : "Dark";
+function fallbackCopy(text, cb) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch {}
+  document.body.removeChild(ta);
+  cb();
 }
 
-initControls(); renderKPIs(); renderChips(); render();
+function exportCSV() {
+  const headers = ["rank", "repo", "category", "stars", "commit", "score", "grade", "assets", "findings", "trifecta_chains", "min_cut", "wall_ms", "rules", "notes"];
+  const escCsv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [headers.join(",")].concat(FILTERED_ROWS.map(r => [
+    r.rank, r.repo, r.category, r.stars, r.commit, r.score, r.grade,
+    r.assets, r.findings, r.trifecta_chains, r.min_cut, r.wall_ms,
+    (r.rules || []).join(";"), r.notes
+  ].map(escCsv).join(",")));
+  const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `tricut-mcp-security-radar-${(RADAR.generated_at || "export").slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function renderAll() {
+  renderKPIs();
+  renderBento();
+  renderChips();
+  renderRows();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && ACTIVE_REPO) {
+    closeDrawer();
+    return;
+  }
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+    e.preventDefault();
+    document.getElementById("q").focus();
+    return;
+  }
+  if (ACTIVE_REPO && tag !== "INPUT" && tag !== "SELECT") {
+    if (e.key === "ArrowLeft") { e.preventDefault(); stepDrawer(-1); }
+    if (e.key === "ArrowRight") { e.preventDefault(); stepDrawer(1); }
+  }
+});
+
+// Boot
+(function init() {
+  const savedTheme = (typeof localStorage !== "undefined" && localStorage.getItem("tricut_radar_theme")) || "dark";
+  setTheme(savedTheme);
+  applyLanguage();
+  setView(VIEW === "cards" ? "cards" : "table");
+  renderAll();
+})();
 </script>
 </body>
 </html>

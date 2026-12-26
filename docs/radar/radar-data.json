@@ -1,16 +1,139 @@
 {
   "schema_version": "1.0",
   "engine_version": "tricut v1.1.0",
-  "generated_at": "2026-12-25T16:52:32.212Z",
+  "generated_at": "2026-12-26T05:23:47.037Z",
   "summary": {
     "total_repos": 50,
     "total_stars": 3604777,
     "total_assets": 10690,
     "total_findings": 322,
+    "total_trifecta_chains": 1445,
+    "total_min_cut_edits": 56,
     "clean_grade_a": 6,
     "trifecta_only_count": 5,
     "repos_with_trifecta": 44,
-    "median_wall_ms": 1557
+    "median_wall_ms": 1497,
+    "avg_score": 48.6,
+    "median_score": 46,
+    "grade_counts": {
+      "A": 6,
+      "B": 0,
+      "C": 1,
+      "D": 23,
+      "F": 20
+    },
+    "category_stats": [
+      {
+        "category": "Agent Framework",
+        "count": 12,
+        "stars": 678456,
+        "assets": 4648,
+        "findings": 88,
+        "with_trifecta": 11,
+        "trifecta_pct": 92,
+        "avg_score": 41.9
+      },
+      {
+        "category": "Coding Agent",
+        "count": 11,
+        "stars": 1395578,
+        "assets": 1752,
+        "findings": 66,
+        "with_trifecta": 10,
+        "trifecta_pct": 91,
+        "avg_score": 47.2
+      },
+      {
+        "category": "MCP Server",
+        "count": 10,
+        "stars": 350647,
+        "assets": 842,
+        "findings": 22,
+        "with_trifecta": 9,
+        "trifecta_pct": 90,
+        "avg_score": 54.1
+      },
+      {
+        "category": "Workflow & Platform",
+        "count": 8,
+        "stars": 874594,
+        "assets": 1700,
+        "findings": 120,
+        "with_trifecta": 7,
+        "trifecta_pct": 88,
+        "avg_score": 41.8
+      },
+      {
+        "category": "Official MCP SDK",
+        "count": 7,
+        "stars": 92981,
+        "assets": 1716,
+        "findings": 26,
+        "with_trifecta": 6,
+        "trifecta_pct": 86,
+        "avg_score": 54
+      },
+      {
+        "category": "Skills & Registry",
+        "count": 2,
+        "stars": 212521,
+        "assets": 32,
+        "findings": 0,
+        "with_trifecta": 1,
+        "trifecta_pct": 50,
+        "avg_score": 78.5
+      }
+    ],
+    "top_rules": [
+      {
+        "rule": "CICD-002",
+        "count": 12
+      },
+      {
+        "rule": "CICD-001",
+        "count": 9
+      },
+      {
+        "rule": "MCP-008",
+        "count": 7
+      },
+      {
+        "rule": "DEVCON-001",
+        "count": 5
+      },
+      {
+        "rule": "DOCKER-001",
+        "count": 5
+      },
+      {
+        "rule": "DOCKER-005",
+        "count": 5
+      },
+      {
+        "rule": "OAUTH-004",
+        "count": 5
+      },
+      {
+        "rule": "SKILL-002",
+        "count": 5
+      },
+      {
+        "rule": "SKILL-003",
+        "count": 5
+      },
+      {
+        "rule": "CICD-003",
+        "count": 3
+      },
+      {
+        "rule": "CVE-2025-59536",
+        "count": 3
+      },
+      {
+        "rule": "GUARD-001",
+        "count": 3
+      }
+    ]
   },
   "repos": [
     {
@@ -28,7 +151,12 @@
       "score": 9,
       "grade": "F",
       "trifecta_only": false,
-      "notes": "`curl \\"
+      "rules": [
+        "SKILL-002",
+        "HARDEN-001",
+        "EXT-001"
+      ],
+      "notes": "`curl | bash` in optional skills (`SKILL-002`), `--dangerously-skip-permissions` (`HARDEN-001`), SSH persistence (`EXT-001`), `network_mode: host`"
     },
     {
       "rank": 2,
@@ -45,6 +173,11 @@
       "score": 45,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "CICD-002",
+        "SKILL-001",
+        "AGENT-014"
+      ],
       "notes": "`pull_request_target` (`CICD-002`), skill prompt directive (`SKILL-001`), host mount ref (`AGENT-014`)"
     },
     {
@@ -62,6 +195,12 @@
       "score": 1,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "WF-001",
+        "DOCKER-001",
+        "DOCKER-002",
+        "CICD-001"
+      ],
       "notes": "Webhook-to-code workflow templates (`WF-001`), `privileged: true` (`DOCKER-001`), exposed port `5678` (`DOCKER-002`), GHA injection (`CICD-001`)"
     },
     {
@@ -79,6 +218,7 @@
       "score": 100,
       "grade": "A",
       "trifecta_only": false,
+      "rules": [],
       "notes": "Clean (0.0% FPR)"
     },
     {
@@ -96,6 +236,7 @@
       "score": 70,
       "grade": "C",
       "trifecta_only": true,
+      "rules": [],
       "notes": "0 single-file CVEs, architectural Lethal Trifecta across multi-agent MCP profiles"
     },
     {
@@ -113,6 +254,12 @@
       "score": 29,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "RAG-001",
+        "DOCKER-001",
+        "OAUTH-004",
+        "CVE-2026-41948"
+      ],
       "notes": "`plugin_daemon` compose config (`CVE-2026-41948`), unauthenticated Milvus `19530` & anon RAG (`RAG-001`), `DOCKER-001`, `OAUTH-004`"
     },
     {
@@ -130,6 +277,7 @@
       "score": 100,
       "grade": "A",
       "trifecta_only": false,
+      "rules": [],
       "notes": "Clean (0.0% FPR)"
     },
     {
@@ -147,6 +295,11 @@
       "score": 46,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "CICD-003",
+        "TAINT-002",
+        "DOCKER-005"
+      ],
       "notes": "Unpinned AI GitHub Actions (`CICD-003`), workflow taint flow (`TAINT-002`), `USER root` in `.devcontainer/Dockerfile` (`DOCKER-005`)"
     },
     {
@@ -164,6 +317,9 @@
       "score": 51,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "CICD-001"
+      ],
       "notes": "GHA PR title interpolation (`CICD-001`); 1,642 assets scanned cleanly after Round 2 hardening"
     },
     {
@@ -181,6 +337,9 @@
       "score": 53,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "CICD-002"
+      ],
       "notes": "`pull_request_target` workflow (`CICD-002`) across 514 discovered assets"
     },
     {
@@ -198,7 +357,12 @@
       "score": 43,
       "grade": "F",
       "trifecta_only": false,
-      "notes": "`curl \\"
+      "rules": [
+        "SKILL-002",
+        "SKILL-003",
+        "TAINT-002"
+      ],
+      "notes": "`curl | sh` in QA skill (`SKILL-002`), credential env + webhook (`SKILL-003`, `TAINT-002`)"
     },
     {
       "rank": 12,
@@ -215,7 +379,13 @@
       "score": 34,
       "grade": "F",
       "trifecta_only": false,
-      "notes": "`curl \\"
+      "rules": [
+        "SKILL-002",
+        "CICD-002",
+        "CICD-001",
+        "PERM-002"
+      ],
+      "notes": "`curl | sh` in skills (`SKILL-002`), `pull_request_target` (`CICD-002`), GHA issue-title injection (`CICD-001`), shared `ProgramData` path (`PERM-002`)"
     },
     {
       "rank": 13,
@@ -232,6 +402,10 @@
       "score": 47,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "CICD-002",
+        "DOCKER-005"
+      ],
       "notes": "`pull_request_target` workflows (`CICD-002`), `USER root` in `docker/Dockerfile` (`DOCKER-005`)"
     },
     {
@@ -249,6 +423,11 @@
       "score": 45,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "DEVCON-001",
+        "DOCKER-001",
+        "CICD-002"
+      ],
       "notes": "`/var/run/docker.sock` mount (`DEVCON-001`, `DOCKER-001`), `pull_request_target` (`CICD-002`)"
     },
     {
@@ -266,6 +445,10 @@
       "score": 45,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "CICD-002",
+        "CVE-2025-59536"
+      ],
       "notes": "Repo `.claude/settings.json` `SessionStart` hook (`CVE-2025-59536`), `pull_request_target` (`CICD-002`)"
     },
     {
@@ -283,6 +466,11 @@
       "score": 41,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "CICD-001",
+        "SKILL-003",
+        "DOCKER-004"
+      ],
       "notes": "GHA `head.ref` prompt injection (`CICD-001`), skill token+webhook (`SKILL-003`), `network_mode: host` (`DOCKER-004`)"
     },
     {
@@ -300,6 +488,11 @@
       "score": 31,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "DEVCON-001",
+        "DOCKER-001",
+        "DOCKER-003"
+      ],
       "notes": "`/var/run/docker.sock` (`DEVCON-001`, `DOCKER-001`), `~/.kube` host credential mount (`DOCKER-003`), `pull_request_target`"
     },
     {
@@ -317,6 +510,13 @@
       "score": 38,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "OAUTH-004",
+        "SKILL-002",
+        "SKILL-003",
+        "CICD-002",
+        "CVE-2025-59536"
+      ],
       "notes": "Repo `.claude/settings.json` `SessionStart` hook (`CVE-2025-59536`), `scope: \"all\"` (`OAUTH-004`), `SKILL-002/003`, `CICD-002`"
     },
     {
@@ -334,6 +534,10 @@
       "score": 48,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "CICD-002",
+        "EXT-001"
+      ],
       "notes": "`pull_request_target` workflows (`CICD-002`), `>> ~/.ssh/authorized_keys` in CI workflow (`EXT-001`)"
     },
     {
@@ -351,6 +555,10 @@
       "score": 54,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "DEVCON-001",
+        "DOCKER-005"
+      ],
       "notes": "`\"SYS_ADMIN\"` in `.devcontainer/devcontainer.json` (`DEVCON-001`), `USER root` (`DOCKER-005`)"
     },
     {
@@ -368,6 +576,9 @@
       "score": 53,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "MCP-008"
+      ],
       "notes": "Wildcard `Access-Control-Allow-Origin: \"*\"` in `admin-mcp/src/http.ts` (`MCP-008`)"
     },
     {
@@ -385,6 +596,9 @@
       "score": 51,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "SKILL-001"
+      ],
       "notes": "Covert instruction phrase in DevTools skill (`SKILL-001`)"
     },
     {
@@ -402,6 +616,12 @@
       "score": 24,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "GUARD-001",
+        "DEVCON-001",
+        "DOCKER-005",
+        "RAG-001"
+      ],
       "notes": "Unbounded sample agent loops (`GUARD-001`), `/var/run/docker.sock` & `seccomp:unconfined` in devcontainer (`DEVCON-001`, `DOCKER-005`), `allow_reset=True` (`RAG-001`)"
     },
     {
@@ -419,6 +639,7 @@
       "score": 55,
       "grade": "D",
       "trifecta_only": true,
+      "rules": [],
       "notes": "0 single-file CVEs, architectural Lethal Trifecta across agent extensions & workflows"
     },
     {
@@ -436,6 +657,12 @@
       "score": 30,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "CICD-003",
+        "CICD-001",
+        "OAUTH-004",
+        "HARDEN-001"
+      ],
       "notes": "Unpinned AI Actions (`CICD-003`), GHA injection (`CICD-001`), `scope: 'all'` in MCP OAuth (`OAUTH-004`), `--dangerously-skip-permissions` (`HARDEN-001`)"
     },
     {
@@ -453,6 +680,7 @@
       "score": 100,
       "grade": "A",
       "trifecta_only": false,
+      "rules": [],
       "notes": "Clean (0.0% FPR)"
     },
     {
@@ -470,6 +698,12 @@
       "score": 33,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "GUARD-001",
+        "MCP-008",
+        "RAG-002",
+        "CICD-001"
+      ],
       "notes": "Unbounded agent samples (`GUARD-001`), wildcard CORS in `os/mcp.py` (`MCP-008`), unsanitized `WebBaseLoader` (`RAG-002`), `CICD-001`"
     },
     {
@@ -487,6 +721,10 @@
       "score": 46,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "DEVCON-001",
+        "BROWSER-002"
+      ],
       "notes": "`\"privileged\": true` in `.devcontainer/devcontainer.json` (`DEVCON-001`), `--no-sandbox` (`BROWSER-002`), `pull_request_target`"
     },
     {
@@ -504,6 +742,7 @@
       "score": 55,
       "grade": "D",
       "trifecta_only": true,
+      "rules": [],
       "notes": "0 single-file CVEs, architectural Lethal Trifecta (GitHub MCP + AI triage GHA workflows)"
     },
     {
@@ -521,6 +760,7 @@
       "score": 60,
       "grade": "D",
       "trifecta_only": true,
+      "rules": [],
       "notes": "0 single-file CVEs, architectural Lethal Trifecta (agent code + instructions + shell/net)"
     },
     {
@@ -538,6 +778,12 @@
       "score": 29,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "AGENT-009",
+        "AGENT-002",
+        "GUARD-001",
+        "DOCKER-005"
+      ],
       "notes": "AutoGen `use_docker: False` (`AGENT-009`) + `human_input_mode=\"NEVER\"` (`AGENT-002`), unbounded loops (`GUARD-001`), `DOCKER-005`"
     },
     {
@@ -555,6 +801,12 @@
       "score": 22,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "K8S-002",
+        "SKILL-007",
+        "CICD-002",
+        "CICD-001"
+      ],
       "notes": "K8s `hostPath: /etc` (`K8S-002`), `security find-generic-password` in skill (`SKILL-007`), `pull_request_target` (`CICD-002`), `CICD-001`"
     },
     {
@@ -572,6 +824,11 @@
       "score": 21,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "RAG-001",
+        "MCP-008",
+        "CICD-001"
+      ],
       "notes": "Unauthenticated Qdrant `6333:6333` (`RAG-001`), wildcard CORS in `oauth-middleware.ts` & `server-card.ts` (`MCP-008`), `CICD-001`"
     },
     {
@@ -589,6 +846,11 @@
       "score": 35,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "TRANS-001",
+        "MCP-008",
+        "OAUTH-004"
+      ],
       "notes": "`enable_dns_rebinding_protection=False` (`TRANS-001`), wildcard CORS (`MCP-008`), `scope: 'all'` (`OAUTH-004`), `pull_request_target`"
     },
     {
@@ -606,6 +868,10 @@
       "score": 49,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "CICD-002",
+        "CVE-2025-59536"
+      ],
       "notes": "Repo `.claude/settings.json` `PostToolUse` hook (`CVE-2025-59536`), `pull_request_target` (`CICD-002`)"
     },
     {
@@ -623,6 +889,12 @@
       "score": 34,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "MCP-001",
+        "DOCKER-001",
+        "SKILL-003",
+        "CVE-2026-30615"
+      ],
       "notes": "Unpinned `npx -y` in `.claude/settings.json` (`MCP-001`), `DOCKER-001`, skill credential+egress (`SKILL-003`), config tamper (`CVE-2026-30615`)"
     },
     {
@@ -640,6 +912,10 @@
       "score": 45,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "AGENT-004",
+        "TRANS-001"
+      ],
       "notes": "`subprocess.run(..., shell=True)` in CLI (`AGENT-004`), `enable_dns_rebinding_protection=False` (`TRANS-001`), `pull_request_target`"
     },
     {
@@ -657,6 +933,13 @@
       "score": 24,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "BROWSER-002",
+        "BROWSER-001",
+        "GUARD-002",
+        "OAUTH-001",
+        "MCP-008"
+      ],
       "notes": "Browser `--no-sandbox` (`BROWSER-002`), `--user-data-dir` (`BROWSER-001`), `require_approval='never'` (`GUARD-002`), `?access_token=` (`OAUTH-001`), `MCP-008`"
     },
     {
@@ -674,6 +957,7 @@
       "score": 100,
       "grade": "A",
       "trifecta_only": false,
+      "rules": [],
       "notes": "Clean (0.0% FPR after PEP 503 hardening)"
     },
     {
@@ -691,6 +975,11 @@
       "score": 42,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "CICD-003",
+        "MCP-008",
+        "OAUTH-004"
+      ],
       "notes": "Unpinned `anthropics/claude-code-action@v1` (`CICD-003`), wildcard CORS (`MCP-008`), `scope: 'all'` (`OAUTH-004`)"
     },
     {
@@ -708,6 +997,9 @@
       "score": 47,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "SEC-008"
+      ],
       "notes": "`pull_request_target`, `scope: 'all'`, fixture PEM block (`SEC-008`)"
     },
     {
@@ -725,6 +1017,11 @@
       "score": 41,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "TRANS-001",
+        "CICD-001",
+        "CICD-002"
+      ],
       "notes": "`enable_dns_rebinding_protection=False` in HealthOmics MCP (`TRANS-001`), GHA prompt injection (`CICD-001`), `pull_request_target` (`CICD-002`)"
     },
     {
@@ -742,6 +1039,9 @@
       "score": 50,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "TRANS-003"
+      ],
       "notes": "`0.0.0.0` unauthenticated HTTP MCP examples (`TRANS-003`)"
     },
     {
@@ -759,6 +1059,10 @@
       "score": 56,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "MCP-008",
+        "TRANS-003"
+      ],
       "notes": "Wildcard CORS (`MCP-008`), `0.0.0.0` bind (`TRANS-003`)"
     },
     {
@@ -776,6 +1080,7 @@
       "score": 100,
       "grade": "A",
       "trifecta_only": false,
+      "rules": [],
       "notes": "Clean (0.0% FPR)"
     },
     {
@@ -793,6 +1098,9 @@
       "score": 53,
       "grade": "D",
       "trifecta_only": false,
+      "rules": [
+        "CICD-002"
+      ],
       "notes": "`pull_request_target` workflow (`CICD-002`)"
     },
     {
@@ -810,6 +1118,7 @@
       "score": 100,
       "grade": "A",
       "trifecta_only": false,
+      "rules": [],
       "notes": "Clean (0.0% FPR)"
     },
     {
@@ -827,7 +1136,11 @@
       "score": 54,
       "grade": "D",
       "trifecta_only": false,
-      "notes": "`curl \\"
+      "rules": [
+        "SKILL-002",
+        "TRANS-003"
+      ],
+      "notes": "`curl | sh` in setup skill (`SKILL-002`), `0.0.0.0` HTTP bind (`TRANS-003`)"
     },
     {
       "rank": 49,
@@ -844,6 +1157,7 @@
       "score": 57,
       "grade": "D",
       "trifecta_only": true,
+      "rules": [],
       "notes": "0 single-file CVEs, architectural workflow exposure"
     },
     {
@@ -861,6 +1175,11 @@
       "score": 36,
       "grade": "F",
       "trifecta_only": false,
+      "rules": [
+        "MCP-001",
+        "SKILL-007",
+        "SKILL-003"
+      ],
       "notes": "Unpinned `npx -y` (`MCP-001`), `security find-generic-password` in release skill (`SKILL-007`), `SKILL-003`"
     }
   ]

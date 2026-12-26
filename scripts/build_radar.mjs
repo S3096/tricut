@@ -41,6 +41,47 @@ function parseIntCell(s) {
   return Number.isFinite(n) ? n : 0;
 }
 
+function splitMarkdownRow(line) {
+  // Split on unescaped `|` only so `curl \| bash` stays intact inside the cell.
+  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  const cols = [];
+  let cur = "";
+  for (let i = 0; i < trimmed.length; i++) {
+    if (trimmed[i] === "\\" && trimmed[i + 1] === "|") {
+      cur += "|";
+      i++;
+      continue;
+    }
+    if (trimmed[i] === "|") {
+      cols.push(cur.trim());
+      cur = "";
+      continue;
+    }
+    cur += trimmed[i];
+  }
+  cols.push(cur.trim());
+  return cols;
+}
+
+function extractRules(text) {
+  const out = new Set();
+  const str = String(text || "");
+  // Match full IDs (with optional TRICUT- prefix) plus slash shorthands like SKILL-002/003 or CICD-001/002/003
+  const reRule = /\b(?:TRICUT-)?(MCP|CICD|SKILL|DOCKER|DEVCON|OAUTH|TRANS|RAG|GUARD|BROWSER|HARDEN|TAINT|EXT|K8S|PERM|WF|AGENT|SEC)-(\d{3}(?:\/\d{3})*)\b/g;
+  let m;
+  while ((m = reRule.exec(str)) !== null) {
+    const fam = m[1];
+    for (const num of m[2].split("/")) {
+      out.add(`${fam}-${num}`);
+    }
+  }
+  const reCVE = /\bCVE-\d{4}-\d{4,7}\b/g;
+  while ((m = reCVE.exec(str)) !== null) {
+    out.add(m[0]);
+  }
+  return [...out];
+}
+
 function parseFromMarkdown(mdPath) {
   const cats = loadCategories();
   const raw = fs.readFileSync(mdPath, "utf8");
@@ -48,7 +89,7 @@ function parseFromMarkdown(mdPath) {
   const repos = [];
   for (const line of lines) {
     if (!line.startsWith("|")) continue;
-    const cols = line.split("|").slice(1, -1).map(s => s.trim());
+    const cols = splitMarkdownRow(line);
     if (cols.length < 11) continue;
     const rank = parseInt(cols[0], 10);
     if (!Number.isFinite(rank)) continue;
@@ -66,6 +107,7 @@ function parseFromMarkdown(mdPath) {
     const score = sm ? parseInt(sm[1], 10) : parseIntCell(scoreRaw);
     const grade = sm ? sm[2] : (score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 45 ? "D" : "F");
     const notes = cols[10].replace(/\\\|/g, "|").replace(/\*\*/g, "").trim();
+    const rules = extractRules(notes);
     repos.push({
       rank,
       repo,
@@ -81,6 +123,7 @@ function parseFromMarkdown(mdPath) {
       score,
       grade,
       trifecta_only: findings === 0 && chains > 0,
+      rules,
       notes,
     });
   }
@@ -149,6 +192,7 @@ async function scanLiveCorpus(listPath) {
           score: parsed.score ?? 0,
           grade: parsed.grade || "F",
           trifecta_only: findings === 0 && chains > 0,
+          rules: extractRules(topRules.join(", ")),
           notes,
         });
       } catch (err) {
@@ -165,24 +209,78 @@ async function scanLiveCorpus(listPath) {
   return results;
 }
 
+function calcMedian(sortedNums) {
+  const n = sortedNums.length;
+  if (!n) return 0;
+  const mid = Math.floor(n / 2);
+  return n % 2 === 1 ? sortedNums[mid] : Math.round((sortedNums[mid - 1] + sortedNums[mid]) / 2);
+}
+
 function summarize(repos) {
   const totalStars = repos.reduce((s, r) => s + r.stars, 0);
   const totalAssets = repos.reduce((s, r) => s + r.assets, 0);
   const totalFindings = repos.reduce((s, r) => s + r.findings, 0);
+  const totalChains = repos.reduce((s, r) => s + r.trifecta_chains, 0);
+  const totalMinCut = repos.reduce((s, r) => s + r.min_cut, 0);
   const cleanA = repos.filter(r => r.score === 100 && r.findings === 0).length;
   const trifectaOnly = repos.filter(r => r.trifecta_only).length;
   const withChains = repos.filter(r => r.trifecta_chains > 0).length;
   const times = repos.map(r => r.wall_ms).sort((a, b) => a - b);
-  const medianMs = times.length ? times[Math.floor(times.length / 2)] : 0;
+  const scores = repos.map(r => r.score).sort((a, b) => a - b);
+  const medianMs = calcMedian(times);
+  const medianScore = calcMedian(scores);
+  const avgScore = repos.length ? Math.round((repos.reduce((s, r) => s + r.score, 0) / repos.length) * 10) / 10 : 0;
+
+  const gradeCounts = { A: 0, B: 0, C: 0, D: 0, F: 0 };
+  const catMap = new Map();
+  const ruleMap = new Map();
+  for (const r of repos) {
+    if (gradeCounts[r.grade] !== undefined) gradeCounts[r.grade]++;
+    const c = catMap.get(r.category) || { category: r.category, count: 0, stars: 0, assets: 0, findings: 0, with_trifecta: 0, score_sum: 0 };
+    c.count++;
+    c.stars += r.stars;
+    c.assets += r.assets;
+    c.findings += r.findings;
+    if (r.trifecta_chains > 0) c.with_trifecta++;
+    c.score_sum += r.score;
+    catMap.set(r.category, c);
+    for (const rule of (r.rules || extractRules(r.notes))) {
+      ruleMap.set(rule, (ruleMap.get(rule) || 0) + 1);
+    }
+  }
+  const categoryStats = [...catMap.values()]
+    .map(c => ({
+      category: c.category,
+      count: c.count,
+      stars: c.stars,
+      assets: c.assets,
+      findings: c.findings,
+      with_trifecta: c.with_trifecta,
+      trifecta_pct: Math.round((c.with_trifecta * 100) / Math.max(1, c.count)),
+      avg_score: Math.round((c.score_sum / Math.max(1, c.count)) * 10) / 10,
+    }))
+    .sort((a, b) => b.count - a.count || b.stars - a.stars);
+  const topRules = [...ruleMap.entries()]
+    .map(([rule, count]) => ({ rule, count }))
+    .sort((a, b) => b.count - a.count || a.rule.localeCompare(b.rule))
+    .slice(0, 12);
+
   return {
     total_repos: repos.length,
     total_stars: totalStars,
     total_assets: totalAssets,
     total_findings: totalFindings,
+    total_trifecta_chains: totalChains,
+    total_min_cut_edits: totalMinCut,
     clean_grade_a: cleanA,
     trifecta_only_count: trifectaOnly,
     repos_with_trifecta: withChains,
     median_wall_ms: medianMs,
+    avg_score: avgScore,
+    median_score: medianScore,
+    grade_counts: gradeCounts,
+    category_stats: categoryStats,
+    top_rules: topRules,
   };
 }
 
