@@ -2,6 +2,23 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [1.1.1] — Ecosystem Distribution, Live MCP Radar & Flagship 3-Site UI
+
+### Added
+- **GitHub Actions Marketplace & Official MCP Registry Readiness (`action.yml`, `server.json`, `smithery.yaml`, `packaging/npm/package.json`)**:
+  - Exposed composite GitHub Action `action.yml` at repository root (`S3096/tricut`) with SARIF, interactive HTML report, PR review comment, and Ed25519 lockfile drift verification.
+  - Added Official MCP Registry manifest (`server.json` for `io.github.S3096/tricut`), `mcpName` in the npm package (`tricut@1.1.1`), `smithery.yaml`, canonical full Apache-2.0 `LICENSE`, and Docker default `CMD ["mcp-server"]` for zero-config MCP container inspection (`Glama` / `Smithery`).
+- **Weekly Live MCP Security Radar (`docs/radar/`, `scripts/build_radar.mjs`, `.github/workflows/radar.yml`)**:
+  - Publishes an interactive, weekly-refreshed public security radar across 50 flagship AI Agent & MCP repositories (3.6M+ stars, 10,690 assets) with instant filtering, `⌘K` quick jump, inspection drawer, and copyable read-only `npx tricut` local repro commands.
+- **Redesigned Flagship 3-Site Interactive Web Suite (`docs/demo/`, `docs/playground/`, `docs/radar/`)**:
+  - Unified Suite Switcher, synced cross-site theme & bilingual (`EN / 中文`) preferences, `⌘K` Command Palettes, interactive 5-tier SVG attack graph inside the client-side Go WASM Playground, and smooth aurora transitions.
+
+### Fixed
+- **UI Layout & Fullscreen Graph Reliability (`internal/report/assets/src/02_tokens_themes.css`, `03_layout_components.css`)**:
+  - Fixed horizontal overflow from `.tab-panel.active::after` transition sweep (`overflow-x: clip` + `overflow: hidden` on route veils) and fixed a CSS `transform` containing-block bug where `animation-fill-mode: both` prevented Fullscreen Attack Graph mode (`F`) from expanding to full viewport.
+- **MCP Tool Schema Completeness (`internal/mcpserver/server.go`)**:
+  - Added missing parameter description for `tricut_explain_mincut`'s `lang` argument.
+
 ## [1.1.0] — Product Depth Release (Policy Learning, Windows Job Objects & Pure-Go Python/TS AST)
 
 ### Added

@@ -2444,7 +2444,7 @@ function applyLanguage() {
   if (bt) bt.textContent = LANG === "zh" ? "顶部" : "Top";
 
   const updatedDate = (RADAR.generated_at || "").slice(0, 10) || "2026";
-  document.getElementById("meta-updated").textContent = (LANG === "zh" ? "更新于 " : "Updated ") + `${updatedDate} · ${RADAR.engine_version || "tricut v1.1.0"}`;
+  document.getElementById("meta-updated").textContent = (LANG === "zh" ? "更新于 " : "Updated ") + `${updatedDate} · ${RADAR.engine_version || "tricut v1.1.1"}`;
 
   // Preserve current select values while updating labels
   const curCat = document.getElementById("cat").value;

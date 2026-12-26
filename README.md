@@ -4,11 +4,11 @@
 
 **Find and stop secret leaks and hijacked tool calls in Claude Code, Cursor, and MCP.**
 
-Single zero-CGO Go binary (`v1.1.0`) · 2 direct dependencies · 0 telemetry · 0 CDN
+Single zero-CGO Go binary (`v1.1.1`) · 2 direct dependencies · 0 telemetry · 0 CDN
 
 <p>
   <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://github.com/S3096/tricut/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
-  <a href="https://github.com/S3096/tricut/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/release-v1.1.0-3B82F6?style=flat-square" alt="Release v1.1.0" /></a>
+  <a href="https://github.com/S3096/tricut/releases/tag/v1.1.1"><img src="https://img.shields.io/badge/release-v1.1.1-3B82F6?style=flat-square" alt="Release v1.1.1" /></a>
   <a href="https://www.npmjs.com/package/tricut"><img src="https://img.shields.io/npm/v/tricut?style=flat-square&color=CB3837&logo=npm&logoColor=white" alt="npm tricut" /></a>
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 License" /></a>
@@ -81,7 +81,7 @@ docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo
 
 # 5. Go install (Go 1.24+), GitHub Action (`uses: S3096/tricut@v1`), or prebuilt zips
 go install github.com/S3096/tricut/cmd/tricut@latest
-# Releases: https://github.com/S3096/tricut/releases/tag/v1.1.0
+# Releases: https://github.com/S3096/tricut/releases/tag/v1.1.1
 ```
 
 ### Run in 10 Seconds

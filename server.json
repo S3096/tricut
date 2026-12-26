@@ -3,7 +3,7 @@
   "name": "io.github.S3096/tricut",
   "title": "Tricut AI Agent & MCP Security Auditor",
   "description": "Zero-dependency Go security auditor MCP server: Lethal Trifecta 5-tier attack graph, exact Min-Cut hardening roadmap, lockfile Rug-Pull verification, and read-only fix preview.",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "repository": {
     "url": "https://github.com/S3096/tricut",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "npm",
       "identifier": "tricut",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "transport": {
         "type": "stdio"
       },
