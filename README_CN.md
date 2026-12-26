@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 协议" /></a>
   <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/WASM-在线实时靶场-8B5CF6?style=flat-square" alt="浏览器 WASM 在线靶场" /></a>
+  <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.S3096/tricut"><img src="https://img.shields.io/badge/Official%20MCP%20Registry-active-10B981?style=flat-square" alt="Official MCP Registry 官方收录" /></a>
   <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama-MCP%20Server-0EA5E9?style=flat-square" alt="Glama MCP Server 收录" /></a>
   <a href="https://www.tensorblock.co/mcp/servers/github-s3096-tricut-c4615aed"><img src="https://mcp-index.tensorblock.co/v1/servers/github-s3096-tricut-c4615aed/badge.svg" alt="Indexed on TensorBlock MCP Index" /></a>
 </p>
@@ -102,6 +103,14 @@ tricut redteam --lang zh     # 内存演练 80 组零风险攻防测试（<20 ms
 ## 界面截图
 
 默认清晰英文，支持零刷新一键切换 **`中文 | EN`**、**全屏攻击图（`F`）**、**`⌘K` 命令面板**与 **6 套精选主题（`T`）**，零外部 CDN。
+
+<p align="center">
+  <a href="https://s3096.github.io/tricut/">
+    <img src="docs/screenshots/tricut-demo.gif" alt="Tricut 15 秒真实 Go-WASM 实操演示：五层攻击图、最小割断链、.env 与 README.md 实时防火墙对比及 80/80 红队套件" width="100%" />
+  </a>
+  <br />
+  <sub><strong>15 秒真实 Go-WASM 全流程演示：</strong>40 条致命三角链 → 2 处最小割全斩断（1 → 46 分）→ 实时改包 <code>.env</code> <code>BLOCKED</code> 对比 <code>README.md</code> <code>ALLOWED</code> → 浏览器内 80/80 红队压测（<a href="https://s3096.github.io/tricut/">点此在线试玩</a>）。</sub>
+</p>
 
 <table>
   <tr>

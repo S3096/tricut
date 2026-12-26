@@ -13,6 +13,7 @@ Single zero-CGO Go binary (`v1.2.0`) · 2 direct dependencies · 0 telemetry · 
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 License" /></a>
   <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/WASM-Live%20Playground-8B5CF6?style=flat-square" alt="Live WASM Playground" /></a>
+  <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.S3096/tricut"><img src="https://img.shields.io/badge/Official%20MCP%20Registry-active-10B981?style=flat-square" alt="Official MCP Registry" /></a>
   <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama-MCP%20Server-0EA5E9?style=flat-square" alt="Glama MCP Server" /></a>
   <a href="https://www.tensorblock.co/mcp/servers/github-s3096-tricut-c4615aed"><img src="https://mcp-index.tensorblock.co/v1/servers/github-s3096-tricut-c4615aed/badge.svg" alt="Indexed on TensorBlock MCP Index" /></a>
 </p>
@@ -102,6 +103,14 @@ tricut redteam          # Run 80 zero-risk in-memory attacks (<20 ms)
 ## Screenshots
 
 Defaults to English with instant **`EN / 中文`** switching, **Fullscreen Attack Graph (`F`)**, **`⌘K` Command Palette**, and **6 built-in themes (`T`)** — zero external CDNs.
+
+<p align="center">
+  <a href="https://s3096.github.io/tricut/">
+    <img src="docs/screenshots/tricut-demo.gif" alt="Tricut Live Go-WASM Demo: 5-Tier Attack Graph, Exact Min-Cut Severance, Live .env vs README.md Firewall Sandbox, and 80/80 Red-Team Suite" width="100%" />
+  </a>
+  <br />
+  <sub><strong>15-second live Go-WASM walkthrough:</strong> 40 Lethal Trifecta chains → 2-edit Min-Cut severance (Score 1 → 46) → real JSON-RPC <code>.env</code> <code>BLOCKED</code> vs <code>README.md</code> <code>ALLOWED</code> → 80/80 in-browser Red-Team suite (<a href="https://s3096.github.io/tricut/">try it live</a>).</sub>
+</p>
 
 <table>
   <tr>
