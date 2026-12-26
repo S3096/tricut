@@ -7,6 +7,7 @@ import (
 	"syscall/js"
 
 	"github.com/S3096/tricut/internal/compliance"
+	"github.com/S3096/tricut/internal/redteam"
 	"github.com/S3096/tricut/internal/scanner"
 	"github.com/S3096/tricut/internal/version"
 )
@@ -42,12 +43,41 @@ func scanJS(_ js.Value, args []js.Value) any {
 	return string(b)
 }
 
+func redTeamRunJS(_ js.Value, _ []js.Value) any {
+	rep := redteam.Run()
+	rep.EngineRuntime = "go-wasm (in-browser)"
+	b, err := json.Marshal(rep)
+	if err != nil {
+		out, _ := json.Marshal(map[string]any{"ok": false, "error": err.Error()})
+		return string(out)
+	}
+	return string(b)
+}
+
+func inspectFrameJS(_ js.Value, args []js.Value) any {
+	if len(args) < 1 {
+		b, _ := json.Marshal(redteam.InspectResult{OK: false, Error: "expected JSON InspectRequest"})
+		return string(b)
+	}
+	var req redteam.InspectRequest
+	if err := json.Unmarshal([]byte(args[0].String()), &req); err != nil {
+		b, _ := json.Marshal(redteam.InspectResult{OK: false, Error: "invalid InspectRequest JSON: " + err.Error()})
+		return string(b)
+	}
+	res := redteam.InspectFrame(req)
+	res.Engine = "tricut-go-wasm v" + version.Version
+	b, _ := json.Marshal(res)
+	return string(b)
+}
+
 func versionJS(_ js.Value, _ []js.Value) any {
 	return version.Version
 }
 
 func main() {
 	js.Global().Set("tricutScan", js.FuncOf(scanJS))
+	js.Global().Set("tricutRedTeamRun", js.FuncOf(redTeamRunJS))
+	js.Global().Set("tricutInspectFrame", js.FuncOf(inspectFrameJS))
 	js.Global().Set("tricutVersion", js.FuncOf(versionJS))
 	select {}
 }

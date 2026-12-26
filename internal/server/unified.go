@@ -388,6 +388,7 @@ func (u *unifiedController) mountRoutes(
 			return
 		}
 		rep := redteam.Run()
+		rep.EngineRuntime = "go-daemon (/api/redteam/run)"
 		u.rtMu.Lock()
 		u.lastRedTeam = &rep
 		u.rtMu.Unlock()
@@ -396,7 +397,7 @@ func (u *unifiedController) mountRoutes(
 				Timestamp: time.Now().UTC(),
 				Direction: "client->server",
 				Method:    "redteam/run",
-				Tool:      "17-scenario-arena",
+				Tool:      "80-scenario-arena",
 				Action:    "block",
 				RuleID:    "TRICUT-REDTEAM",
 				Policy:    proxy.ModeStrict,
@@ -404,6 +405,19 @@ func (u *unifiedController) mountRoutes(
 			})
 		}
 		writeJSON(w, rep)
+	})
+	mux.HandleFunc("/api/redteam/inspect", func(w http.ResponseWriter, r *http.Request) {
+		if !checkMutation(w, r) {
+			return
+		}
+		var req redteam.InspectRequest
+		if err := json.NewDecoder(io.LimitReader(r.Body, 128*1024)).Decode(&req); err != nil {
+			http.Error(w, "invalid JSON request: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		res := redteam.InspectFrame(req)
+		res.Engine = "tricut-go-daemon (/api/redteam/inspect)"
+		writeJSON(w, res)
 	})
 
 	// 5. Unified Supply-Chain & Hardening Toolkit APIs

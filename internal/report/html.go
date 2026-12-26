@@ -154,6 +154,7 @@ func RenderHTMLWithOptions(res model.ScanResult, opts RenderHTMLOptions) ([]byte
 		rtRep = opts.RedTeam
 	} else if opts.DemoMode {
 		r := redteam.Run()
+		r.EngineRuntime = "pre-run snapshot"
 		rtRep = r
 	}
 	redTeamJSON, err := json.Marshal(rtRep)

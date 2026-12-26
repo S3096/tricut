@@ -625,13 +625,74 @@
               <div id="rt-meta-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>
             </div>
           </div>
-          <button class="m3-btn btn-aurora ripple-host" id="rt-run-btn" onclick="runLiveRedTeam()">
-            <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-            <span data-i18n="rtRunBtn"></span>
-          </button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="m3-btn m3-btn-tonal ripple-host" onclick="copyTextCmd('tricut redteam')" title="Verify locally with Go CLI">
+              <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6 1.4-1.4L12.8 11l-7.4 7.4L4 17zm8 2h8v-2h-8v2z"/></svg>
+              <span>tricut redteam</span>
+            </button>
+            <button type="button" class="m3-btn btn-aurora ripple-host" id="rt-run-btn" onclick="runLiveRedTeam()">
+              <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <span data-i18n="rtRunBtn"></span>
+            </button>
+          </div>
+        </div>
+        <div class="rt-console" id="rt-live-console" style="display:none;">
+          <div class="rt-console-head">
+            <span id="rt-console-status"></span>
+            <span id="rt-console-hash"></span>
+          </div>
+          <div class="rt-console-body" id="rt-console-body"></div>
         </div>
       </div>
     </div>
+
+    <!-- Interactive Real-Engine Firewall Attack Sandbox (Go WASM online / Go Daemon locally) -->
+    <div class="m3-card rt-sandbox-card" id="rt-sandbox-card">
+      <div class="sec-head" style="margin-bottom:8px;">
+        <div>
+          <h2 class="sec-title" style="margin-bottom:3px;">
+            <svg class="ico" style="color:var(--g-purple)" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+            <span data-i18n="rtSbHeading"></span>
+          </h2>
+          <div class="brand-sub" data-i18n="rtSbSub"></div>
+        </div>
+        <span class="chip sev-info" id="rt-wasm-status"></span>
+      </div>
+      <div class="rt-sb-presets" id="rt-sb-presets"></div>
+      <div class="rt-sb-grid">
+        <div class="rt-sb-pane">
+          <div class="rt-sb-bar">
+            <div class="rt-sb-controls">
+              <select class="g-select" id="rt-sb-dir" aria-label="Traffic Direction">
+                <option value="client->server">MCP: client → server</option>
+                <option value="server->client">MCP: server → client</option>
+                <option value="llm-request">LLM Gateway: agent → llm</option>
+                <option value="a2a-task">A2A Guard: agent → agent</option>
+              </select>
+              <select class="g-select" id="rt-sb-mode" aria-label="Policy Mode">
+                <option value="strict">Strict (Enforce)</option>
+                <option value="audit">Audit (Log Only)</option>
+              </select>
+            </div>
+            <button type="button" class="m3-btn btn-aurora ripple-host" id="rt-sb-fire-btn" style="height:34px;padding:0 14px;font-size:12.5px;" onclick="fireRedTeamSandbox()">
+              <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+              <span data-i18n="rtSbFire"></span>
+            </button>
+          </div>
+          <textarea class="rt-sb-editor" id="rt-sb-payload" spellcheck="false" rows="8" aria-label="Editable JSON-RPC or LLM payload"></textarea>
+          <div class="brand-sub" style="font-size:11.5px;" data-i18n="rtSbHint"></div>
+        </div>
+        <div class="rt-sb-pane">
+          <div class="rt-sb-verdict" id="rt-sb-verdict">
+            <span class="chip sev-info" data-i18n="rtSbReady"></span>
+          </div>
+          <div id="rt-sb-reason" style="font-size:12.2px;color:var(--text-2);min-height:18px;"></div>
+          <pre class="rt-sb-output" id="rt-sb-output"></pre>
+          <div class="rt-sb-proof" id="rt-sb-proof"></div>
+        </div>
+      </div>
+    </div>
+
     <div class="m3-card">
       <div class="sec-head" style="margin-bottom:8px;">
         <div id="rt-cat-filters" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
