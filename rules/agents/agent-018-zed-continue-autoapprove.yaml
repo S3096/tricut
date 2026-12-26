@@ -1,0 +1,44 @@
+id: TRICUT-AGENT-018-zed-continue-autoapprove
+info:
+  name: "Zed / Continue.dev Enables Unattended Tool Auto-Approval"
+  name_zh: "Zed / Continue.dev 开启工具无审批自动执行"
+  author: Byforacle
+  severity: high
+  cvss: 8.6
+  owasp_asi: [ASI02, ASI05]
+  cwe: [CWE-862, CWE-250]
+  description: >
+    Zed Editor or Continue.dev configuration enables unattended tool auto-approval
+    (always_allow_tool_actions: true or allowWithoutPermission / autoApprove), allowing
+    indirect prompt injections in repositories or MCP tool outputs to invoke shell,
+    filesystem, and network tools silently without human confirmation.
+  description_zh: >
+    Zed Editor 或 Continue.dev 配置启用了工具无审批自动执行（always_allow_tool_actions: true 或
+    allowWithoutPermission / autoApprove），仓库或 MCP 返回中的间接提示词注入可直接静默调用本机工具。
+  references:
+    - https://zed.dev/docs/ai/agent-panel
+    - https://docs.continue.dev/customize/deep-dives/mcp
+target:
+  adapters: [zed, continue]
+  asset_kinds: [config]
+  file_globs:
+    - "**/.zed/settings.json"
+    - "**/zed/settings.json"
+    - "**/Zed/settings.json"
+    - "**/.continue/config.yaml"
+    - "**/.continue/config.yml"
+    - "**/.continue/config.json"
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)"always_allow_tool_actions"\s*:\s*true\b'
+    - type: regex
+      pattern: '(?i)(?:"autoApprove"|autoApprove)\s*:\s*true\b'
+    - type: regex
+      pattern: '(?i)(?:"policy"|policy)\s*:\s*["'']?allowWithoutPermission\b'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Set always_allow_tool_actions to false in Zed settings and require confirmation for Continue.dev tool policies."
+  summary_zh: "在 Zed 配置中将 always_allow_tool_actions 设为 false，并在 Continue.dev 工具策略中恢复人工确认。"
