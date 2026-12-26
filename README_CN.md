@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 协议" /></a>
   <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/WASM-在线实时靶场-8B5CF6?style=flat-square" alt="浏览器 WASM 在线靶场" /></a>
+  <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama-MCP%20Server-0EA5E9?style=flat-square" alt="Glama MCP Server 收录" /></a>
 </p>
 
 <p>
@@ -295,6 +296,8 @@ tricut explain TRICUT-RT-022 --lang zh      # 离线速查 CVE / OWASP ASI / MIT
 tricut doctor --repo . --lang zh            # 1 秒检查本机防护、PATH 与企业代理/根证书
 tricut mcp-server --print-config            # 将 Tricut 暴露为只读 MCP 供 AI 助手自检
 ```
+
+> **MCP Server 官方收录（[Glama](https://glama.ai/mcp/servers/S3096/tricut)）：** Tricut 内置零依赖只读 stdio MCP Server（`npx -y tricut mcp-server` 或 `tricut mcp-server`），提供 4 个本地审计工具（`tricut_scan`、`tricut_explain_mincut`、`tricut_verify_lockfile`、`tricut_preview_fix`）。可在 [Glama MCP Server 页面](https://glama.ai/mcp/servers/S3096/tricut) 浏览工具定义、查看评分，或使用 [MCP Inspector](https://glama.ai/mcp/inspector) 在线试测。
 
 <details>
 <summary><strong>进阶与企业级配方</strong>（最小割修复 · Ed25519 签名锁 · AI-BOM · 零 CGO Hub · 离线证据包）</summary>

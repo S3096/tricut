@@ -13,6 +13,7 @@ Single zero-CGO Go binary (`v1.1.0`) · 2 direct dependencies · 0 telemetry · 
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 License" /></a>
   <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/WASM-Live%20Playground-8B5CF6?style=flat-square" alt="Live WASM Playground" /></a>
+  <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama-MCP%20Server-0EA5E9?style=flat-square" alt="Glama MCP Server" /></a>
 </p>
 
 <p>
@@ -295,6 +296,8 @@ tricut explain TRICUT-RT-022               # Offline CVE / OWASP ASI / MITRE ATL
 tricut doctor --repo .                     # 1-second workstation & corporate proxy/CA check
 tricut mcp-server --print-config           # Let your AI agent audit itself (read-only MCP)
 ```
+
+> **MCP Server Listing ([Glama](https://glama.ai/mcp/servers/S3096/tricut)):** Tricut ships a built-in read-only stdio MCP server (`npx -y tricut mcp-server` or `tricut mcp-server`) exposing 4 local auditing tools (`tricut_scan`, `tricut_explain_mincut`, `tricut_verify_lockfile`, `tricut_preview_fix`). On its [Glama MCP Server page](https://glama.ai/mcp/servers/S3096/tricut), you can browse the server's tools, inspect its quality/license score, and test it online using [MCP Inspector](https://glama.ai/mcp/inspector) before installing.
 
 <details>
 <summary><strong>Enterprise &amp; Supply-Chain Recipes</strong> (Min-Cut Autofix · Ed25519 Lockfiles · AI-BOM · Zero-CGO Hub · Bundles)</summary>
