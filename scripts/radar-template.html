@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>TRICUT — Live MCP &amp; AI Agent Security Radar</title>
 <meta name="description" content="Continuous, zero-execution empirical security posture radar across flagship open-source MCP servers, official SDKs, coding agents, and AI workflow platforms." />
+<script>(function(){try{var t=localStorage.getItem("tricut_suite_theme")||localStorage.getItem("tricut_radar_theme")||"dark";document.documentElement.setAttribute("data-theme",(t==="light"||t==="editorial")?"light":"dark");}catch(e){}})();</script>
 <style>
 :root {
   --bg: #060913;
@@ -1676,6 +1677,85 @@ body.route-arrived-bwd .wrap { animation: tricutArriveBwd 380ms cubic-bezier(0.1
 @keyframes drawerGlideR { from { opacity: 0; transform: translate3d(-16px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 .repo-card { animation: radarViewIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--stagger, 0ms); }
 
+/* Unified Glassy Cmd+K Command Palette, Back-to-Top & Toast */
+.cmdk-trigger {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 10px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+}
+.cmdk-trigger:hover { border-color: var(--accent); color: var(--text); background: var(--surface-3); }
+.cmdk-trigger svg { width: 13px; height: 13px; }
+.cmdk-kbd {
+  font-family: var(--font-mono); font-size: 10.5px; padding: 1px 5px; border-radius: 5px;
+  background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-2);
+}
+.cmdk-backdrop {
+  position: fixed; inset: 0; z-index: 210;
+  background: rgba(2, 6, 23, 0.62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  display: flex; align-items: flex-start; justify-content: center; padding: 11vh 16px 24px;
+  opacity: 0; pointer-events: none; transition: opacity 180ms ease;
+}
+.cmdk-backdrop.open { opacity: 1; pointer-events: auto; }
+.cmdk-dialog {
+  width: min(600px, 100%); background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: 16px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden; transform: translate3d(0, -10px, 0) scale(0.98);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cmdk-backdrop.open .cmdk-dialog { transform: translate3d(0, 0, 0) scale(1); }
+.cmdk-input-row {
+  display: flex; align-items: center; gap: 10px; padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.cmdk-input-row svg { width: 16px; height: 16px; color: var(--accent); flex-shrink: 0; }
+.cmdk-input {
+  flex: 1; border: none; outline: none; background: transparent; color: var(--text);
+  font: inherit; font-size: 14px;
+}
+.cmdk-input::placeholder { color: var(--text-3); }
+.cmdk-list { max-height: 380px; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.cmdk-grp { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); padding: 8px 10px 4px; }
+.cmdk-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; border: 1px solid transparent; background: transparent; color: var(--text);
+  padding: 9px 11px; border-radius: 10px; text-align: left; font: inherit; cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.cmdk-item:hover, .cmdk-item.active {
+  background: var(--accent-soft); border-color: rgba(96, 165, 250, 0.32);
+}
+.cmdk-item-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.cmdk-item-sub { font-size: 11.5px; color: var(--text-2); }
+.cmdk-foot {
+  padding: 8px 14px; border-top: 1px solid var(--border); background: var(--surface-2);
+  display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--text-3);
+}
+.back-top-btn {
+  position: fixed; right: 20px; bottom: 22px; z-index: 50;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 13px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border-strong); color: var(--text);
+  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  box-shadow: var(--shadow-md);
+  opacity: 0; transform: translate3d(0, 12px, 0); pointer-events: none;
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms ease;
+}
+.back-top-btn.show { opacity: 1; transform: translate3d(0, 0, 0); pointer-events: auto; }
+.back-top-btn:hover { border-color: var(--accent); color: var(--accent); }
+.back-top-btn svg { width: 14px; height: 14px; }
+.toast {
+  position: fixed; left: 50%; bottom: 22px; z-index: 230;
+  transform: translate3d(-50%, 16px, 0); opacity: 0; pointer-events: none;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border-strong);
+  border-radius: 999px; padding: 8px 16px; font-size: 12.5px; font-weight: 600;
+  box-shadow: var(--shadow-md); display: inline-flex; align-items: center; gap: 8px;
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.toast.show { opacity: 1; transform: translate3d(-50%, 0, 0); }
+.toast-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+
 @media (max-width: 760px) {
   .nav-hide-sm { display: none; }
   .suite-pill { padding: 4px 8px; font-size: 11.2px; }
@@ -1724,6 +1804,10 @@ body.route-arrived-bwd .wrap { animation: tricutArriveBwd 380ms cubic-bezier(0.1
         <a class="suite-pill tricut-nav-link" href="../playground/" id="nav-playground" data-route-idx="1">WASM Playground</a>
         <a class="suite-pill active" href="./" aria-current="page" id="nav-radar-pill" data-route-idx="2">Security Radar</a>
       </div>
+      <button type="button" class="cmdk-trigger nav-hide-sm" onclick="openCmdK()" aria-label="Open Command Palette" title="Command Palette (⌘K / Ctrl+K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span class="cmdk-kbd">⌘K</span>
+      </button>
       <button type="button" class="btn btn-ghost" id="btn-lang" onclick="toggleLang()" aria-label="Switch language">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         <span id="btn-lang-txt">中文</span>
@@ -1909,10 +1993,31 @@ body.route-arrived-bwd .wrap { animation: tricutArriveBwd 380ms cubic-bezier(0.1
   <div class="drawer-body" id="drawer-body"></div>
 </aside>
 
+<!-- Unified Cmd+K Command Palette -->
+<div class="cmdk-backdrop" id="cmdk-backdrop" aria-hidden="true" onclick="if(event.target===this)closeCmdK()">
+  <div class="cmdk-dialog" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="cmdk-input-row">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input class="cmdk-input" id="cmdk-input" type="text" autocomplete="off" spellcheck="false" placeholder="Jump to any of 50 repos, rules, presets, or pages..." oninput="renderCmdK()" />
+      <span class="cmdk-kbd">ESC</span>
+    </div>
+    <div class="cmdk-list" id="cmdk-list"></div>
+    <div class="cmdk-foot">
+      <span>↑↓ Navigate · ↵ Open · Esc Close</span>
+      <span>TRICUT Radar</span>
+    </div>
+  </div>
+</div>
+<button type="button" class="back-top-btn" id="btn-back-top" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="18 15 12 9 6 15"/></svg>
+  <span id="lbl-back-top">Top</span>
+</button>
+<div class="toast" id="radar-toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="radar-toast-txt"></span></div>
+
 <script>
 const RADAR = /*__RADAR_DATA__*/{};
 
-let LANG = (typeof localStorage !== "undefined" && localStorage.getItem("tricut_radar_lang")) || "en";
+let LANG = (typeof localStorage !== "undefined" && (localStorage.getItem("tricut_suite_lang") || localStorage.getItem("tricut_radar_lang"))) || "en";
 let VIEW = (typeof localStorage !== "undefined" && localStorage.getItem("tricut_radar_view")) || "table";
 let QUICK = "";
 let ACTIVE_REPO = "";
@@ -2250,7 +2355,10 @@ function filterByRule(ruleId) {
 
 function setTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
-  try { localStorage.setItem("tricut_radar_theme", theme); } catch {}
+  try {
+    localStorage.setItem("tricut_radar_theme", theme);
+    localStorage.setItem("tricut_suite_theme", theme);
+  } catch {}
   const isDark = theme === "dark";
   document.getElementById("theme-ico").innerHTML = isDark
     ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`
@@ -2294,7 +2402,10 @@ function toggleTheme(ev) {
 
 function toggleLang() {
   LANG = LANG === "en" ? "zh" : "en";
-  try { localStorage.setItem("tricut_radar_lang", LANG); } catch {}
+  try {
+    localStorage.setItem("tricut_radar_lang", LANG);
+    localStorage.setItem("tricut_suite_lang", LANG);
+  } catch {}
   pulseBeam(340);
   applyLanguage();
   renderAll();
@@ -2329,6 +2440,8 @@ function applyLanguage() {
   document.getElementById("foot-left").textContent = T.footLeft;
   document.getElementById("foot-method").textContent = T.footMethod;
   document.getElementById("lbl-close").textContent = T.close;
+  const bt = document.getElementById("lbl-back-top");
+  if (bt) bt.textContent = LANG === "zh" ? "顶部" : "Top";
 
   const updatedDate = (RADAR.generated_at || "").slice(0, 10) || "2026";
   document.getElementById("meta-updated").textContent = (LANG === "zh" ? "更新于 " : "Updated ") + `${updatedDate} · ${RADAR.engine_version || "tricut v1.1.0"}`;
@@ -2897,9 +3010,9 @@ function renderDrawerContent(repoName) {
         <div class="gauge-svg-box">
           <svg viewBox="0 0 78 78" width="78" height="78" aria-label="Security score ${r.score} out of 100">
             <circle cx="39" cy="39" r="32" fill="none" stroke="var(--border-strong)" stroke-width="6.5"/>
-            <circle cx="39" cy="39" r="32" fill="none" stroke="${col}" stroke-width="6.5" stroke-linecap="round"
-              stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}"
-              transform="rotate(-90 39 39)"/>
+            <circle id="drawer-gauge-arc" cx="39" cy="39" r="32" fill="none" stroke="${col}" stroke-width="6.5" stroke-linecap="round"
+              stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${circ.toFixed(2)}"
+              transform="rotate(-90 39 39)" style="transition:stroke-dashoffset 440ms cubic-bezier(0.16, 1, 0.3, 1)"/>
           </svg>
           <div class="gauge-center num">
             <span class="gauge-score" style="color:${col}">${r.score}</span>
@@ -3010,6 +3123,20 @@ function renderDrawerContent(repoName) {
       </div>
     </div>
   `;
+  requestAnimationFrame(() => {
+    const arc = document.getElementById("drawer-gauge-arc");
+    if (arc) arc.setAttribute("stroke-dashoffset", dashOffset.toFixed(2));
+  });
+}
+
+function showToast(msg) {
+  const el = document.getElementById("radar-toast");
+  const tx = document.getElementById("radar-toast-txt");
+  if (!el || !tx) return;
+  tx.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window.__radarToastT);
+  window.__radarToastT = setTimeout(() => el.classList.remove("show"), 2200);
 }
 
 function copyText(text, btn) {
@@ -3019,6 +3146,7 @@ function copyText(text, btn) {
     const sp = btn.querySelector("span");
     const prev = sp ? sp.textContent : "";
     if (sp) sp.textContent = T.copied;
+    showToast(LANG === "zh" ? "命令已复制到剪贴板" : "Command copied to clipboard");
     btn.style.borderColor = "#34d399";
     btn.style.color = "#34d399";
     setTimeout(() => {
@@ -3063,6 +3191,7 @@ function exportCSV() {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  showToast(LANG === "zh" ? `已导出 ${FILTERED_ROWS.length} 条记录 CSV` : `Exported ${FILTERED_ROWS.length} repos to CSV`);
 }
 
 function renderAll() {
@@ -3131,6 +3260,18 @@ document.addEventListener("pointermove", (e) => {
   } catch {}
   window.addEventListener("pageshow", clearRouteState);
 
+  function navigateWithFx(href, targetIdx) {
+    if (!href || href.startsWith("#")) return;
+    if (reduced()) { window.location.href = href; return; }
+    const dir = Number(targetIdx ?? 0) >= CUR_IDX ? 1 : -1;
+    try { sessionStorage.setItem("tricut_route_fx", JSON.stringify({ dir, at: Date.now() })); } catch {}
+    document.body.classList.add(dir >= 0 ? "route-exiting-fwd" : "route-exiting-bwd");
+    if (veil) veil.classList.add("entering");
+    pulseBeam(600);
+    setTimeout(() => { window.location.href = href; }, 210);
+  }
+  window.tricutNavigateWithFx = navigateWithFx;
+
   document.addEventListener("click", (e) => {
     const a = e.target && e.target.closest ? e.target.closest("a.tricut-nav-link") : null;
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === "_blank") return;
@@ -3138,21 +3279,118 @@ document.addEventListener("pointermove", (e) => {
     if (!href || href.startsWith("#")) return;
     if (reduced()) return;
     e.preventDefault();
-    const targetIdx = Number(a.dataset.routeIdx ?? 0);
-    const dir = targetIdx >= CUR_IDX ? 1 : -1;
-    try { sessionStorage.setItem("tricut_route_fx", JSON.stringify({ dir, at: Date.now() })); } catch {}
-    document.body.classList.add(dir >= 0 ? "route-exiting-fwd" : "route-exiting-bwd");
-    if (veil) veil.classList.add("entering");
-    pulseBeam(600);
-    setTimeout(() => { window.location.href = href; }, 210);
+    navigateWithFx(href, a.dataset.routeIdx);
   });
 })();
 
+// Back-to-top floating pill
+window.addEventListener("scroll", () => {
+  const b = document.getElementById("btn-back-top");
+  if (b) b.classList.toggle("show", window.scrollY > 480);
+}, { passive: true });
+
+// Unified Cmd+K Command Palette (50 repos + Suite + Quick Filters + Actions)
+let cmdkItems = [];
+let cmdkIdx = 0;
+function buildCmdKItems() {
+  const T = I18N[LANG];
+  const out = [
+    { grp: LANG === "zh" ? "TRICUT 套件" : "TRICUT Suite", title: T.demo, sub: LANG === "zh" ? "打开交互式安全指挥台" : "Open Interactive Command Center", kbd: "APP", run: () => window.tricutNavigateWithFx("../demo/", 0) },
+    { grp: LANG === "zh" ? "TRICUT 套件" : "TRICUT Suite", title: T.playground, sub: LANG === "zh" ? "100% 本地 Go WebAssembly 实时审计" : "100% client-side Go WebAssembly auditor", kbd: "APP", run: () => window.tricutNavigateWithFx("../playground/", 1) },
+    { grp: LANG === "zh" ? "快捷操作" : "Actions", title: LANG === "zh" ? "切换 表格 / 卡片视图" : "Toggle Table / Cards View", sub: VIEW === "table" ? "Cards" : "Table", kbd: "VIEW", run: () => setView(VIEW === "table" ? "cards" : "table", true) },
+    { grp: LANG === "zh" ? "快捷操作" : "Actions", title: LANG === "zh" ? "切换深色 / 浅色主题" : "Toggle Dark / Light Theme", sub: document.documentElement.getAttribute("data-theme") || "dark", kbd: "THEME", run: () => toggleTheme() },
+    { grp: LANG === "zh" ? "快捷操作" : "Actions", title: LANG === "zh" ? "切换 English / 中文" : "Switch Language (EN / 中文)", sub: LANG.toUpperCase(), kbd: "LANG", run: () => toggleLang() },
+    { grp: LANG === "zh" ? "快捷操作" : "Actions", title: LANG === "zh" ? "导出当前筛选结果为 CSV" : "Export Filtered Leaderboard to CSV", sub: `${FILTERED_ROWS.length} repos`, kbd: "CSV", run: () => exportCSV() }
+  ];
+  T.chips.slice(1).forEach(([k, lbl]) => {
+    out.push({ grp: LANG === "zh" ? "快捷筛选" : "Quick Filters", title: lbl, sub: LANG === "zh" ? "一键筛选榜单" : "Filter leaderboard preset", kbd: "FILTER", run: () => { toggleQuick(k); showToast(lbl); } });
+  });
+  (RADAR.repos || []).forEach((r) => {
+    out.push({
+      grp: LANG === "zh" ? "50 个审计仓库" : "Audited Repositories (50)",
+      title: r.repo,
+      sub: `${catLabel(r.category)} · ${fmtNum(r.stars)} ★ · ${r.findings} findings · ${r.trifecta_chains} chains`,
+      kbd: `${r.grade} ${r.score}`,
+      run: () => openDrawer(r.repo)
+    });
+  });
+  return out;
+}
+function openCmdK() {
+  const bd = document.getElementById("cmdk-backdrop");
+  const inp = document.getElementById("cmdk-input");
+  if (!bd || !inp) return;
+  inp.placeholder = LANG === "zh" ? "快速搜索 50 个仓库、筛选预设、页面或操作..." : "Jump to any of 50 repos, presets, pages, or actions...";
+  inp.value = "";
+  cmdkIdx = 0;
+  bd.classList.add("open");
+  bd.setAttribute("aria-hidden", "false");
+  renderCmdK();
+  setTimeout(() => inp.focus(), 20);
+}
+function closeCmdK() {
+  const bd = document.getElementById("cmdk-backdrop");
+  if (!bd) return;
+  bd.classList.remove("open");
+  bd.setAttribute("aria-hidden", "true");
+}
+function renderCmdK() {
+  const q = (document.getElementById("cmdk-input").value || "").trim().toLowerCase();
+  const all = buildCmdKItems();
+  const scoreMatch = (x) => {
+    const t = x.title.toLowerCase();
+    if (t.startsWith(q)) return 3;
+    if (t.includes(q)) return 2;
+    if ((x.sub + " " + x.grp).toLowerCase().includes(q)) return 1;
+    return 0;
+  };
+  const matched = q ? all.map((x) => [scoreMatch(x), x]).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]).map(([, x]) => x) : all.slice(0, 18);
+  cmdkItems = matched.slice(0, 24);
+  cmdkIdx = Math.max(0, Math.min(cmdkIdx, Math.max(0, cmdkItems.length - 1)));
+  const list = document.getElementById("cmdk-list");
+  if (!cmdkItems.length) {
+    list.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text-3);font-size:13px;">${LANG === "zh" ? "无匹配项目" : "No matches"}</div>`;
+    return;
+  }
+  let html = "", lastGrp = "";
+  cmdkItems.forEach((it, idx) => {
+    if (it.grp !== lastGrp) { lastGrp = it.grp; html += `<div class="cmdk-grp">${esc(it.grp)}</div>`; }
+    html += `<button type="button" class="cmdk-item ${idx === cmdkIdx ? "active" : ""}" onclick="runCmdKItem(${idx})">
+      <span style="min-width:0;"><div class="cmdk-item-title">${esc(it.title)}</div><div class="cmdk-item-sub">${esc(it.sub)}</div></span>
+      <span class="cmdk-kbd num">${esc(it.kbd)}</span>
+    </button>`;
+  });
+  list.innerHTML = html;
+}
+function runCmdKItem(idx) {
+  const it = cmdkItems[idx];
+  closeCmdK();
+  if (it && it.run) it.run();
+}
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    const open = document.getElementById("cmdk-backdrop").classList.contains("open");
+    open ? closeCmdK() : openCmdK();
+    return;
+  }
+  const bd = document.getElementById("cmdk-backdrop");
+  if (bd && bd.classList.contains("open")) {
+    if (e.key === "Escape") { e.preventDefault(); closeCmdK(); return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); cmdkIdx = (cmdkIdx + 1) % Math.max(1, cmdkItems.length); renderCmdK(); return; }
+    if (e.key === "ArrowUp") { e.preventDefault(); cmdkIdx = (cmdkIdx - 1 + Math.max(1, cmdkItems.length)) % Math.max(1, cmdkItems.length); renderCmdK(); return; }
+    if (e.key === "Enter") { e.preventDefault(); runCmdKItem(cmdkIdx); return; }
+  }
+});
+
 // Boot
 (function init() {
-  const savedTheme = (typeof localStorage !== "undefined" && localStorage.getItem("tricut_radar_theme")) || "dark";
+  const rawTheme = (typeof localStorage !== "undefined" && (localStorage.getItem("tricut_suite_theme") || localStorage.getItem("tricut_radar_theme"))) || "dark";
+  const savedTheme = (rawTheme === "light" || rawTheme === "editorial") ? "light" : "dark";
   setTheme(savedTheme);
   applyLanguage();
+  const topLbl = document.getElementById("lbl-back-top");
+  if (topLbl) topLbl.textContent = LANG === "zh" ? "顶部" : "Top";
   setView(VIEW === "cards" ? "cards" : "table");
   renderAll();
 })();

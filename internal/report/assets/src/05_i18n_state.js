@@ -694,7 +694,9 @@ const I18N = {
 
 try { localStorage.removeItem("tricut_lang"); } catch {}
 const URL_LANG = (typeof window !== "undefined" && window.location) ? new URLSearchParams(window.location.search).get("lang") : "";
-let LANG = (URL_LANG || DATA.default_lang || "en") === "zh" ? "zh" : "en";
+let _suiteLang = "";
+try { _suiteLang = localStorage.getItem("tricut_suite_lang") || ""; } catch {}
+let LANG = (URL_LANG || _suiteLang || DATA.default_lang || "en") === "zh" ? "zh" : "en";
 const CURATED_THEMES = [
   { id: "dark",      en: "Obsidian Aurora",   zh: "极光黑曜（默认）", mode: "dark",  sw: ["#090b10", "#60a5fa", "#a78bfa"] },
   { id: "light",     en: "Ice Precision",     zh: "冰川浅灰",         mode: "light", sw: ["#f6f8fc", "#2563eb", "#059669"] },
@@ -703,9 +705,8 @@ const CURATED_THEMES = [
   { id: "nordic",    en: "Arctic Slate",      zh: "北欧深蓝",         mode: "dark",  sw: ["#020617", "#38bdf8", "#22c55e"] },
   { id: "editorial", en: "Swiss Warm Paper",  zh: "瑞士暖纸",         mode: "light", sw: ["#fffbeb", "#d97706", "#1d4ed8"] }
 ];
-const _savedTheme = localStorage.getItem("tricut_theme_v2") || "dark";
+const _savedTheme = localStorage.getItem("tricut_suite_theme") || localStorage.getItem("tricut_theme_v2") || "dark";
 let THEME = CURATED_THEMES.some(x => x.id === _savedTheme) ? _savedTheme : "dark";
-if (THEME !== "light" && THEME !== "dark") THEME = "dark";
 const ICO_BOLT = '<svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>';
 const ICO_TARGET = '<svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 18a8 8 0 118-8 8 8 0 01-8 8zm0-12a4 4 0 104 4 4 4 0 00-4-4z"/></svg>';
 const ICO_DOWNLOAD = '<svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v12.17l3.59-3.58L17 12l-5 5-5-5 1.41-1.41L11 14.17V2h1z"/></svg>';
@@ -875,7 +876,10 @@ function setTheme(id, silent, ev) {
   if (!found) return;
   const apply = () => {
     THEME = found.id;
-    localStorage.setItem("tricut_theme_v2", THEME);
+    try {
+      localStorage.setItem("tricut_theme_v2", THEME);
+      localStorage.setItem("tricut_suite_theme", found.mode === "light" ? "light" : (THEME === "cyber" ? "cyber" : THEME));
+    } catch {}
     document.documentElement.setAttribute("data-theme", THEME);
     updateThemeIcon();
     renderGraph();
@@ -904,6 +908,7 @@ function setTheme(id, silent, ev) {
 
 function setLang(l) {
   LANG = l === "zh" ? "zh" : "en";
+  try { localStorage.setItem("tricut_suite_lang", LANG); } catch {}
   document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
   document.getElementById("lang-zh").classList.toggle("active", l === "zh");
   document.getElementById("lang-en").classList.toggle("active", l === "en");
@@ -1001,6 +1006,18 @@ function switchTab(id) {
 
   window.addEventListener("pageshow", clearRouteState);
 
+  function navigateWithFx(href, targetIdx) {
+    if (!href || href.startsWith("#")) return;
+    if (reduced()) { window.location.href = href; return; }
+    const dir = Number(targetIdx ?? 1) >= CUR_IDX ? 1 : -1;
+    try { sessionStorage.setItem("tricut_route_fx", JSON.stringify({ dir, at: Date.now() })); } catch {}
+    document.body.classList.add(dir >= 0 ? "route-exiting-fwd" : "route-exiting-bwd");
+    if (veil) veil.classList.add("entering");
+    pulseProgress(600);
+    setTimeout(() => { window.location.href = href; }, 210);
+  }
+  window.tricutNavigateWithFx = navigateWithFx;
+
   document.addEventListener("click", (e) => {
     const a = e.target && e.target.closest ? e.target.closest("a.tricut-nav-link") : null;
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === "_blank") return;
@@ -1008,13 +1025,7 @@ function switchTab(id) {
     if (!href || href.startsWith("#")) return;
     if (reduced()) return;
     e.preventDefault();
-    const targetIdx = Number(a.dataset.routeIdx ?? 1);
-    const dir = targetIdx >= CUR_IDX ? 1 : -1;
-    try { sessionStorage.setItem("tricut_route_fx", JSON.stringify({ dir, at: Date.now() })); } catch {}
-    document.body.classList.add(dir >= 0 ? "route-exiting-fwd" : "route-exiting-bwd");
-    if (veil) veil.classList.add("entering");
-    pulseProgress(600);
-    setTimeout(() => { window.location.href = href; }, 210);
+    navigateWithFx(href, a.dataset.routeIdx);
   });
 })();
 

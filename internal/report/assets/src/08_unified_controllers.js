@@ -1134,6 +1134,23 @@ function buildCmdKCatalog() {
   ];
   tabs.forEach(([id, lbl, grp]) => out.push({ grp, title: lbl, sub: `Open ${lbl}`, kbd: "TAB", run: () => switchTab(id) }));
 
+  if (DEMO_MODE) {
+    out.push({
+      grp: LANG === "zh" ? "TRICUT 套件" : "TRICUT Suite",
+      title: LANG === "zh" ? "前往 WASM 浏览器试用沙箱" : "Open WASM Live Playground",
+      sub: LANG === "zh" ? "100% 本地 Go WebAssembly 实时审计" : "100% client-side Go WebAssembly auditor",
+      kbd: "APP",
+      run: () => window.tricutNavigateWithFx ? window.tricutNavigateWithFx("../playground/", 1) : (window.location.href = "../playground/")
+    });
+    out.push({
+      grp: LANG === "zh" ? "TRICUT 套件" : "TRICUT Suite",
+      title: LANG === "zh" ? "前往开源 MCP 安全雷达榜" : "Open Live MCP Security Radar",
+      sub: LANG === "zh" ? "50 个旗舰开源仓库 (360 万 Star) 态势榜" : "50 flagship open-source repos (3.6M+ stars)",
+      kbd: "APP",
+      run: () => window.tricutNavigateWithFx ? window.tricutNavigateWithFx("../radar/", 2) : (window.location.href = "../radar/")
+    });
+  }
+
   out.push({ grp: "Actions", title: t.rtRunBtn, sub: "Execute live in-memory attacks", kbd: "RUN", run: () => { switchTab("redteam"); runLiveRedTeam(); } });
   out.push({ grp: "Actions", title: t.tkProbeDemo, sub: "Live MCP Inspector (demo://poisoned-mcp)", kbd: "MCP", run: () => { switchTab("toolkit"); selectToolkitTab("probe"); runLiveMCPProbe("demo://poisoned-mcp"); } });
   out.push({ grp: "Actions", title: "Cycle Curated Theme (6 Themes)", sub: "Obsidian / Ice / Cyber-SOC / Tokyo / Arctic / Editorial", kbd: "T", run: () => toggleTheme() });
