@@ -328,11 +328,19 @@ async function main() {
       check(`${vp.label} Graph`, await client.evalJS(DOM_AUDIT_JS));
     }
 
-    // 8. Audit standalone /hub page
+    // 8. Verify `/hub` seamlessly redirects into the unified `/#hub` workspace tab + opens Fleet Node Drawer
     await client.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
     await client.send("Page.navigate", { url: `http://127.0.0.1:${appPort}/hub` });
-    await sleep(900);
-    check("Standalone /hub (1440x900)", await client.evalJS(DOM_AUDIT_JS));
+    await sleep(1100);
+    const hubAudit = await client.evalJS(DOM_AUDIT_JS);
+    if (hubAudit.activeTab !== "panel-hub") {
+      allFailures.push(`Expected /hub redirect to activate panel-hub, got ${hubAudit.activeTab}`);
+    }
+    check("Unified /hub -> /#hub Redirect (1440x900)", hubAudit);
+    await client.evalJS(`if (typeof openHubNodeDrawer === 'function') openHubNodeDrawer(0);`);
+    await sleep(250);
+    check("Unified Fleet Hub Node Drawer (1440x900)", await client.evalJS(DOM_AUDIT_JS));
+    await client.evalJS(`if (typeof closeDrawer === 'function') closeDrawer();`);
 
     if (client.consoleErrors.length) {
       allFailures.push(`Console errors (${client.consoleErrors.length}): ${client.consoleErrors.join(" | ")}`);

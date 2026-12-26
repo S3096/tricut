@@ -965,6 +965,15 @@ function switchTab(id) {
   if (id === "toolkit") renderToolkit();
   if (id === "hub") renderUnifiedHub();
   if (id === "redteam") renderRedTeam();
+  try {
+    if (window.history && typeof window.history.replaceState === "function") {
+      if (id === "graph") {
+        if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      } else if (window.location.hash !== "#" + id) {
+        window.history.replaceState(null, "", "#" + id);
+      }
+    }
+  } catch {}
   if (window.scrollY > 220) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }

@@ -31,6 +31,7 @@ type Options struct {
 	APIKey            string          // Optional X-Tricut-Hub-Key secret required on ingest/admin endpoints
 	RBACKeys          []RBACKeyConfig // Optional multi-tenant scoped RBAC keys (admin/ingestor/viewer per org/team)
 	RegressionWebhook string          // Optional HTTP webhook alerted whenever a node's score drops or new Trifecta chains appear
+	HubPageRedirect   string          // Optional redirect target for GET /hub when embedded in `tricut up` (e.g. "/#hub")
 }
 
 // ScorePoint captures one historical posture measurement for a Fleet Hub node.
@@ -670,6 +671,10 @@ func MountAPIWithOptions(mux *http.ServeMux, store *Store, opts Options) {
 	}
 
 	mux.HandleFunc("/hub", func(w http.ResponseWriter, r *http.Request) {
+		if target := strings.TrimSpace(opts.HubPageRedirect); target != "" {
+			http.Redirect(w, r, target, http.StatusFound)
+			return
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")

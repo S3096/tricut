@@ -299,8 +299,11 @@ func (u *unifiedController) mountRoutes(
 	getEvents func() []proxy.AuditEvent,
 	checkMutation func(http.ResponseWriter, *http.Request) bool,
 ) {
-	// 1. Mount full Fleet Hub API (`/hub`, `/api/hub/overview`, `/api/hub/stream`, `/api/hub/ingest/*`) on same port!
-	hub.MountAPI(mux, u.hubStore, sopts.HubAPIKey)
+	// 1. Mount full Fleet Hub API (`/api/hub/*`) on same port and route `/hub` directly into the unified `/#hub` workspace tab.
+	hub.MountAPIWithOptions(mux, u.hubStore, hub.Options{
+		APIKey:          sopts.HubAPIKey,
+		HubPageRedirect: "/#hub",
+	})
 
 	// 2. Live Compliance Matrix API
 	mux.HandleFunc("/api/compliance", func(w http.ResponseWriter, r *http.Request) {

@@ -558,7 +558,7 @@ func ServeWithContext(ctx context.Context, port int, sopts ServerOptions) error 
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
 	fmt.Printf("Tricut Unified Command Center listening on http://%s  (loopback-only + CSRF protected, Ctrl+C to stop)\n", addr)
 	fmt.Printf("  · Unified Portal : http://%s/\n", addr)
-	fmt.Printf("  · Fleet Hub API  : --push-hub http://%s  (standalone view: http://%s/hub)\n", addr, addr)
+	fmt.Printf("  · Fleet Hub API  : --push-hub http://%s  (Fleet Hub tab: http://%s/#hub)\n", addr, addr)
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           h,

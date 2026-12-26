@@ -59,8 +59,8 @@ func TestUnifiedCommandCenterAPIs(t *testing.T) {
 	}
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/hub", nil))
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "TRICUT HUB") {
-		t.Fatalf("GET /hub failed: %d", rec.Code)
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/#hub" {
+		t.Fatalf("GET /hub should redirect to /#hub in unified mode, got %d Location=%q", rec.Code, rec.Header().Get("Location"))
 	}
 
 	// 3. Target Hot-Switcher enforces CSRF and live-switches to cleanDir (score 100).

@@ -371,6 +371,38 @@ function renderUnifiedHub() {
   if (!d || !avgEl) return;
   if (badge) badge.textContent = d.total_nodes || 0;
 
+  // Enterprise Control-Plane Status Badges (ACID WAL, RBAC, Signed Policy Drift)
+  const walChip = document.getElementById("uhub-wal-chip");
+  if (walChip && d.storage) {
+    const ok = d.storage.integrity_ok !== false;
+    walChip.style.display = "inline-flex";
+    walChip.className = "chip " + (ok ? "sev-ok" : "sev-medium");
+    walChip.textContent = d.storage.mode === "acid-wal"
+      ? `ACID WAL #${d.storage.last_seq || 0}`
+      : (LANG === "zh" ? "内存演示库" : "Memory Demo");
+  }
+  const rbacChip = document.getElementById("uhub-rbac-chip");
+  if (rbacChip) {
+    rbacChip.style.display = "inline-flex";
+    rbacChip.className = "chip " + (d.rbac_enabled ? "sev-ok" : "sev-info");
+    rbacChip.textContent = d.rbac_enabled
+      ? (LANG === "zh" ? `多租户 RBAC (${d.org_scope || "*"})` : `RBAC (${d.org_scope || "*"})`)
+      : (LANG === "zh" ? "本机单人模式" : "Local Solo");
+  }
+  const driftChip = document.getElementById("uhub-drift-chip");
+  if (driftChip) {
+    if (d.policy_version > 0) {
+      driftChip.style.display = "inline-flex";
+      const dr = Number(d.drifted_nodes || 0);
+      driftChip.className = "chip " + (dr > 0 ? "sev-critical" : "sev-ok");
+      driftChip.textContent = LANG === "zh"
+        ? `已签名策略 v${d.policy_version} · ${dr} 节点漂移`
+        : `Policy v${d.policy_version} · ${dr} Drift`;
+    } else {
+      driftChip.style.display = "none";
+    }
+  }
+
   const avg = Number(d.average_score || 0);
   const circ = 270.18;
   avgEl.textContent = avg;
@@ -1254,6 +1286,18 @@ document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
 document.getElementById("lang-zh").classList.toggle("active", LANG === "zh");
 document.getElementById("lang-en").classList.toggle("active", LANG === "en");
 renderAll();
+function syncTabFromHash() {
+  const raw = String(window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
+  if (!raw) return;
+  const allowed = ["graph", "findings", "owasp", "shield", "redteam", "hub", "toolkit", "inventory", "assets", "rules"];
+  if (!allowed.includes(raw)) return;
+  const targetPanel = (raw === "assets" || raw === "rules") ? "inventory" : raw;
+  if (document.getElementById("panel-" + targetPanel)) {
+    switchTab(raw);
+  }
+}
+syncTabFromHash();
+window.addEventListener("hashchange", syncTabFromHash);
 initRuntimeShieldStream();
 initHubStream();
 loadGatewayStatus();
