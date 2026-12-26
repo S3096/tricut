@@ -2128,6 +2128,7 @@ function runScan() {
   if (!wasmReady || typeof globalThis.tricutScan !== "function") return;
   const t0 = performance.now();
   const raw = globalThis.tricutScan(JSON.stringify(files));
+  if (typeof raw !== "string" || !raw.trim()) return;
   lastMs = Math.max(0.1, performance.now() - t0).toFixed(1);
   const parsed = JSON.parse(raw);
   if (!parsed.ok) {
@@ -2479,7 +2480,7 @@ applyI18N();
   try {
     const go = new Go();
     let inst;
-    const resp = await fetch("./tricut.wasm");
+    const resp = await fetch("./tricut.wasm?v=1.1.1-rt2", { cache: "no-cache" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status} loading tricut.wasm`);
     if (WebAssembly.instantiateStreaming) {
       try {

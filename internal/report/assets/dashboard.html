@@ -6776,9 +6776,10 @@ function updateWasmStatusChip() {
   }
 }
 
-async function ensureRedTeamWasm() {
+async function ensureRedTeamWasm(forceReload) {
   if (LIVE_MODE) return true;
-  if (typeof window.tricutInspectFrame === "function" && typeof window.tricutRedTeamRun === "function") {
+  const alive = !!(window.__tricutGoInst && !window.__tricutGoInst.exited);
+  if (!forceReload && alive && typeof window.tricutInspectFrame === "function" && typeof window.tricutRedTeamRun === "function") {
     rtWasmState = "ready";
     updateWasmStatusChip();
     return true;
@@ -6790,12 +6791,20 @@ async function ensureRedTeamWasm() {
       ? "浏览器安全策略限制 file:// 直接加载 tricut.wasm。请在 HTTP 站点打开或本地运行 `tricut redteam` / `tricut up`。"
       : "Browser security blocks fetching tricut.wasm over file://. Open via HTTPS/HTTP or run `tricut redteam` / `tricut up` locally.");
   }
+  if (forceReload) {
+    window.__tricutRtWasmPromise = null;
+    window.__tricutGoInst = null;
+    try { delete window.tricutInspectFrame; delete window.tricutRedTeamRun; } catch {}
+  }
   if (window.__tricutRtWasmPromise) return window.__tricutRtWasmPromise;
   rtWasmState = "loading";
   updateWasmStatusChip();
   window.__tricutRtWasmPromise = (async () => {
-    const execUrl = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/wasm_exec.js") : "./playground/wasm_exec.js";
-    const wasmUrl = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/tricut.wasm") : "./playground/tricut.wasm";
+    const bust = encodeURIComponent(forceReload ? String(Date.now()) : ((DATA && (DATA.timestamp || DATA.tool_version)) || "1.1.1"));
+    const execBase = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/wasm_exec.js") : "./playground/wasm_exec.js";
+    const wasmBase = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/tricut.wasm") : "./playground/tricut.wasm";
+    const execUrl = `${execBase}?v=${bust}`;
+    const wasmUrl = `${wasmBase}?v=${bust}`;
     if (typeof Go === "undefined") {
       await new Promise((resolve, reject) => {
         const sc = document.createElement("script");
@@ -6806,8 +6815,9 @@ async function ensureRedTeamWasm() {
       });
     }
     const go = new Go();
+    window.__tricutGoInst = go;
     let result;
-    const resp = await fetch(wasmUrl);
+    const resp = await fetch(wasmUrl, { cache: forceReload ? "reload" : "no-cache" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${wasmUrl}`);
     if (WebAssembly.instantiateStreaming) {
       try {
@@ -6820,12 +6830,12 @@ async function ensureRedTeamWasm() {
       const bytes = await resp.arrayBuffer();
       result = await WebAssembly.instantiate(bytes, go.importObject);
     }
-    go.run(result.instance);
+    Promise.resolve(go.run(result.instance)).catch(() => {});
     const deadline = Date.now() + 8000;
-    while (typeof window.tricutInspectFrame !== "function" && Date.now() < deadline) {
+    while ((typeof window.tricutInspectFrame !== "function" || typeof window.tricutRedTeamRun !== "function") && Date.now() < deadline) {
       await new Promise(r => setTimeout(r, 25));
     }
-    if (typeof window.tricutInspectFrame !== "function") {
+    if (typeof window.tricutInspectFrame !== "function" || typeof window.tricutRedTeamRun !== "function") {
       throw new Error("tricut.wasm loaded but runtime inspection exports unavailable");
     }
     rtWasmState = "ready";
@@ -6833,11 +6843,31 @@ async function ensureRedTeamWasm() {
     return true;
   })().catch(err => {
     window.__tricutRtWasmPromise = null;
+    window.__tricutGoInst = null;
     rtWasmState = "error";
     updateWasmStatusChip();
     throw err;
   });
   return window.__tricutRtWasmPromise;
+}
+
+async function callRedTeamWasmJSON(fnName, argStr) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await ensureRedTeamWasm(attempt > 0);
+    try {
+      const fn = window[fnName];
+      if (typeof fn !== "function") throw new Error(`WASM export ${fnName} not ready`);
+      const raw = argStr === undefined ? fn() : fn(argStr);
+      if (typeof raw === "string" && raw.trim()) {
+        return JSON.parse(raw);
+      }
+      if (attempt === 0) continue;
+      throw new Error(`Go WASM ${fnName} returned empty response — please refresh page`);
+    } catch (err) {
+      if (attempt === 0) continue;
+      throw err;
+    }
+  }
 }
 
 function renderRedTeamSandboxUI() {
@@ -6945,8 +6975,7 @@ async function fireRedTeamSandbox() {
       if (!r.ok) throw new Error(await r.text());
       res = await r.json();
     } else {
-      await ensureRedTeamWasm();
-      res = JSON.parse(window.tricutInspectFrame(JSON.stringify(req)));
+      res = await callRedTeamWasmJSON("tricutInspectFrame", JSON.stringify(req));
     }
     rtLastInspectResult = res;
     renderInspectResult(res);
@@ -7076,9 +7105,7 @@ async function runLiveRedTeam() {
       if (!r.ok) { showSnackbar(await r.text()); return; }
       REDTEAM_DATA = await r.json();
     } else {
-      await ensureRedTeamWasm();
-      const raw = window.tricutRedTeamRun();
-      const parsed = JSON.parse(raw);
+      const parsed = await callRedTeamWasmJSON("tricutRedTeamRun");
       if (!parsed || parsed.ok === false || !Array.isArray(parsed.scenarios)) {
         throw new Error((parsed && parsed.error) || "Go WASM redteam execution returned invalid payload");
       }
