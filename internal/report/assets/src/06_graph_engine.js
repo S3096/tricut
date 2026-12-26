@@ -396,9 +396,41 @@ function leaveNode() {
   if (tip) tip.classList.remove("show");
 }
 
+function applyGraphTransformFast() {
+  const vp = document.getElementById("viewport");
+  if (!vp) { renderGraph(); return; }
+  vp.setAttribute("transform", `translate(${graphTX},${graphTY}) scale(${graphScale})`);
+  const zLbl = document.getElementById("zoom-lbl");
+  if (zLbl) zLbl.textContent = Math.round(graphScale * 100) + "%";
+  updateMinimapViewport();
+}
+
+function zoomGraphAt(factor, clientX, clientY) {
+  const svg = document.getElementById("graph-svg");
+  const nextScale = Math.max(0.5, Math.min(2.6, graphScale * factor));
+  if (Math.abs(nextScale - graphScale) < 1e-4) return;
+  let vbX = GRAPH_W / 2;
+  let vbY = lastGraphH / 2;
+  if (svg && typeof clientX === "number" && typeof clientY === "number") {
+    const rect = svg.getBoundingClientRect();
+    const scaleToPx = Math.min(rect.width / GRAPH_W, rect.height / lastGraphH);
+    if (scaleToPx > 0) {
+      const offX = (rect.width - GRAPH_W * scaleToPx) / 2;
+      const offY = (rect.height - lastGraphH * scaleToPx) / 2;
+      vbX = (clientX - rect.left - offX) / scaleToPx;
+      vbY = (clientY - rect.top - offY) / scaleToPx;
+    }
+  }
+  const worldX = (vbX - graphTX) / graphScale;
+  const worldY = (vbY - graphTY) / graphScale;
+  graphScale = nextScale;
+  graphTX = vbX - worldX * graphScale;
+  graphTY = vbY - worldY * graphScale;
+  applyGraphTransformFast();
+}
+
 function zoomGraph(factor) {
-  graphScale = Math.max(0.5, Math.min(2.4, graphScale * factor));
-  renderGraph();
+  zoomGraphAt(factor);
 }
 function resetView() { graphScale = 1; graphTX = 0; graphTY = 0; renderGraph(); }
 
@@ -611,18 +643,35 @@ function renderStepScrubber() {
   window.addEventListener("mousemove", e => {
     if (mmDragging) { panFromMinimap(e); return; }
     if (!dragging) return;
-    graphTX = ox + (e.clientX - sx);
-    graphTY = oy + (e.clientY - sy);
-    const vp = document.getElementById("viewport");
-    if (vp) vp.setAttribute("transform", `translate(${graphTX},${graphTY}) scale(${graphScale})`);
-    updateMinimapViewport();
+    const svg = document.getElementById("graph-svg");
+    let pxRatio = 1;
+    if (svg) {
+      const rect = svg.getBoundingClientRect();
+      const s = Math.min(rect.width / GRAPH_W, rect.height / lastGraphH);
+      if (s > 0) pxRatio = 1 / s;
+    }
+    graphTX = ox + (e.clientX - sx) * pxRatio;
+    graphTY = oy + (e.clientY - sy) * pxRatio;
+    applyGraphTransformFast();
   });
   window.addEventListener("mouseup", () => { dragging = false; mmDragging = false; });
   stage.addEventListener("wheel", e => {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
-    zoomGraph(e.deltaY < 0 ? 1.08 : 0.92);
+    const factor = e.deltaY < 0 ? 1.1 : 0.91;
+    zoomGraphAt(factor, e.clientX, e.clientY);
   }, { passive: false });
+  stage.addEventListener("dblclick", e => {
+    if (e.target.closest(".node") || e.target.closest(".graph-minimap") || e.target.closest(".graph-bottom-left")) return;
+    const atDefault = Math.abs(graphScale - 1) < 0.08 && Math.abs(graphTX) < 12 && Math.abs(graphTY) < 12;
+    if (selectedPathIdx >= 0 && atDefault) {
+      fitFocusedChain();
+      showSnackbar(T().dblFitMsg);
+    } else {
+      resetView();
+      showSnackbar(T().dblResetMsg);
+    }
+  });
 })();
 
 function populateFilterSelects() {

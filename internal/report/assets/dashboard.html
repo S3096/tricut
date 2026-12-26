@@ -1079,6 +1079,7 @@
   .kpi-ico { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
   .kpi-val { font-size: 31px; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; margin: 10px 0 4px; }
   .kpi-foot { font-size: 12px; color: var(--muted); }
+  .kpi-foot code { white-space: nowrap; }
   .g-sev-bar { display: flex; height: 7px; border-radius: 999px; overflow: hidden; background: var(--surface-container); margin-top: 10px; gap: 2px; }
   .g-sev-bar div { border-radius: 999px; transition: width 0.6s var(--ease-emphasized); }
 
@@ -1239,6 +1240,67 @@
   }
   .graph-stage:active { cursor: grabbing; }
   .graph-stage > #graph-svg { width: 100%; height: clamp(560px, 64vh, 660px); display: block; user-select: none; }
+  .graph-canvas-hint {
+    position: absolute; top: 10px; right: 12px; z-index: 5; pointer-events: none;
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    color: var(--muted); background: color-mix(in srgb, var(--surface) 86%, transparent);
+    border: 1px solid var(--outline-subtle); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    box-shadow: var(--elev-1);
+  }
+  .demo-guide-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px; padding: 10px 14px; border-radius: 16px;
+    background: var(--surface); border: 1px solid var(--outline-subtle);
+    box-shadow: var(--elev-1);
+  }
+  .demo-guide-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+    color: var(--g-blue-on-tonal); background: var(--g-blue-tonal);
+    border: 1px solid color-mix(in srgb, var(--g-blue) 35%, transparent);
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .demo-guide-steps { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex: 1; min-width: 0; }
+  .demo-step-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px 5px 6px; border-radius: 999px;
+    border: 1px solid var(--outline); background: var(--surface-container);
+    color: var(--text-2); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 160ms ease, background 160ms ease, color 160ms ease, transform 160ms ease;
+  }
+  .demo-step-btn:hover {
+    border-color: var(--g-blue); color: var(--text); transform: translateY(-1px);
+  }
+  .demo-step-num {
+    width: 19px; height: 19px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10.5px; font-weight: 800;
+    background: var(--surface); border: 1px solid var(--outline); color: var(--muted);
+    transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+  }
+  .demo-step-btn.done {
+    border-color: color-mix(in srgb, var(--g-green) 50%, transparent);
+    background: var(--g-green-tonal); color: var(--g-green-on-tonal);
+  }
+  .demo-step-btn.done .demo-step-num {
+    background: var(--g-green); border-color: var(--g-green); color: #fff;
+  }
+  .demo-step-btn.demo-step-cta {
+    border-color: color-mix(in srgb, var(--g-blue) 45%, transparent);
+    color: var(--g-blue);
+  }
+  .demo-guide-dismiss {
+    width: 26px; height: 26px; border-radius: 50%; border: 1px solid transparent;
+    background: transparent; color: var(--muted); font-size: 16px; line-height: 1;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-left: auto;
+    transition: background 140ms ease, color 140ms ease;
+  }
+  .demo-guide-dismiss:hover { background: var(--surface-container); color: var(--text); }
+  @media (max-width: 720px) {
+    .graph-canvas-hint { display: none; }
+  }
   @media (max-width: 680px) {
     .graph-stage { overflow-x: auto; min-height: 360px; max-width: 100%; }
     .graph-stage > #graph-svg { min-width: 680px; height: 370px; }
@@ -2017,6 +2079,32 @@
 
   <!-- TAB 1: Attack Graph Studio & Min-Cut Lab -->
   <section class="tab-panel active" id="panel-graph">
+    {{if .DemoMode}}
+    <div class="demo-guide-bar" id="demo-guide-bar" role="region" aria-label="Interactive Guided Demo">
+      <span class="demo-guide-badge">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6L12 2z"/></svg>
+        <span data-i18n="demoGuideTitle"></span>
+      </span>
+      <div class="demo-guide-steps">
+        <button type="button" class="demo-step-btn ripple-host" id="demo-step-1" onclick="runDemoGuideStep(1)">
+          <span class="demo-step-num" id="demo-step-num-1">1</span><span data-i18n="demoStep1"></span>
+        </button>
+        <button type="button" class="demo-step-btn ripple-host" id="demo-step-2" onclick="runDemoGuideStep(2)">
+          <span class="demo-step-num" id="demo-step-num-2">2</span><span data-i18n="demoStep2"></span>
+        </button>
+        <button type="button" class="demo-step-btn ripple-host" id="demo-step-3" onclick="runDemoGuideStep(3)">
+          <span class="demo-step-num" id="demo-step-num-3">3</span><span data-i18n="demoStep3"></span>
+        </button>
+        <button type="button" class="demo-step-btn ripple-host" id="demo-step-4" onclick="runDemoGuideStep(4)">
+          <span class="demo-step-num" id="demo-step-num-4">4</span><span data-i18n="demoStep4"></span>
+        </button>
+        <button type="button" class="demo-step-btn demo-step-cta ripple-host" id="demo-step-5" onclick="runDemoGuideStep(5)">
+          <span class="demo-step-num" id="demo-step-num-5">5</span><span data-i18n="demoStep5"></span>
+        </button>
+      </div>
+      <button type="button" class="demo-guide-dismiss" onclick="dismissDemoGuide()" aria-label="Dismiss guided tour" title="Dismiss">&times;</button>
+    </div>
+    {{end}}
     <div class="graph-layout">
       <div class="m3-card" id="graph-studio-card">
         <div class="sec-head" style="margin-bottom:10px;">
@@ -2075,6 +2163,7 @@
             <span class="mm-label" data-i18n="mapLabel">MAP</span>
             <svg id="minimap-svg" viewBox="0 0 1460 580" preserveAspectRatio="xMidYMid meet"></svg>
           </div>
+          <div class="graph-canvas-hint" data-i18n="graphCanvasHint"></div>
           <div class="graph-tooltip" id="graph-tooltip"></div>
           <svg id="graph-svg" viewBox="0 0 1460 580"></svg>
         </div>
@@ -2853,7 +2942,16 @@ const I18N = {
     exitFullscreen: "Exit",
     clearFocus: "Show All",
     tooltipRisk: (r, n) => `Risk ${r}/10 · ${n} finding(s)`,
-    graphHint: "Drag to pan · Ctrl/⌘+scroll or +/- to zoom · hover nodes to illuminate connected flows · select a chain or check Min-Cut fixes to sever attack paths.",
+    graphHint: "Drag to pan · Ctrl/⌘+scroll or +/- to zoom toward cursor · double-click canvas to fit/reset · hover nodes to illuminate connected flows · check Min-Cut fixes to sever paths.",
+    graphCanvasHint: "Drag pan · ⌘/Ctrl+Scroll zoom · Dbl-click fit",
+    dblFitMsg: "Fitted focused attack chain",
+    dblResetMsg: "Graph view reset to 100%",
+    demoGuideTitle: "30s Interactive Tour",
+    demoStep1: "Focus Chain #1",
+    demoStep2: "Simulate 2-Edit Min-Cut",
+    demoStep3: "Play 4-Step Attack",
+    demoStep4: "Fullscreen Graph (F)",
+    demoStep5: "Audit Your Config in WASM →",
     mincutHeading: "Min-Cut What-If Hardening Simulator",
     simAll: "Simulate All",
     simClear: "Reset",
@@ -3178,7 +3276,16 @@ const I18N = {
     exitFullscreen: "退出全屏",
     clearFocus: "显示全景",
     tooltipRisk: (r, n) => `风险 ${r}/10 · ${n} 条关联漏洞`,
-    graphHint: "按住画布拖拽平移 · Ctrl/⌘+滚轮或 +/- 缩放 · 悬停节点实时点亮关联路径 · 点击攻击链或勾选最小割加固项可在断边实时生成绿色 ✓ 切断盾牌。",
+    graphHint: "按住画布拖拽平移 · Ctrl/⌘+滚轮以鼠标为中心缩放 · 双击画布自适应/重置 · 悬停节点实时点亮关联路径 · 勾选最小割加固项可在断边实时生成绿色 ✓ 切断盾牌。",
+    graphCanvasHint: "拖拽平移 · ⌘/Ctrl+滚轮缩放 · 双击自适应",
+    dblFitMsg: "已自适应聚焦攻击链",
+    dblResetMsg: "攻击图视图已重置为 100%",
+    demoGuideTitle: "30 秒互动导览",
+    demoStep1: "聚焦首条致命链",
+    demoStep2: "模拟 2 步最小割斩断",
+    demoStep3: "回放 4 步攻击剧本",
+    demoStep4: "沉浸全屏攻击图 (F)",
+    demoStep5: "去 WASM 测你的配置 →",
     mincutHeading: "最小割实时加固推演器",
     simAll: "全部模拟",
     simClear: "重置",
@@ -3972,6 +4079,52 @@ function toggleAllSim(on) {
   renderMinCutSimulator();
   renderPaths();
   renderGraph();
+  if (on) markDemoGuideDone(2);
+}
+
+function markDemoGuideDone(step) {
+  const btn = document.getElementById("demo-step-" + step);
+  const num = document.getElementById("demo-step-num-" + step);
+  if (btn) btn.classList.add("done");
+  if (num) num.textContent = "✓";
+}
+
+function dismissDemoGuide() {
+  const bar = document.getElementById("demo-guide-bar");
+  if (bar) bar.style.display = "none";
+}
+
+function runDemoGuideStep(step) {
+  if (step === 1) {
+    stopTour();
+    selectPath(0);
+    if (typeof fitFocusedChain === "function") fitFocusedChain();
+    markDemoGuideDone(1);
+    showSnackbar(LANG === "zh" ? "已聚焦首条跨工具致命三连攻击链" : "Focused Chain #1 — inspect the 4-hop Lethal Trifecta path");
+  } else if (step === 2) {
+    const actions = (DATA.min_cut_plan && DATA.min_cut_plan.actions) || [];
+    const turningOn = simChecked.size < actions.length;
+    toggleAllSim(turningOn);
+    markDemoGuideDone(2);
+    const sim = computeSimulatedMetrics();
+    showSnackbar(turningOn
+      ? (LANG === "zh" ? `最小割已生效：${sim.cutCount}/${sim.totalPaths} 条链路斩断 · 评分 ${sim.baseScore} → ${sim.newScore}` : `Min-Cut simulated: ${sim.cutCount}/${sim.totalPaths} chains severed · Score ${sim.baseScore} → ${sim.newScore}`)
+      : (LANG === "zh" ? "已重置最小割推演" : "Reset Min-Cut simulation"));
+  } else if (step === 3) {
+    stopTour();
+    if (selectedPathIdx < 0) selectPath(0);
+    if (!stepTimer) toggleStepPlayback();
+    markDemoGuideDone(3);
+    showSnackbar(LANG === "zh" ? "正在自动回放 4 步攻击路径演进" : "Playing 4-step attack progression storyboard");
+  } else if (step === 4) {
+    markDemoGuideDone(4);
+    if (typeof toggleGraphFullscreen === "function") toggleGraphFullscreen();
+  } else if (step === 5) {
+    markDemoGuideDone(5);
+    const pgUrl = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/") : "./playground/";
+    if (typeof window.tricutNavigateWithFx === "function") window.tricutNavigateWithFx(pgUrl, 1);
+    else window.location.href = pgUrl;
+  }
 }
 
 function renderPaths() {
@@ -4494,9 +4647,41 @@ function leaveNode() {
   if (tip) tip.classList.remove("show");
 }
 
+function applyGraphTransformFast() {
+  const vp = document.getElementById("viewport");
+  if (!vp) { renderGraph(); return; }
+  vp.setAttribute("transform", `translate(${graphTX},${graphTY}) scale(${graphScale})`);
+  const zLbl = document.getElementById("zoom-lbl");
+  if (zLbl) zLbl.textContent = Math.round(graphScale * 100) + "%";
+  updateMinimapViewport();
+}
+
+function zoomGraphAt(factor, clientX, clientY) {
+  const svg = document.getElementById("graph-svg");
+  const nextScale = Math.max(0.5, Math.min(2.6, graphScale * factor));
+  if (Math.abs(nextScale - graphScale) < 1e-4) return;
+  let vbX = GRAPH_W / 2;
+  let vbY = lastGraphH / 2;
+  if (svg && typeof clientX === "number" && typeof clientY === "number") {
+    const rect = svg.getBoundingClientRect();
+    const scaleToPx = Math.min(rect.width / GRAPH_W, rect.height / lastGraphH);
+    if (scaleToPx > 0) {
+      const offX = (rect.width - GRAPH_W * scaleToPx) / 2;
+      const offY = (rect.height - lastGraphH * scaleToPx) / 2;
+      vbX = (clientX - rect.left - offX) / scaleToPx;
+      vbY = (clientY - rect.top - offY) / scaleToPx;
+    }
+  }
+  const worldX = (vbX - graphTX) / graphScale;
+  const worldY = (vbY - graphTY) / graphScale;
+  graphScale = nextScale;
+  graphTX = vbX - worldX * graphScale;
+  graphTY = vbY - worldY * graphScale;
+  applyGraphTransformFast();
+}
+
 function zoomGraph(factor) {
-  graphScale = Math.max(0.5, Math.min(2.4, graphScale * factor));
-  renderGraph();
+  zoomGraphAt(factor);
 }
 function resetView() { graphScale = 1; graphTX = 0; graphTY = 0; renderGraph(); }
 
@@ -4709,18 +4894,35 @@ function renderStepScrubber() {
   window.addEventListener("mousemove", e => {
     if (mmDragging) { panFromMinimap(e); return; }
     if (!dragging) return;
-    graphTX = ox + (e.clientX - sx);
-    graphTY = oy + (e.clientY - sy);
-    const vp = document.getElementById("viewport");
-    if (vp) vp.setAttribute("transform", `translate(${graphTX},${graphTY}) scale(${graphScale})`);
-    updateMinimapViewport();
+    const svg = document.getElementById("graph-svg");
+    let pxRatio = 1;
+    if (svg) {
+      const rect = svg.getBoundingClientRect();
+      const s = Math.min(rect.width / GRAPH_W, rect.height / lastGraphH);
+      if (s > 0) pxRatio = 1 / s;
+    }
+    graphTX = ox + (e.clientX - sx) * pxRatio;
+    graphTY = oy + (e.clientY - sy) * pxRatio;
+    applyGraphTransformFast();
   });
   window.addEventListener("mouseup", () => { dragging = false; mmDragging = false; });
   stage.addEventListener("wheel", e => {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
-    zoomGraph(e.deltaY < 0 ? 1.08 : 0.92);
+    const factor = e.deltaY < 0 ? 1.1 : 0.91;
+    zoomGraphAt(factor, e.clientX, e.clientY);
   }, { passive: false });
+  stage.addEventListener("dblclick", e => {
+    if (e.target.closest(".node") || e.target.closest(".graph-minimap") || e.target.closest(".graph-bottom-left")) return;
+    const atDefault = Math.abs(graphScale - 1) < 0.08 && Math.abs(graphTX) < 12 && Math.abs(graphTY) < 12;
+    if (selectedPathIdx >= 0 && atDefault) {
+      fitFocusedChain();
+      showSnackbar(T().dblFitMsg);
+    } else {
+      resetView();
+      showSnackbar(T().dblResetMsg);
+    }
+  });
 })();
 
 function populateFilterSelects() {

@@ -1035,6 +1035,54 @@ tbody tr.selected {
   background: rgba(59, 130, 246, 0.13);
   box-shadow: inset 3px 0 0 var(--accent);
 }
+tbody tr.kbd-focus {
+  background: rgba(139, 92, 246, 0.09);
+  box-shadow: inset 3px 0 0 var(--accent-2);
+}
+.repo-card.kbd-focus {
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 2px rgba(167, 139, 250, 0.25), var(--shadow-md);
+}
+.nowrap-paren { white-space: nowrap; display: inline; }
+.cmp-row-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  height: 22px; padding: 0 7px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-3);
+  font-family: var(--font-sans); font-size: 10.5px; font-weight: 700; cursor: pointer;
+  white-space: nowrap; flex-shrink: 0;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+.cmp-row-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.cmp-row-btn.pinned {
+  border-color: var(--accent); background: var(--accent-soft); color: var(--accent);
+}
+.drawer-actions {
+  display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+}
+.active-filters-bar {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 11.5px;
+}
+.af-lbl {
+  color: var(--text-3); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; font-size: 10.5px;
+}
+.af-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px 3px 10px; border-radius: 999px;
+  background: var(--accent-soft); border: 1px solid rgba(96, 165, 250, 0.34);
+  color: var(--text); font-size: 11.5px; font-weight: 600;
+}
+.af-pill strong { color: var(--accent); font-weight: 700; }
+.af-x {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 50%; border: none;
+  background: rgba(148, 163, 184, 0.18); color: var(--text-2);
+  font-size: 12px; line-height: 1; cursor: pointer; padding: 0;
+  transition: background 120ms ease, color 120ms ease;
+}
+.af-x:hover { background: var(--danger-soft); color: var(--danger); }
 td.num { text-align: right; }
 .idx-cell {
   color: var(--text-3);
@@ -1756,6 +1804,86 @@ body.route-arrived-bwd .wrap { animation: tricutArriveBwd 380ms cubic-bezier(0.1
 .toast.show { opacity: 1; transform: translate3d(-50%, 0, 0); }
 .toast-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 
+/* Floating Head-to-Head Compare Dock & Modal */
+.compare-dock {
+  position: fixed; left: 50%; bottom: 20px; z-index: 65;
+  transform: translate3d(-50%, 140%, 0); opacity: 0; pointer-events: none;
+  max-width: calc(100vw - 24px);
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+  padding: 9px 14px; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease;
+}
+.compare-dock.show { transform: translate3d(-50%, 0, 0); opacity: 1; pointer-events: auto; }
+.compare-dock-slots { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.compare-slot {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 8px 4px 10px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  font-size: 12px; font-weight: 600; color: var(--text); max-width: 230px;
+}
+.compare-slot.empty {
+  border-style: dashed; color: var(--text-3); padding-right: 10px; font-weight: 500;
+}
+.compare-slot-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compare-vs { font-size: 11px; font-weight: 800; color: var(--accent-2); letter-spacing: 0.05em; }
+
+.cmp-backdrop {
+  position: fixed; inset: 0; z-index: 215;
+  background: rgba(2, 6, 23, 0.66); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: center; padding: 20px 14px;
+  opacity: 0; pointer-events: none; transition: opacity 180ms ease;
+}
+.cmp-backdrop.open { opacity: 1; pointer-events: auto; }
+.cmp-dialog {
+  width: min(880px, 100%); max-height: 88vh; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 18px;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden; transform: translate3d(0, 12px, 0) scale(0.98);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cmp-backdrop.open .cmp-dialog { transform: translate3d(0, 0, 0) scale(1); }
+.cmp-head {
+  padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--surface-2);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.cmp-head-title { display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 800; color: var(--text); }
+.cmp-head-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cmp-body { padding: 18px 20px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+.cmp-heroes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cmp-hero-card {
+  padding: 14px 16px; border-radius: 13px; background: var(--surface-2); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.cmp-hero-name { font-size: 14.5px; font-weight: 800; color: var(--text); word-break: break-word; }
+.cmp-hero-sub { font-size: 11.5px; color: var(--text-2); margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.cmp-score-big { font-size: 24px; font-weight: 800; line-height: 1; text-align: right; }
+.cmp-table-wrap { border: 1px solid var(--border); border-radius: 13px; overflow-x: auto; }
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+.cmp-table th, .cmp-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.cmp-table tr:last-child td { border-bottom: none; }
+.cmp-table th { background: var(--surface-2); color: var(--text-2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; }
+.cmp-table td.cmp-metric-lbl { color: var(--text-2); font-weight: 600; width: 32%; }
+.cmp-table td.cmp-val { font-weight: 700; width: 34%; }
+.cmp-win { color: var(--ok); }
+.cmp-win-tag {
+  display: inline-flex; align-items: center; margin-left: 6px;
+  padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700;
+  background: var(--ok-soft); border: 1px solid var(--ok-border); color: var(--ok);
+}
+.cmp-rules-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cmp-rules-box {
+  padding: 12px 13px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.cmp-rules-box h4 { margin: 0; font-size: 11.5px; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.cmp-rules-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+@media (max-width: 720px) {
+  .cmp-heroes, .cmp-rules-grid { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 760px) {
   .nav-hide-sm { display: none; }
   .suite-pill { padding: 4px 8px; font-size: 11.2px; }
@@ -1935,6 +2063,7 @@ body.route-arrived-bwd .wrap { animation: tricutArriveBwd 380ms cubic-bezier(0.1
       <div class="chip-bar" id="quick-chips"></div>
       <div class="status-bar" role="status" aria-live="polite" id="status-bar"></div>
     </div>
+    <div class="active-filters-bar" id="active-filters-bar" style="display:none;"></div>
   </section>
 
   <!-- Data Table View -->
@@ -1985,10 +2114,16 @@ body.route-arrived-bwd .wrap { animation: tricutArriveBwd 380ms cubic-bezier(0.1
       </button>
       <span id="drawer-pos" class="mono" style="font-size:11.5px;color:var(--text-2);margin-left:4px;"></span>
     </div>
-    <button type="button" class="btn" onclick="closeDrawer()" id="btn-close-drawer">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      <span id="lbl-close">Close</span>
-    </button>
+    <div class="drawer-actions">
+      <button type="button" class="btn" id="btn-share-drawer" onclick="shareActiveRepo(this)" title="Copy direct link to this repository">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <span id="lbl-share-drawer">Share</span>
+      </button>
+      <button type="button" class="btn" onclick="closeDrawer()" id="btn-close-drawer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <span id="lbl-close">Close</span>
+      </button>
+    </div>
   </div>
   <div class="drawer-body" id="drawer-body"></div>
 </aside>
@@ -2008,6 +2143,33 @@ body.route-arrived-bwd .wrap { animation: tricutArriveBwd 380ms cubic-bezier(0.1
     </div>
   </div>
 </div>
+<!-- Floating Head-to-Head Compare Dock -->
+<div class="compare-dock" id="compare-dock" role="region" aria-label="Repository Comparison Dock"></div>
+
+<!-- Head-to-Head Compare Modal -->
+<div class="cmp-backdrop" id="cmp-backdrop" aria-hidden="true" onclick="if(event.target===this)closeCompareModal()">
+  <div class="cmp-dialog" role="dialog" aria-modal="true" aria-labelledby="cmp-modal-title">
+    <div class="cmp-head">
+      <div class="cmp-head-title" id="cmp-modal-title">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        <span id="cmp-title-txt">Head-to-Head Posture Comparison</span>
+      </div>
+      <div class="cmp-head-actions">
+        <button type="button" class="btn" onclick="swapCompare()" id="btn-cmp-swap">⇄ <span id="lbl-cmp-swap">Swap</span></button>
+        <button type="button" class="btn" onclick="shareCompareURL(this)" id="btn-cmp-share">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span id="lbl-cmp-share">Share</span>
+        </button>
+        <button type="button" class="btn" onclick="closeCompareModal()" id="btn-cmp-close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <span id="lbl-cmp-close">Close</span>
+        </button>
+      </div>
+    </div>
+    <div class="cmp-body" id="cmp-body"></div>
+  </div>
+</div>
+
 <button type="button" class="back-top-btn" id="btn-back-top" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="18 15 12 9 6 15"/></svg>
   <span id="lbl-back-top">Top</span>
@@ -2023,6 +2185,9 @@ let QUICK = "";
 let ACTIVE_REPO = "";
 let ACTIVE_TERM_TAB = "npx";
 let FILTERED_ROWS = [];
+let COMPARE_LIST = [];
+let KBD_ROW_IDX = -1;
+let _hydratingURL = false;
 
 const RULE_CATALOG = {
   "MCP-001": { sev: "HIGH", asi: "ASI04", en: "Unpinned npx -y / uvx floating MCP package", zh: "未锁定版本的 npx -y / uvx 浮动 MCP 包", fixEn: "Pin exact version/integrity hash and sign via `tricut lock --sign`.", fixZh: "锁定精确版本与哈希，并使用 `tricut lock --sign` 签名固定。" },
@@ -2321,23 +2486,31 @@ function expandRuleToken(txt) {
 function formatSignalsHTML(notes) {
   const raw = String(notes || "");
   if (!raw) return `<span style="color:var(--text-3)">—</span>`;
-  // Parse inline `...` code/rule tokens safely without raw backticks leaking into the DOM.
+  // Parse inline `...` code/rule tokens safely without raw backticks leaking into the DOM,
+  // and bind surrounding `(` + `)` onto rule pills so parentheses never orphan onto a previous line.
   let out = "";
-  const re = /`([^`]+)`/g;
+  const re = /(\(?)`([^`]+)`(\)?)/g;
   let last = 0;
   let m;
   while ((m = re.exec(raw)) !== null) {
     out += esc(raw.slice(last, m.index));
-    const tok = m[1].trim();
+    const openP = m[1] || "";
+    const tok = m[2].trim();
+    const closeP = m[3] || "";
     if (isRuleToken(tok)) {
       const ids = expandRuleToken(tok);
-      out += ids.map(id => {
+      const pills = ids.map(id => {
         const meta = RULE_CATALOG[id];
         const tip = meta ? esc(LANG === "zh" ? meta.zh : meta.en) : esc(id);
         return `<button type="button" class="${rulePillClass(id)}" title="${tip}" onclick="event.stopPropagation();filterByRule('${esc(id)}')">${esc(id)}</button>`;
       }).join(" ");
+      if (openP === "(" && closeP === ")") {
+        out += `<span class="nowrap-paren">(${pills})</span>`;
+      } else {
+        out += esc(openP) + pills + esc(closeP);
+      }
     } else {
-      out += `<code class="inline-code">${esc(tok)}</code>`;
+      out += esc(openP) + `<code class="inline-code">${esc(tok)}</code>` + esc(closeP);
     }
     last = re.lastIndex;
   }
@@ -2345,12 +2518,24 @@ function formatSignalsHTML(notes) {
   return out;
 }
 
+function scrollToLeaderboardIfNeeded() {
+  if (_hydratingURL) return;
+  const bar = document.querySelector(".toolbar-card");
+  if (!bar) return;
+  const rect = bar.getBoundingClientRect();
+  if (rect.top > window.innerHeight * 0.72) {
+    bar.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
 function filterByRule(ruleId) {
   const inp = document.getElementById("q");
-  inp.value = (inp.value.trim().toUpperCase() === ruleId.toUpperCase()) ? "" : ruleId;
+  const clearing = inp.value.trim().toUpperCase() === ruleId.toUpperCase();
+  inp.value = clearing ? "" : ruleId;
   QUICK = "";
   updateSearchClear();
   renderAll();
+  if (!clearing) scrollToLeaderboardIfNeeded();
 }
 
 function setTheme(theme) {
@@ -2410,6 +2595,7 @@ function toggleLang() {
   applyLanguage();
   renderAll();
   if (ACTIVE_REPO) renderDrawerContent(ACTIVE_REPO);
+  if (document.getElementById("cmp-backdrop")?.classList.contains("open")) renderCompareModal();
 }
 
 function applyLanguage() {
@@ -2440,6 +2626,16 @@ function applyLanguage() {
   document.getElementById("foot-left").textContent = T.footLeft;
   document.getElementById("foot-method").textContent = T.footMethod;
   document.getElementById("lbl-close").textContent = T.close;
+  const sd = document.getElementById("lbl-share-drawer");
+  if (sd) sd.textContent = LANG === "zh" ? "分享链接" : "Share";
+  const ct = document.getElementById("cmp-title-txt");
+  if (ct) ct.textContent = LANG === "zh" ? "双仓库安全态势并排对比" : "Head-to-Head Posture Comparison";
+  const cs = document.getElementById("lbl-cmp-swap");
+  if (cs) cs.textContent = LANG === "zh" ? "互换" : "Swap";
+  const csh = document.getElementById("lbl-cmp-share");
+  if (csh) csh.textContent = LANG === "zh" ? "分享对比" : "Share";
+  const ccl = document.getElementById("lbl-cmp-close");
+  if (ccl) ccl.textContent = T.close;
   const bt = document.getElementById("lbl-back-top");
   if (bt) bt.textContent = LANG === "zh" ? "顶部" : "Top";
 
@@ -2628,13 +2824,17 @@ function renderBento() {
 
 function toggleGradeFilter(g) {
   const el = document.getElementById("grade");
-  el.value = el.value === g ? "" : g;
+  const clearing = el.value === g;
+  el.value = clearing ? "" : g;
   renderAll();
+  if (!clearing) scrollToLeaderboardIfNeeded();
 }
 function toggleCatFilter(c) {
   const el = document.getElementById("cat");
-  el.value = el.value === c ? "" : c;
+  const clearing = el.value === c;
+  el.value = clearing ? "" : c;
   renderAll();
+  if (!clearing) scrollToLeaderboardIfNeeded();
 }
 function toggleQuick(k) {
   QUICK = (QUICK === k && k !== "") ? "" : k;
@@ -2789,6 +2989,9 @@ function renderRows() {
     `<span class="num">${esc(T.showing(rows.length, total))}</span>` +
     (hasActiveFilters() ? `<button type="button" class="reset-link" onclick="resetFilters()">${esc(T.reset)}</button>` : "");
 
+  renderActiveFilters();
+  if (KBD_ROW_IDX >= rows.length) KBD_ROW_IDX = rows.length - 1;
+
   if (rows.length === 0) {
     const emptyHTML = `<div class="empty-state">
       <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.7" style="color:var(--text-3)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -2814,9 +3017,11 @@ function renderRows() {
       ? `<span style="color:var(--text-3)">—</span>`
       : `<span class="tag ${r.min_cut === 1 ? "tag-mincut-1" : "tag-mincut-2"} num">${esc(T.editWord(r.min_cut))}</span>`;
     const rankSub = sort !== "stars" ? `<span class="star-rank-sub" title="Star Rank #${r.rank}">★#${r.rank}</span>` : "";
-    const selectedCls = ACTIVE_REPO === r.repo ? "selected" : "";
+    const selectedCls = (ACTIVE_REPO === r.repo ? "selected " : "") + (KBD_ROW_IDX === i ? "kbd-focus" : "");
+    const pinned = COMPARE_LIST.includes(r.repo);
+    const cmpTip = LANG === "zh" ? (pinned ? "取消对比" : "加入双仓对比 (最多 2 个)") : (pinned ? "Remove from compare" : "Pin to side-by-side compare");
 
-    return `<tr class="${selectedCls}" tabindex="0" data-repo="${esc(r.repo)}" onclick="openDrawer(this.dataset.repo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrawer(this.dataset.repo);}">
+    return `<tr class="${selectedCls.trim()}" tabindex="0" data-repo="${esc(r.repo)}" onclick="openDrawer(this.dataset.repo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrawer(this.dataset.repo);}">
       <td class="num idx-cell">${i + 1}${rankSub}</td>
       <td class="repo-cell">
         <div class="repo-top">
@@ -2824,6 +3029,7 @@ function renderRows() {
           <a class="repo-ext" href="${esc(r.url)}" target="_blank" rel="noopener" title="Open ${esc(r.repo)} on GitHub" onclick="event.stopPropagation()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           </a>
+          <button type="button" class="cmp-row-btn ${pinned ? "pinned" : ""}" title="${esc(cmpTip)}" onclick="toggleCompare('${esc(r.repo)}', event)">${pinned ? "✓ ⇄" : "⇄"}</button>
         </div>
         <div class="repo-meta">
           <span class="mono">@${esc(r.commit)}</span>
@@ -2852,9 +3058,10 @@ function renderRows() {
   if (VIEW === "cards") {
     document.getElementById("cards-section").innerHTML = rows.map((r, idx) => {
       const parts = r.repo.split("/");
-      const selectedCls = ACTIVE_REPO === r.repo ? "selected" : "";
+      const selectedCls = (ACTIVE_REPO === r.repo ? "selected " : "") + (KBD_ROW_IDX === idx ? "kbd-focus" : "");
+      const pinned = COMPARE_LIST.includes(r.repo);
       const delay = Math.min(idx, 12) * 24;
-      return `<article class="repo-card ${selectedCls}" style="--stagger:${delay}ms" tabindex="0" data-repo="${esc(r.repo)}" onclick="openDrawer(this.dataset.repo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrawer(this.dataset.repo);}">
+      return `<article class="repo-card ${selectedCls.trim()}" style="--stagger:${delay}ms" tabindex="0" data-repo="${esc(r.repo)}" onclick="openDrawer(this.dataset.repo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrawer(this.dataset.repo);}">
         <div class="rc-head">
           <div style="min-width:0;">
             <div style="font-size:14.5px;line-height:1.3;word-break:break-word;">
@@ -2877,7 +3084,10 @@ function renderRows() {
         <div class="rc-notes">${formatSignalsHTML(r.notes)}</div>
         <div class="rc-foot num">
           <span>${fmtNum(r.assets)} ${esc(T.th.assets)} · ${fmtNum(r.wall_ms)} ms</span>
-          <span style="color:var(--accent);font-weight:600;">${LANG === "zh" ? "查看详情 →" : "Inspect →"}</span>
+          <span style="display:inline-flex;align-items:center;gap:8px;">
+            <button type="button" class="cmp-row-btn ${pinned ? "pinned" : ""}" onclick="toggleCompare('${esc(r.repo)}', event)">${pinned ? (LANG === "zh" ? "✓ 已对比" : "✓ Pinned") : (LANG === "zh" ? "⇄ 对比" : "⇄ Compare")}</button>
+            <span style="color:var(--accent);font-weight:600;">${LANG === "zh" ? "查看详情 →" : "Inspect →"}</span>
+          </span>
         </div>
       </article>`;
     }).join("");
@@ -2899,6 +3109,7 @@ function openDrawer(repoName) {
   document.getElementById("drawer-backdrop").setAttribute("aria-hidden", "false");
   document.getElementById("drawer-panel").classList.add("open");
   document.getElementById("drawer-panel").setAttribute("aria-hidden", "false");
+  syncURLState();
   renderRows();
 }
 
@@ -2908,6 +3119,7 @@ function closeDrawer() {
   document.getElementById("drawer-backdrop").setAttribute("aria-hidden", "true");
   document.getElementById("drawer-panel").classList.remove("open");
   document.getElementById("drawer-panel").setAttribute("aria-hidden", "true");
+  syncURLState();
   renderRows();
 }
 
@@ -3003,6 +3215,9 @@ function renderDrawerContent(repoName) {
           <a class="tag" href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">
             ${esc(D.viewGh)} ↗
           </a>
+          <button type="button" class="cmp-row-btn ${COMPARE_LIST.includes(r.repo) ? "pinned" : ""}" onclick="toggleCompare('${esc(r.repo)}', event)">
+            ${COMPARE_LIST.includes(r.repo) ? (LANG === "zh" ? "✓ 已加入对比" : "✓ In Compare") : (LANG === "zh" ? "⇄ 加入双仓对比" : "⇄ Compare")}
+          </button>
         </div>
       </div>
 
@@ -3139,14 +3354,14 @@ function showToast(msg) {
   window.__radarToastT = setTimeout(() => el.classList.remove("show"), 2200);
 }
 
-function copyText(text, btn) {
+function copyText(text, btn, customToast) {
   const T = I18N[LANG];
   const done = () => {
+    showToast(customToast || (LANG === "zh" ? "命令已复制到剪贴板" : "Command copied to clipboard"));
     if (!btn) return;
     const sp = btn.querySelector("span");
     const prev = sp ? sp.textContent : "";
     if (sp) sp.textContent = T.copied;
-    showToast(LANG === "zh" ? "命令已复制到剪贴板" : "Command copied to clipboard");
     btn.style.borderColor = "#34d399";
     btn.style.color = "#34d399";
     setTimeout(() => {
@@ -3194,27 +3409,329 @@ function exportCSV() {
   showToast(LANG === "zh" ? `已导出 ${FILTERED_ROWS.length} 条记录 CSV` : `Exported ${FILTERED_ROWS.length} repos to CSV`);
 }
 
+function syncURLState() {
+  if (_hydratingURL) return;
+  try {
+    const p = new URLSearchParams();
+    const q = (document.getElementById("q").value || "").trim();
+    const cat = document.getElementById("cat").value;
+    const grade = document.getElementById("grade").value;
+    const sort = document.getElementById("sort").value;
+    if (q) p.set("q", q);
+    if (cat) p.set("cat", cat);
+    if (grade) p.set("grade", grade);
+    if (QUICK) p.set("quick", QUICK);
+    if (sort && sort !== "stars") p.set("sort", sort);
+    if (ACTIVE_REPO) p.set("repo", ACTIVE_REPO);
+    if (COMPARE_LIST.length) p.set("cmp", COMPARE_LIST.join(","));
+    const qs = p.toString();
+    const target = qs ? `?${qs}` : window.location.pathname;
+    history.replaceState(null, "", target);
+  } catch {}
+}
+
+function hydrateFromURL() {
+  _hydratingURL = true;
+  let openRepo = "";
+  let openCmp = false;
+  try {
+    const p = new URLSearchParams(window.location.search);
+    const repos = RADAR.repos || [];
+    const byName = new Set(repos.map(r => r.repo));
+    const q = p.get("q");
+    if (q) { document.getElementById("q").value = q; updateSearchClear(); }
+    const cat = p.get("cat");
+    if (cat) document.getElementById("cat").value = cat;
+    const grade = p.get("grade");
+    if (grade) document.getElementById("grade").value = grade;
+    const quick = p.get("quick");
+    if (quick) QUICK = quick;
+    const sort = p.get("sort");
+    if (sort) document.getElementById("sort").value = sort;
+    const cmp = p.get("cmp");
+    if (cmp) {
+      COMPARE_LIST = cmp.split(",").map(s => s.trim()).filter(s => byName.has(s)).slice(0, 2);
+      if (COMPARE_LIST.length === 2 && p.get("compare") === "1") openCmp = true;
+    }
+    const repo = p.get("repo");
+    if (repo && byName.has(repo)) openRepo = repo;
+  } catch {}
+  _hydratingURL = false;
+  return { openRepo, openCmp };
+}
+
+function shareActiveRepo(btn) {
+  syncURLState();
+  copyText(window.location.href, btn, LANG === "zh" ? "直达仓库链接已复制" : "Direct repository link copied");
+}
+
+function shareCurrentView() {
+  syncURLState();
+  copyText(window.location.href, null, LANG === "zh" ? "当前筛选视图链接已复制" : "Current filtered view URL copied");
+}
+
+function shareCompareURL(btn) {
+  try {
+    const p = new URLSearchParams(window.location.search);
+    if (COMPARE_LIST.length) p.set("cmp", COMPARE_LIST.join(","));
+    p.set("compare", "1");
+    const u = new URL(window.location.href);
+    u.search = p.toString();
+    copyText(u.toString(), btn, LANG === "zh" ? "双仓对比直达链接已复制" : "Comparison link copied");
+  } catch {
+    copyText(window.location.href, btn, LANG === "zh" ? "链接已复制" : "Link copied");
+  }
+}
+
+function renderActiveFilters() {
+  const bar = document.getElementById("active-filters-bar");
+  if (!bar) return;
+  const T = I18N[LANG];
+  const pills = [];
+  const q = (document.getElementById("q").value || "").trim();
+  const cat = document.getElementById("cat").value;
+  const grade = document.getElementById("grade").value;
+  if (q) pills.push({ lbl: LANG === "zh" ? "搜索" : "Query", val: q, clear: "clearSearch()" });
+  if (cat) pills.push({ lbl: LANG === "zh" ? "生态" : "Ecosystem", val: catLabel(cat), clear: "toggleCatFilter('" + esc(cat) + "')" });
+  if (grade) pills.push({ lbl: LANG === "zh" ? "等级" : "Grade", val: grade, clear: "toggleGradeFilter('" + esc(grade) + "')" });
+  if (QUICK) {
+    const found = T.chips.find(([k]) => k === QUICK);
+    pills.push({ lbl: LANG === "zh" ? "预设" : "Preset", val: found ? found[1] : QUICK, clear: "toggleQuick('')" });
+  }
+  if (!pills.length) {
+    bar.style.display = "none";
+    bar.innerHTML = "";
+    return;
+  }
+  bar.style.display = "flex";
+  bar.innerHTML = `<span class="af-lbl">${LANG === "zh" ? "已激活筛选" : "Active Filters"}:</span>` +
+    pills.map(p => `<span class="af-pill"><span>${esc(p.lbl)}:</span><strong>${esc(p.val)}</strong><button type="button" class="af-x" aria-label="Remove filter" onclick="${p.clear}">&times;</button></span>`).join("") +
+    `<button type="button" class="reset-link" style="margin-left:auto;" onclick="resetFilters()">${esc(T.reset)}</button>`;
+}
+
+function toggleCompare(repoName, ev) {
+  if (ev) ev.stopPropagation();
+  const idx = COMPARE_LIST.indexOf(repoName);
+  if (idx >= 0) {
+    COMPARE_LIST.splice(idx, 1);
+    showToast(LANG === "zh" ? `已移除对比：${repoName}` : `Removed from compare: ${repoName}`);
+  } else {
+    if (COMPARE_LIST.length >= 2) {
+      COMPARE_LIST = [COMPARE_LIST[1], repoName];
+    } else {
+      COMPARE_LIST.push(repoName);
+    }
+    showToast(COMPARE_LIST.length === 2
+      ? (LANG === "zh" ? "已选定 2 个仓库 — 点击底部按钮立即对比" : "2 repos pinned — click Compare Now below")
+      : (LANG === "zh" ? `已固定 ${repoName}，再选 1 个即可并排对比` : `Pinned ${repoName} — pick 1 more to compare`));
+  }
+  syncURLState();
+  renderCompareDock();
+  renderRows();
+  if (ACTIVE_REPO) renderDrawerContent(ACTIVE_REPO);
+}
+
+function clearCompare() {
+  COMPARE_LIST = [];
+  closeCompareModal();
+  syncURLState();
+  renderCompareDock();
+  renderRows();
+  if (ACTIVE_REPO) renderDrawerContent(ACTIVE_REPO);
+}
+
+function swapCompare() {
+  if (COMPARE_LIST.length === 2) {
+    COMPARE_LIST = [COMPARE_LIST[1], COMPARE_LIST[0]];
+    syncURLState();
+    renderCompareDock();
+    renderCompareModal();
+  }
+}
+
+function renderCompareDock() {
+  const dock = document.getElementById("compare-dock");
+  if (!dock) return;
+  if (!COMPARE_LIST.length) {
+    dock.classList.remove("show");
+    dock.innerHTML = "";
+    return;
+  }
+  const byName = new Map((RADAR.repos || []).map(r => [r.repo, r]));
+  const slotHTML = (name) => {
+    if (!name) {
+      return `<span class="compare-slot empty">${LANG === "zh" ? "+ 再选 1 个仓库" : "+ Pick 1 more repo"}</span>`;
+    }
+    const r = byName.get(name);
+    const g = r ? `<span class="grade-sq g-${esc(r.grade)}" style="width:18px;height:18px;font-size:10px;">${esc(r.grade)}</span>` : "";
+    return `<span class="compare-slot">${g}<span class="compare-slot-name" title="${esc(name)}">${esc(name)}</span><button type="button" class="af-x" aria-label="Remove ${esc(name)}" onclick="toggleCompare('${esc(name)}', event)">&times;</button></span>`;
+  };
+  const ready = COMPARE_LIST.length === 2;
+  dock.innerHTML = `
+    <div class="compare-dock-slots">
+      ${slotHTML(COMPARE_LIST[0])}
+      <span class="compare-vs">VS</span>
+      ${slotHTML(COMPARE_LIST[1])}
+    </div>
+    <button type="button" class="btn ${ready ? "btn-primary" : ""}" ${ready ? "" : "disabled style=\"opacity:.5;cursor:not-allowed;\""} onclick="openCompareModal()">
+      ⇄ ${LANG === "zh" ? "立即并排对比" : "Compare Now"}
+    </button>
+    <button type="button" class="btn" onclick="clearCompare()">${LANG === "zh" ? "清空" : "Clear"}</button>
+  `;
+  dock.classList.add("show");
+}
+
+function openCompareModal() {
+  if (COMPARE_LIST.length < 2) return;
+  renderCompareModal();
+  const bd = document.getElementById("cmp-backdrop");
+  if (!bd) return;
+  bd.classList.add("open");
+  bd.setAttribute("aria-hidden", "false");
+}
+
+function closeCompareModal() {
+  const bd = document.getElementById("cmp-backdrop");
+  if (!bd) return;
+  bd.classList.remove("open");
+  bd.setAttribute("aria-hidden", "true");
+}
+
+function renderCompareModal() {
+  const body = document.getElementById("cmp-body");
+  if (!body || COMPARE_LIST.length < 2) return;
+  const repos = RADAR.repos || [];
+  const a = repos.find(x => x.repo === COMPARE_LIST[0]);
+  const b = repos.find(x => x.repo === COMPARE_LIST[1]);
+  if (!a || !b) return;
+  const T = I18N[LANG];
+  const winTag = `<span class="cmp-win-tag">✓ ${LANG === "zh" ? "更优" : "Better"}</span>`;
+
+  const row = (lbl, av, bv, aWins, bWins) => `
+    <tr>
+      <td class="cmp-metric-lbl">${esc(lbl)}</td>
+      <td class="cmp-val num ${aWins ? "cmp-win" : ""}">${av}${aWins ? winTag : ""}</td>
+      <td class="cmp-val num ${bWins ? "cmp-win" : ""}">${bv}${bWins ? winTag : ""}</td>
+    </tr>`;
+
+  const rulesA = new Set(a.rules || []);
+  const rulesB = new Set(b.rules || []);
+  const shared = [...rulesA].filter(x => rulesB.has(x));
+  const onlyA = [...rulesA].filter(x => !rulesB.has(x));
+  const onlyB = [...rulesB].filter(x => !rulesA.has(x));
+  const pillsHTML = (arr) => arr.length
+    ? arr.map(id => `<button type="button" class="${rulePillClass(id)}" onclick="filterByRule('${esc(id)}');closeCompareModal();">${esc(id)}</button>`).join("")
+    : `<span style="font-size:12px;color:var(--text-3);">${LANG === "zh" ? "无" : "None"}</span>`;
+
+  const heroCard = (r) => `
+    <div class="cmp-hero-card">
+      <div style="min-width:0;">
+        <div class="cmp-hero-name">${esc(r.repo)}</div>
+        <div class="cmp-hero-sub">
+          <span class="tag">${esc(catLabel(r.category))}</span>
+          <span class="mono">@${esc(r.commit)}</span>
+          ${r.trifecta_only ? `<span class="tag tag-arch">0-CVE Trifecta</span>` : ""}
+        </div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;">
+        <div class="cmp-score-big num" style="color:${scoreColor(r.score)}">${r.score}<span style="font-size:12px;color:var(--text-3);font-weight:600;">/100</span></div>
+        <span class="grade-pill g-${esc(r.grade)}" style="margin-top:6px;">${esc(T.gradeWord(r.grade))}</span>
+      </div>
+    </div>`;
+
+  body.innerHTML = `
+    <div class="cmp-heroes">${heroCard(a)}${heroCard(b)}</div>
+    <div class="cmp-table-wrap">
+      <table class="cmp-table">
+        <thead>
+          <tr>
+            <th>${LANG === "zh" ? "对比维度" : "Metric"}</th>
+            <th>${esc(a.repo)}</th>
+            <th>${esc(b.repo)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${row(T.th.score, `${a.score} / 100 (${a.grade})`, `${b.score} / 100 (${b.grade})`, a.score > b.score, b.score > a.score)}
+          ${row(T.th.findings, fmtNum(a.findings), fmtNum(b.findings), a.findings < b.findings, b.findings < a.findings)}
+          ${row(T.th.chains, fmtNum(a.trifecta_chains), fmtNum(b.trifecta_chains), a.trifecta_chains < b.trifecta_chains, b.trifecta_chains < a.trifecta_chains)}
+          ${row(T.th.mincut, a.min_cut ? T.editWord(a.min_cut) : "0", b.min_cut ? T.editWord(b.min_cut) : "0", a.min_cut < b.min_cut, b.min_cut < a.min_cut)}
+          ${row(T.th.assets, fmtNum(a.assets), fmtNum(b.assets), false, false)}
+          ${row(T.th.stars, `${fmtNum(a.stars)} ★ (#${a.rank})`, `${fmtNum(b.stars)} ★ (#${b.rank})`, false, false)}
+          ${row(T.th.wall, `${fmtNum(a.wall_ms)} ms`, `${fmtNum(b.wall_ms)} ms`, a.wall_ms < b.wall_ms, b.wall_ms < a.wall_ms)}
+        </tbody>
+      </table>
+    </div>
+    <div class="cmp-rules-grid">
+      <div class="cmp-rules-box">
+        <h4>${LANG === "zh" ? `仅 ${a.repo.split("/")[1]} 触发 (${onlyA.length})` : `Only in ${a.repo.split("/")[1]} (${onlyA.length})`}</h4>
+        <div class="cmp-rules-pills">${pillsHTML(onlyA)}</div>
+      </div>
+      <div class="cmp-rules-box">
+        <h4>${LANG === "zh" ? `共同触发规则 (${shared.length})` : `Shared Rules (${shared.length})`}</h4>
+        <div class="cmp-rules-pills">${pillsHTML(shared)}</div>
+      </div>
+      <div class="cmp-rules-box">
+        <h4>${LANG === "zh" ? `仅 ${b.repo.split("/")[1]} 触发 (${onlyB.length})` : `Only in ${b.repo.split("/")[1]} (${onlyB.length})`}</h4>
+        <div class="cmp-rules-pills">${pillsHTML(onlyB)}</div>
+      </div>
+    </div>
+  `;
+}
+
+function moveKbdRow(delta) {
+  if (!FILTERED_ROWS.length) return;
+  if (KBD_ROW_IDX < 0) KBD_ROW_IDX = delta > 0 ? 0 : FILTERED_ROWS.length - 1;
+  else KBD_ROW_IDX = Math.max(0, Math.min(FILTERED_ROWS.length - 1, KBD_ROW_IDX + delta));
+  renderRows();
+  const sel = VIEW === "cards"
+    ? document.querySelector("#cards-section .repo-card.kbd-focus")
+    : document.querySelector("#tbody tr.kbd-focus");
+  if (sel) sel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
 function renderAll() {
   renderKPIs();
   renderBento();
   renderChips();
   renderRows();
+  renderCompareDock();
+  syncURLState();
 }
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && ACTIVE_REPO) {
-    closeDrawer();
+  const cmdkOpen = document.getElementById("cmdk-backdrop")?.classList.contains("open");
+  if (cmdkOpen) return;
+  const cmpOpen = document.getElementById("cmp-backdrop")?.classList.contains("open");
+  if (e.key === "Escape") {
+    if (cmpOpen) { closeCompareModal(); return; }
+    if (ACTIVE_REPO) { closeDrawer(); return; }
+    if (KBD_ROW_IDX >= 0) { KBD_ROW_IDX = -1; renderRows(); return; }
     return;
   }
   const tag = (document.activeElement && document.activeElement.tagName) || "";
-  if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "/") {
     e.preventDefault();
     document.getElementById("q").focus();
     return;
   }
-  if (ACTIVE_REPO && tag !== "INPUT" && tag !== "SELECT") {
-    if (e.key === "ArrowLeft") { e.preventDefault(); stepDrawer(-1); }
-    if (e.key === "ArrowRight") { e.preventDefault(); stepDrawer(1); }
+  if (ACTIVE_REPO) {
+    if (e.key === "ArrowLeft") { e.preventDefault(); stepDrawer(-1); return; }
+    if (e.key === "ArrowRight") { e.preventDefault(); stepDrawer(1); return; }
+    if (e.key.toLowerCase() === "c") { e.preventDefault(); toggleCompare(ACTIVE_REPO); return; }
+    return;
+  }
+  if (cmpOpen) return;
+  if (e.key === "j") { e.preventDefault(); moveKbdRow(1); return; }
+  if (e.key === "k") { e.preventDefault(); moveKbdRow(-1); return; }
+  if (e.key === "Enter" && KBD_ROW_IDX >= 0 && FILTERED_ROWS[KBD_ROW_IDX] && tag !== "BUTTON" && tag !== "A" && tag !== "TR" && tag !== "ARTICLE") {
+    e.preventDefault();
+    openDrawer(FILTERED_ROWS[KBD_ROW_IDX].repo);
+    return;
+  }
+  if (e.key.toLowerCase() === "c") {
+    if (COMPARE_LIST.length === 2) { e.preventDefault(); openCompareModal(); return; }
+    if (KBD_ROW_IDX >= 0 && FILTERED_ROWS[KBD_ROW_IDX]) { e.preventDefault(); toggleCompare(FILTERED_ROWS[KBD_ROW_IDX].repo); return; }
   }
 });
 
@@ -3300,8 +3817,12 @@ function buildCmdKItems() {
     { grp: LANG === "zh" ? "快捷操作" : "Actions", title: LANG === "zh" ? "切换 表格 / 卡片视图" : "Toggle Table / Cards View", sub: VIEW === "table" ? "Cards" : "Table", kbd: "VIEW", run: () => setView(VIEW === "table" ? "cards" : "table", true) },
     { grp: LANG === "zh" ? "快捷操作" : "Actions", title: LANG === "zh" ? "切换深色 / 浅色主题" : "Toggle Dark / Light Theme", sub: document.documentElement.getAttribute("data-theme") || "dark", kbd: "THEME", run: () => toggleTheme() },
     { grp: LANG === "zh" ? "快捷操作" : "Actions", title: LANG === "zh" ? "切换 English / 中文" : "Switch Language (EN / 中文)", sub: LANG.toUpperCase(), kbd: "LANG", run: () => toggleLang() },
-    { grp: LANG === "zh" ? "快捷操作" : "Actions", title: LANG === "zh" ? "导出当前筛选结果为 CSV" : "Export Filtered Leaderboard to CSV", sub: `${FILTERED_ROWS.length} repos`, kbd: "CSV", run: () => exportCSV() }
+    { grp: LANG === "zh" ? "快捷操作" : "Actions", title: LANG === "zh" ? "导出当前筛选结果为 CSV" : "Export Filtered Leaderboard to CSV", sub: `${FILTERED_ROWS.length} repos`, kbd: "CSV", run: () => exportCSV() },
+    { grp: LANG === "zh" ? "快捷操作" : "Actions", title: LANG === "zh" ? "复制当前视图分享链接" : "Copy Shareable View URL", sub: LANG === "zh" ? "含当前筛选与对比状态" : "Preserves active filters & selection", kbd: "LINK", run: () => shareCurrentView() }
   ];
+  if (COMPARE_LIST.length === 2) {
+    out.unshift({ grp: LANG === "zh" ? "快捷操作" : "Actions", title: LANG === "zh" ? `立即对比 ${COMPARE_LIST[0].split("/")[1]} vs ${COMPARE_LIST[1].split("/")[1]}` : `Compare ${COMPARE_LIST[0].split("/")[1]} vs ${COMPARE_LIST[1].split("/")[1]}`, sub: `${COMPARE_LIST[0]} ⇄ ${COMPARE_LIST[1]}`, kbd: "C", run: () => openCompareModal() });
+  }
   T.chips.slice(1).forEach(([k, lbl]) => {
     out.push({ grp: LANG === "zh" ? "快捷筛选" : "Quick Filters", title: lbl, sub: LANG === "zh" ? "一键筛选榜单" : "Filter leaderboard preset", kbd: "FILTER", run: () => { toggleQuick(k); showToast(lbl); } });
   });
@@ -3392,7 +3913,10 @@ document.addEventListener("keydown", (e) => {
   const topLbl = document.getElementById("lbl-back-top");
   if (topLbl) topLbl.textContent = LANG === "zh" ? "顶部" : "Top";
   setView(VIEW === "cards" ? "cards" : "table");
+  const { openRepo, openCmp } = hydrateFromURL();
   renderAll();
+  if (openRepo) openDrawer(openRepo);
+  else if (openCmp) openCompareModal();
 })();
 </script>
 </body>

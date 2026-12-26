@@ -288,7 +288,16 @@ const I18N = {
     exitFullscreen: "Exit",
     clearFocus: "Show All",
     tooltipRisk: (r, n) => `Risk ${r}/10 · ${n} finding(s)`,
-    graphHint: "Drag to pan · Ctrl/⌘+scroll or +/- to zoom · hover nodes to illuminate connected flows · select a chain or check Min-Cut fixes to sever attack paths.",
+    graphHint: "Drag to pan · Ctrl/⌘+scroll or +/- to zoom toward cursor · double-click canvas to fit/reset · hover nodes to illuminate connected flows · check Min-Cut fixes to sever paths.",
+    graphCanvasHint: "Drag pan · ⌘/Ctrl+Scroll zoom · Dbl-click fit",
+    dblFitMsg: "Fitted focused attack chain",
+    dblResetMsg: "Graph view reset to 100%",
+    demoGuideTitle: "30s Interactive Tour",
+    demoStep1: "Focus Chain #1",
+    demoStep2: "Simulate 2-Edit Min-Cut",
+    demoStep3: "Play 4-Step Attack",
+    demoStep4: "Fullscreen Graph (F)",
+    demoStep5: "Audit Your Config in WASM →",
     mincutHeading: "Min-Cut What-If Hardening Simulator",
     simAll: "Simulate All",
     simClear: "Reset",
@@ -613,7 +622,16 @@ const I18N = {
     exitFullscreen: "退出全屏",
     clearFocus: "显示全景",
     tooltipRisk: (r, n) => `风险 ${r}/10 · ${n} 条关联漏洞`,
-    graphHint: "按住画布拖拽平移 · Ctrl/⌘+滚轮或 +/- 缩放 · 悬停节点实时点亮关联路径 · 点击攻击链或勾选最小割加固项可在断边实时生成绿色 ✓ 切断盾牌。",
+    graphHint: "按住画布拖拽平移 · Ctrl/⌘+滚轮以鼠标为中心缩放 · 双击画布自适应/重置 · 悬停节点实时点亮关联路径 · 勾选最小割加固项可在断边实时生成绿色 ✓ 切断盾牌。",
+    graphCanvasHint: "拖拽平移 · ⌘/Ctrl+滚轮缩放 · 双击自适应",
+    dblFitMsg: "已自适应聚焦攻击链",
+    dblResetMsg: "攻击图视图已重置为 100%",
+    demoGuideTitle: "30 秒互动导览",
+    demoStep1: "聚焦首条致命链",
+    demoStep2: "模拟 2 步最小割斩断",
+    demoStep3: "回放 4 步攻击剧本",
+    demoStep4: "沉浸全屏攻击图 (F)",
+    demoStep5: "去 WASM 测你的配置 →",
     mincutHeading: "最小割实时加固推演器",
     simAll: "全部模拟",
     simClear: "重置",
@@ -1407,6 +1425,52 @@ function toggleAllSim(on) {
   renderMinCutSimulator();
   renderPaths();
   renderGraph();
+  if (on) markDemoGuideDone(2);
+}
+
+function markDemoGuideDone(step) {
+  const btn = document.getElementById("demo-step-" + step);
+  const num = document.getElementById("demo-step-num-" + step);
+  if (btn) btn.classList.add("done");
+  if (num) num.textContent = "✓";
+}
+
+function dismissDemoGuide() {
+  const bar = document.getElementById("demo-guide-bar");
+  if (bar) bar.style.display = "none";
+}
+
+function runDemoGuideStep(step) {
+  if (step === 1) {
+    stopTour();
+    selectPath(0);
+    if (typeof fitFocusedChain === "function") fitFocusedChain();
+    markDemoGuideDone(1);
+    showSnackbar(LANG === "zh" ? "已聚焦首条跨工具致命三连攻击链" : "Focused Chain #1 — inspect the 4-hop Lethal Trifecta path");
+  } else if (step === 2) {
+    const actions = (DATA.min_cut_plan && DATA.min_cut_plan.actions) || [];
+    const turningOn = simChecked.size < actions.length;
+    toggleAllSim(turningOn);
+    markDemoGuideDone(2);
+    const sim = computeSimulatedMetrics();
+    showSnackbar(turningOn
+      ? (LANG === "zh" ? `最小割已生效：${sim.cutCount}/${sim.totalPaths} 条链路斩断 · 评分 ${sim.baseScore} → ${sim.newScore}` : `Min-Cut simulated: ${sim.cutCount}/${sim.totalPaths} chains severed · Score ${sim.baseScore} → ${sim.newScore}`)
+      : (LANG === "zh" ? "已重置最小割推演" : "Reset Min-Cut simulation"));
+  } else if (step === 3) {
+    stopTour();
+    if (selectedPathIdx < 0) selectPath(0);
+    if (!stepTimer) toggleStepPlayback();
+    markDemoGuideDone(3);
+    showSnackbar(LANG === "zh" ? "正在自动回放 4 步攻击路径演进" : "Playing 4-step attack progression storyboard");
+  } else if (step === 4) {
+    markDemoGuideDone(4);
+    if (typeof toggleGraphFullscreen === "function") toggleGraphFullscreen();
+  } else if (step === 5) {
+    markDemoGuideDone(5);
+    const pgUrl = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/") : "./playground/";
+    if (typeof window.tricutNavigateWithFx === "function") window.tricutNavigateWithFx(pgUrl, 1);
+    else window.location.href = pgUrl;
+  }
 }
 
 function renderPaths() {

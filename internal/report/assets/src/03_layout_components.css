@@ -644,6 +644,7 @@
   .kpi-ico { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
   .kpi-val { font-size: 31px; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; margin: 10px 0 4px; }
   .kpi-foot { font-size: 12px; color: var(--muted); }
+  .kpi-foot code { white-space: nowrap; }
   .g-sev-bar { display: flex; height: 7px; border-radius: 999px; overflow: hidden; background: var(--surface-container); margin-top: 10px; gap: 2px; }
   .g-sev-bar div { border-radius: 999px; transition: width 0.6s var(--ease-emphasized); }
 
@@ -804,6 +805,67 @@
   }
   .graph-stage:active { cursor: grabbing; }
   .graph-stage > #graph-svg { width: 100%; height: clamp(560px, 64vh, 660px); display: block; user-select: none; }
+  .graph-canvas-hint {
+    position: absolute; top: 10px; right: 12px; z-index: 5; pointer-events: none;
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    color: var(--muted); background: color-mix(in srgb, var(--surface) 86%, transparent);
+    border: 1px solid var(--outline-subtle); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    box-shadow: var(--elev-1);
+  }
+  .demo-guide-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px; padding: 10px 14px; border-radius: 16px;
+    background: var(--surface); border: 1px solid var(--outline-subtle);
+    box-shadow: var(--elev-1);
+  }
+  .demo-guide-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+    color: var(--g-blue-on-tonal); background: var(--g-blue-tonal);
+    border: 1px solid color-mix(in srgb, var(--g-blue) 35%, transparent);
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .demo-guide-steps { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex: 1; min-width: 0; }
+  .demo-step-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px 5px 6px; border-radius: 999px;
+    border: 1px solid var(--outline); background: var(--surface-container);
+    color: var(--text-2); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 160ms ease, background 160ms ease, color 160ms ease, transform 160ms ease;
+  }
+  .demo-step-btn:hover {
+    border-color: var(--g-blue); color: var(--text); transform: translateY(-1px);
+  }
+  .demo-step-num {
+    width: 19px; height: 19px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10.5px; font-weight: 800;
+    background: var(--surface); border: 1px solid var(--outline); color: var(--muted);
+    transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+  }
+  .demo-step-btn.done {
+    border-color: color-mix(in srgb, var(--g-green) 50%, transparent);
+    background: var(--g-green-tonal); color: var(--g-green-on-tonal);
+  }
+  .demo-step-btn.done .demo-step-num {
+    background: var(--g-green); border-color: var(--g-green); color: #fff;
+  }
+  .demo-step-btn.demo-step-cta {
+    border-color: color-mix(in srgb, var(--g-blue) 45%, transparent);
+    color: var(--g-blue);
+  }
+  .demo-guide-dismiss {
+    width: 26px; height: 26px; border-radius: 50%; border: 1px solid transparent;
+    background: transparent; color: var(--muted); font-size: 16px; line-height: 1;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-left: auto;
+    transition: background 140ms ease, color 140ms ease;
+  }
+  .demo-guide-dismiss:hover { background: var(--surface-container); color: var(--text); }
+  @media (max-width: 720px) {
+    .graph-canvas-hint { display: none; }
+  }
   @media (max-width: 680px) {
     .graph-stage { overflow-x: auto; min-height: 360px; max-width: 100%; }
     .graph-stage > #graph-svg { min-width: 680px; height: 370px; }

@@ -238,6 +238,32 @@
 
   <!-- TAB 1: Attack Graph Studio & Min-Cut Lab -->
   <section class="tab-panel active" id="panel-graph">
+    {{if .DemoMode}}
+    <div class="demo-guide-bar" id="demo-guide-bar" role="region" aria-label="Interactive Guided Demo">
+      <span class="demo-guide-badge">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6L12 2z"/></svg>
+        <span data-i18n="demoGuideTitle"></span>
+      </span>
+      <div class="demo-guide-steps">
+        <button type="button" class="demo-step-btn ripple-host" id="demo-step-1" onclick="runDemoGuideStep(1)">
+          <span class="demo-step-num" id="demo-step-num-1">1</span><span data-i18n="demoStep1"></span>
+        </button>
+        <button type="button" class="demo-step-btn ripple-host" id="demo-step-2" onclick="runDemoGuideStep(2)">
+          <span class="demo-step-num" id="demo-step-num-2">2</span><span data-i18n="demoStep2"></span>
+        </button>
+        <button type="button" class="demo-step-btn ripple-host" id="demo-step-3" onclick="runDemoGuideStep(3)">
+          <span class="demo-step-num" id="demo-step-num-3">3</span><span data-i18n="demoStep3"></span>
+        </button>
+        <button type="button" class="demo-step-btn ripple-host" id="demo-step-4" onclick="runDemoGuideStep(4)">
+          <span class="demo-step-num" id="demo-step-num-4">4</span><span data-i18n="demoStep4"></span>
+        </button>
+        <button type="button" class="demo-step-btn demo-step-cta ripple-host" id="demo-step-5" onclick="runDemoGuideStep(5)">
+          <span class="demo-step-num" id="demo-step-num-5">5</span><span data-i18n="demoStep5"></span>
+        </button>
+      </div>
+      <button type="button" class="demo-guide-dismiss" onclick="dismissDemoGuide()" aria-label="Dismiss guided tour" title="Dismiss">&times;</button>
+    </div>
+    {{end}}
     <div class="graph-layout">
       <div class="m3-card" id="graph-studio-card">
         <div class="sec-head" style="margin-bottom:10px;">
@@ -296,6 +322,7 @@
             <span class="mm-label" data-i18n="mapLabel">MAP</span>
             <svg id="minimap-svg" viewBox="0 0 1460 580" preserveAspectRatio="xMidYMid meet"></svg>
           </div>
+          <div class="graph-canvas-hint" data-i18n="graphCanvasHint"></div>
           <div class="graph-tooltip" id="graph-tooltip"></div>
           <svg id="graph-svg" viewBox="0 0 1460 580"></svg>
         </div>
