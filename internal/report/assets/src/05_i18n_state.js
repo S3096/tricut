@@ -180,6 +180,7 @@ const I18N = {
     historyPointFmt: (c, s, g, ch) => `Commit ${c || "scan"} · Score ${s}/100 (${g}) · ${ch} Lethal Chains`,
     taintBadge: "Cross-Call Taint Firewall Active (TRICUT-RT-009)",
     compHeading: "Seven-Framework Governance & Compliance Matrix (NIST · ISO 42001 · EU AI Act · SOC 2 · MLPS/TC260 · OWASP · MITRE ATLAS)",
+    navDemo: "Live Demo",
     navPlayground: "WASM Playground",
     navRadar: "Security Radar",
     mapLabel: "MAP",
@@ -399,6 +400,7 @@ const I18N = {
     historyPointFmt: (c, s, g, ch) => `提交 ${c || "扫描"} · 评分 ${s}/100 (${g}) · ${ch} 条致命链`,
     taintBadge: "跨调用致命三要素污点防火墙已启用 (TRICUT-RT-009)",
     compHeading: "七大安全合规治理矩阵（NIST · ISO 42001 · 欧盟 AI 法案 · SOC 2 · 等保/TC260 · OWASP · MITRE ATLAS）",
+    navDemo: "交互演示台",
     navPlayground: "WASM 试用",
     navRadar: "安全雷达榜",
     mapLabel: "缩略图",
@@ -840,7 +842,7 @@ function renderThemeMenu() {
     const lbl = LANG === "zh" ? th.zh : th.en;
     const sw = th.sw.map(c => `<i class="theme-sw" style="background:${c}"></i>`).join("");
     const active = THEME === th.id;
-    return `<button class="m3-menu-item" role="menuitem" onclick="closeThemeMenu(); setTheme('${th.id}')" style="${active ? "background:var(--g-blue-tonal);color:var(--g-blue-on-tonal);font-weight:700;" : ""}">
+    return `<button class="m3-menu-item" role="menuitem" onclick="closeThemeMenu(); setTheme('${th.id}', false, event)" style="${active ? "background:var(--g-blue-tonal);color:var(--g-blue-on-tonal);font-weight:700;" : ""}">
       <span class="theme-swatches">${sw}</span>
       <span style="flex:1;text-align:left;">${esc(lbl)}</span>
       ${active ? '<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>' : ""}
@@ -868,14 +870,35 @@ function updateThemeIcon() {
   document.getElementById("theme-btn").innerHTML = cur.mode === "light" ? ICON_MOON : ICON_SUN;
   renderThemeMenu();
 }
-function setTheme(id, silent) {
+function setTheme(id, silent, ev) {
   const found = CURATED_THEMES.find(x => x.id === id);
   if (!found) return;
-  THEME = found.id;
-  localStorage.setItem("tricut_theme_v2", THEME);
-  document.documentElement.setAttribute("data-theme", THEME);
-  updateThemeIcon();
-  renderGraph();
+  const apply = () => {
+    THEME = found.id;
+    localStorage.setItem("tricut_theme_v2", THEME);
+    document.documentElement.setAttribute("data-theme", THEME);
+    updateThemeIcon();
+    renderGraph();
+  };
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!silent && !reduced && typeof document.startViewTransition === "function") {
+    const btn = document.getElementById("theme-btn");
+    const rect = btn ? btn.getBoundingClientRect() : null;
+    const x = (ev && typeof ev.clientX === "number" && ev.clientX > 0) ? ev.clientX : (rect ? rect.left + rect.width / 2 : window.innerWidth - 80);
+    const y = (ev && typeof ev.clientY === "number" && ev.clientY > 0) ? ev.clientY : (rect ? rect.top + rect.height / 2 : 30);
+    const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    try {
+      const vt = document.startViewTransition(apply);
+      vt.ready.then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxR}px at ${x}px ${y}px)`] },
+          { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
+        );
+      }).catch(() => {});
+    } catch { apply(); }
+  } else {
+    apply();
+  }
   if (!silent) showSnackbar(`${LANG === "zh" ? "已切换主题：" : "Theme: "}${LANG === "zh" ? found.zh : found.en}`);
 }
 
@@ -912,13 +935,27 @@ function toggleSidebar() {
   localStorage.setItem("tricut_sidebar_collapsed", sb.classList.contains("collapsed") ? "1" : "0");
 }
 
+const TAB_ORDER = ["graph", "findings", "owasp", "shield", "redteam", "hub", "toolkit", "inventory"];
+let currentTabId = "graph";
+
 function switchTab(id) {
   if (id === "assets" || id === "rules") {
     activeInventorySub = id;
     id = "inventory";
   }
+  const prevIdx = TAB_ORDER.indexOf(currentTabId);
+  const nextIdx = TAB_ORDER.indexOf(id);
+  const goingUp = prevIdx >= 0 && nextIdx >= 0 && nextIdx < prevIdx;
+  currentTabId = id;
+
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
-  document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + id));
+  document.querySelectorAll(".tab-panel").forEach(p => {
+    const on = p.id === "panel-" + id;
+    p.classList.remove("dir-up");
+    if (on && goingUp) p.classList.add("dir-up");
+    p.classList.toggle("active", on);
+  });
+  pulseProgress(360);
   if (id === "inventory") applyInventorySubView();
   if (id === "toolkit") renderToolkit();
   if (id === "hub") renderUnifiedHub();
@@ -928,6 +965,58 @@ function switchTab(id) {
   }
   requestAnimationFrame(positionTabIndicator);
 }
+
+// Dynamic Smooth Gradient Cross-Page Transition Orchestrator (Demo <-> Playground <-> Radar)
+(function initSuiteRouteTransitions() {
+  const CUR_IDX = 0;
+  const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const veil = document.getElementById("tricut-route-veil");
+
+  function clearRouteState() {
+    document.body.classList.remove("route-exiting-fwd", "route-exiting-bwd");
+    if (veil) veil.classList.remove("entering", "leaving");
+  }
+
+  try {
+    const raw = sessionStorage.getItem("tricut_route_fx");
+    if (raw) {
+      sessionStorage.removeItem("tricut_route_fx");
+      const fx = JSON.parse(raw);
+      if (!reduced() && fx && Date.now() - fx.at < 4500) {
+        const cls = fx.dir >= 0 ? "route-arrived-fwd" : "route-arrived-bwd";
+        document.body.classList.add(cls);
+        if (veil) {
+          veil.classList.add("entering");
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            veil.classList.remove("entering");
+            veil.classList.add("leaving");
+          }));
+          setTimeout(() => veil.classList.remove("leaving"), 420);
+        }
+        pulseProgress(420);
+        setTimeout(() => document.body.classList.remove(cls), 460);
+      }
+    }
+  } catch {}
+
+  window.addEventListener("pageshow", clearRouteState);
+
+  document.addEventListener("click", (e) => {
+    const a = e.target && e.target.closest ? e.target.closest("a.tricut-nav-link") : null;
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === "_blank") return;
+    const href = a.getAttribute("href");
+    if (!href || href.startsWith("#")) return;
+    if (reduced()) return;
+    e.preventDefault();
+    const targetIdx = Number(a.dataset.routeIdx ?? 1);
+    const dir = targetIdx >= CUR_IDX ? 1 : -1;
+    try { sessionStorage.setItem("tricut_route_fx", JSON.stringify({ dir, at: Date.now() })); } catch {}
+    document.body.classList.add(dir >= 0 ? "route-exiting-fwd" : "route-exiting-bwd");
+    if (veil) veil.classList.add("entering");
+    pulseProgress(600);
+    setTimeout(() => { window.location.href = href; }, 210);
+  });
+})();
 
 function setInventorySub(sub) {
   activeInventorySub = sub === "rules" ? "rules" : "assets";

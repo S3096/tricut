@@ -728,9 +728,81 @@
   }
   @keyframes mdRipple { to { transform: scale(2.85); opacity: 0; } }
 
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root) { animation: tricutRouteFadeOut 200ms cubic-bezier(0.4, 0, 1, 1) both; }
+  ::view-transition-new(root) { animation: tricutRouteFadeIn 340ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  ::view-transition-old(theme-wash), ::view-transition-new(theme-wash) { animation: none; mix-blend-mode: normal; }
+  @keyframes tricutRouteFadeOut { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes tricutRouteFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Dynamic Smooth Gradient Cross-Page Veil */
+  .tricut-route-veil {
+    position: fixed; inset: 0; z-index: 260; pointer-events: none;
+    opacity: 0; transform: translate3d(0, 0, 0);
+    background:
+      radial-gradient(900px 520px at 18% 20%, rgba(59, 130, 246, 0.34), transparent 62%),
+      radial-gradient(760px 480px at 84% 78%, rgba(139, 92, 246, 0.32), transparent 60%),
+      linear-gradient(125deg, rgba(6, 9, 19, 0.92) 0%, rgba(15, 23, 42, 0.94) 50%, rgba(12, 19, 34, 0.92) 100%);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    transition: opacity 220ms cubic-bezier(0.4, 0, 1, 1), transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  [data-theme="light"] .tricut-route-veil {
+    background:
+      radial-gradient(900px 520px at 18% 20%, rgba(37, 99, 235, 0.20), transparent 62%),
+      radial-gradient(760px 480px at 84% 78%, rgba(124, 58, 237, 0.18), transparent 60%),
+      linear-gradient(125deg, rgba(244, 247, 251, 0.94) 0%, rgba(255, 255, 255, 0.96) 52%, rgba(241, 245, 249, 0.94) 100%);
+  }
+  .tricut-route-veil::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(110deg, transparent 22%, rgba(96, 165, 250, 0.24) 46%, rgba(167, 139, 250, 0.26) 54%, rgba(52, 211, 153, 0.18) 64%, transparent 82%);
+    transform: translate3d(-40%, 0, 0);
+    transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .tricut-route-veil.entering { opacity: 1; }
+  .tricut-route-veil.entering::after { transform: translate3d(38%, 0, 0); }
+  .tricut-route-veil.leaving { opacity: 0; transform: translate3d(0, -14px, 0) scale(1.015); }
+
+  body.route-exiting-fwd .app-shell { opacity: 0; transform: translate3d(-18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
+  body.route-exiting-bwd .app-shell { opacity: 0; transform: translate3d(18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
+  body.route-arrived-fwd .app-shell { animation: tricutArriveFwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  body.route-arrived-bwd .app-shell { animation: tricutArriveBwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes tricutArriveFwd { from { opacity: 0; transform: translate3d(20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+  @keyframes tricutArriveBwd { from { opacity: 0; transform: translate3d(-20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+
+  /* Unified Suite Segmented Switcher (Demo Mode) */
+  .suite-switcher {
+    display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+    border-radius: 999px; background: var(--surface-container);
+    border: 1px solid var(--outline); box-shadow: var(--specular);
+  }
+  .suite-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 11px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; color: var(--text-2);
+    text-decoration: none; white-space: nowrap; cursor: pointer;
+    transition: color 160ms ease, background 180ms ease, transform 120ms ease;
+  }
+  .suite-pill:hover { color: var(--text); background: var(--surface-hover); }
+  .suite-pill:active { transform: scale(0.97); }
+  .suite-pill.active {
+    color: var(--g-blue-on-tonal);
+    background: linear-gradient(125deg, var(--g-blue-tonal), var(--g-purple-tonal));
+    border: 1px solid color-mix(in srgb, var(--g-blue) 42%, transparent);
+    box-shadow: var(--specular), 0 2px 10px -2px color-mix(in srgb, var(--g-blue) 28%, transparent);
+    font-weight: 700;
+  }
+  @media (max-width: 640px) {
+    .appbar-inner { padding: 8px 14px; }
+    .suite-switcher { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .suite-switcher::-webkit-scrollbar { display: none; }
+    .suite-pill { padding: 4px 9px; font-size: 11.2px; gap: 4px; }
+    .suite-pill svg { display: none; }
+  }
+
   /* Top App Bar */
   .appbar {
     position: sticky; top: 0; z-index: 40;
+    view-transition-name: tricut-topbar;
     background: var(--surface-glass);
     backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
     border-bottom: 1px solid var(--outline-subtle);
@@ -1102,9 +1174,38 @@
   }
   .tab-btn.active .tab-count { background: color-mix(in srgb, var(--g-blue) 18%, transparent); color: var(--g-blue-on-tonal); }
 
-  .tab-panel { display: none; }
-  .tab-panel.active { display: block; animation: panelIn 0.32s var(--ease-emphasized); }
+  .tab-panel { display: none; position: relative; }
+  .tab-panel.active {
+    display: block;
+    animation: panelGlideUp 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .tab-panel.active.dir-up {
+    animation: panelGlideDown 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .tab-panel.active::after {
+    content: ""; position: absolute; top: -2px; left: 0; right: 0; height: 2px; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--g-blue) 30%, var(--g-purple) 55%, var(--g-green) 80%, transparent);
+    opacity: 0; pointer-events: none;
+    animation: panelBeamSweep 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes panelGlideUp {
+    from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.994); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes panelGlideDown {
+    from { opacity: 0; transform: translate3d(0, -14px, 0) scale(0.994); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes panelBeamSweep {
+    0%   { opacity: 0; transform: translate3d(-24%, 0, 0) scaleX(0.45); }
+    35%  { opacity: 0.85; }
+    100% { opacity: 0; transform: translate3d(28%, 0, 0) scaleX(1); }
+  }
   @keyframes panelIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) {
+    .tricut-route-veil, .tab-panel.active::after { display: none !important; }
+    .tab-panel.active, body.route-arrived-fwd .app-shell, body.route-arrived-bwd .app-shell { animation: none !important; }
+  }
 
   /* Graph Studio Workspace */
   .graph-layout { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(355px, 1fr); gap: 18px; align-items: start; }
@@ -1682,6 +1783,7 @@
   <div class="aurora-orb aurora-orb-4"></div>
 </div>
 <div class="g-progress-bar" id="g-progress"></div>
+<div class="tricut-route-veil" id="tricut-route-veil" aria-hidden="true"></div>
 
 <header class="appbar">
   <div class="appbar-inner">
@@ -1708,14 +1810,20 @@
 
     <div class="appbar-actions">
       {{if .DemoMode}}
-      <a class="m3-btn m3-btn-tonal demo-suite-link ripple-host" href="../playground/">
-        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg>
-        <span data-i18n="navPlayground">WASM Playground</span>
-      </a>
-      <a class="m3-btn m3-btn-tonal demo-suite-link ripple-host" href="../radar/">
-        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14a6 6 0 106 6h-2a4 4 0 11-4-4V6zm0 4a2 2 0 102 2 2 2 0 00-2-2z"/></svg>
-        <span data-i18n="navRadar">Security Radar</span>
-      </a>
+      <nav class="suite-switcher" aria-label="TRICUT Suite">
+        <a class="suite-pill active" href="./" aria-current="page" data-route-idx="0">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2L4 5.5v6.1C4 16.5 7.4 20.1 12 21.5c4.6-1.4 8-5 8-9.9V5.5L12 2z"/></svg>
+          <span data-i18n="navDemo">Live Demo</span>
+        </a>
+        <a class="suite-pill tricut-nav-link" href="../playground/" data-route-idx="1">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg>
+          <span data-i18n="navPlayground">WASM Playground</span>
+        </a>
+        <a class="suite-pill tricut-nav-link" href="../radar/" data-route-idx="2">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14a6 6 0 106 6h-2a4 4 0 11-4-4V6zm0 4a2 2 0 102 2 2 2 0 00-2-2z"/></svg>
+          <span data-i18n="navRadar">Security Radar</span>
+        </a>
+      </nav>
       {{end}}
       <button class="cmdk-trigger" onclick="openCmdK()" aria-label="Open Command Palette" title="Command Palette (⌘K / Ctrl+K)">
         <svg class="ico ico-sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
@@ -2627,6 +2735,7 @@ const I18N = {
     historyPointFmt: (c, s, g, ch) => `Commit ${c || "scan"} · Score ${s}/100 (${g}) · ${ch} Lethal Chains`,
     taintBadge: "Cross-Call Taint Firewall Active (TRICUT-RT-009)",
     compHeading: "Seven-Framework Governance & Compliance Matrix (NIST · ISO 42001 · EU AI Act · SOC 2 · MLPS/TC260 · OWASP · MITRE ATLAS)",
+    navDemo: "Live Demo",
     navPlayground: "WASM Playground",
     navRadar: "Security Radar",
     mapLabel: "MAP",
@@ -2846,6 +2955,7 @@ const I18N = {
     historyPointFmt: (c, s, g, ch) => `提交 ${c || "扫描"} · 评分 ${s}/100 (${g}) · ${ch} 条致命链`,
     taintBadge: "跨调用致命三要素污点防火墙已启用 (TRICUT-RT-009)",
     compHeading: "七大安全合规治理矩阵（NIST · ISO 42001 · 欧盟 AI 法案 · SOC 2 · 等保/TC260 · OWASP · MITRE ATLAS）",
+    navDemo: "交互演示台",
     navPlayground: "WASM 试用",
     navRadar: "安全雷达榜",
     mapLabel: "缩略图",
@@ -3287,7 +3397,7 @@ function renderThemeMenu() {
     const lbl = LANG === "zh" ? th.zh : th.en;
     const sw = th.sw.map(c => `<i class="theme-sw" style="background:${c}"></i>`).join("");
     const active = THEME === th.id;
-    return `<button class="m3-menu-item" role="menuitem" onclick="closeThemeMenu(); setTheme('${th.id}')" style="${active ? "background:var(--g-blue-tonal);color:var(--g-blue-on-tonal);font-weight:700;" : ""}">
+    return `<button class="m3-menu-item" role="menuitem" onclick="closeThemeMenu(); setTheme('${th.id}', false, event)" style="${active ? "background:var(--g-blue-tonal);color:var(--g-blue-on-tonal);font-weight:700;" : ""}">
       <span class="theme-swatches">${sw}</span>
       <span style="flex:1;text-align:left;">${esc(lbl)}</span>
       ${active ? '<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>' : ""}
@@ -3315,14 +3425,35 @@ function updateThemeIcon() {
   document.getElementById("theme-btn").innerHTML = cur.mode === "light" ? ICON_MOON : ICON_SUN;
   renderThemeMenu();
 }
-function setTheme(id, silent) {
+function setTheme(id, silent, ev) {
   const found = CURATED_THEMES.find(x => x.id === id);
   if (!found) return;
-  THEME = found.id;
-  localStorage.setItem("tricut_theme_v2", THEME);
-  document.documentElement.setAttribute("data-theme", THEME);
-  updateThemeIcon();
-  renderGraph();
+  const apply = () => {
+    THEME = found.id;
+    localStorage.setItem("tricut_theme_v2", THEME);
+    document.documentElement.setAttribute("data-theme", THEME);
+    updateThemeIcon();
+    renderGraph();
+  };
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!silent && !reduced && typeof document.startViewTransition === "function") {
+    const btn = document.getElementById("theme-btn");
+    const rect = btn ? btn.getBoundingClientRect() : null;
+    const x = (ev && typeof ev.clientX === "number" && ev.clientX > 0) ? ev.clientX : (rect ? rect.left + rect.width / 2 : window.innerWidth - 80);
+    const y = (ev && typeof ev.clientY === "number" && ev.clientY > 0) ? ev.clientY : (rect ? rect.top + rect.height / 2 : 30);
+    const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    try {
+      const vt = document.startViewTransition(apply);
+      vt.ready.then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxR}px at ${x}px ${y}px)`] },
+          { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
+        );
+      }).catch(() => {});
+    } catch { apply(); }
+  } else {
+    apply();
+  }
   if (!silent) showSnackbar(`${LANG === "zh" ? "已切换主题：" : "Theme: "}${LANG === "zh" ? found.zh : found.en}`);
 }
 
@@ -3359,13 +3490,27 @@ function toggleSidebar() {
   localStorage.setItem("tricut_sidebar_collapsed", sb.classList.contains("collapsed") ? "1" : "0");
 }
 
+const TAB_ORDER = ["graph", "findings", "owasp", "shield", "redteam", "hub", "toolkit", "inventory"];
+let currentTabId = "graph";
+
 function switchTab(id) {
   if (id === "assets" || id === "rules") {
     activeInventorySub = id;
     id = "inventory";
   }
+  const prevIdx = TAB_ORDER.indexOf(currentTabId);
+  const nextIdx = TAB_ORDER.indexOf(id);
+  const goingUp = prevIdx >= 0 && nextIdx >= 0 && nextIdx < prevIdx;
+  currentTabId = id;
+
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
-  document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + id));
+  document.querySelectorAll(".tab-panel").forEach(p => {
+    const on = p.id === "panel-" + id;
+    p.classList.remove("dir-up");
+    if (on && goingUp) p.classList.add("dir-up");
+    p.classList.toggle("active", on);
+  });
+  pulseProgress(360);
   if (id === "inventory") applyInventorySubView();
   if (id === "toolkit") renderToolkit();
   if (id === "hub") renderUnifiedHub();
@@ -3375,6 +3520,58 @@ function switchTab(id) {
   }
   requestAnimationFrame(positionTabIndicator);
 }
+
+// Dynamic Smooth Gradient Cross-Page Transition Orchestrator (Demo <-> Playground <-> Radar)
+(function initSuiteRouteTransitions() {
+  const CUR_IDX = 0;
+  const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const veil = document.getElementById("tricut-route-veil");
+
+  function clearRouteState() {
+    document.body.classList.remove("route-exiting-fwd", "route-exiting-bwd");
+    if (veil) veil.classList.remove("entering", "leaving");
+  }
+
+  try {
+    const raw = sessionStorage.getItem("tricut_route_fx");
+    if (raw) {
+      sessionStorage.removeItem("tricut_route_fx");
+      const fx = JSON.parse(raw);
+      if (!reduced() && fx && Date.now() - fx.at < 4500) {
+        const cls = fx.dir >= 0 ? "route-arrived-fwd" : "route-arrived-bwd";
+        document.body.classList.add(cls);
+        if (veil) {
+          veil.classList.add("entering");
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            veil.classList.remove("entering");
+            veil.classList.add("leaving");
+          }));
+          setTimeout(() => veil.classList.remove("leaving"), 420);
+        }
+        pulseProgress(420);
+        setTimeout(() => document.body.classList.remove(cls), 460);
+      }
+    }
+  } catch {}
+
+  window.addEventListener("pageshow", clearRouteState);
+
+  document.addEventListener("click", (e) => {
+    const a = e.target && e.target.closest ? e.target.closest("a.tricut-nav-link") : null;
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === "_blank") return;
+    const href = a.getAttribute("href");
+    if (!href || href.startsWith("#")) return;
+    if (reduced()) return;
+    e.preventDefault();
+    const targetIdx = Number(a.dataset.routeIdx ?? 1);
+    const dir = targetIdx >= CUR_IDX ? 1 : -1;
+    try { sessionStorage.setItem("tricut_route_fx", JSON.stringify({ dir, at: Date.now() })); } catch {}
+    document.body.classList.add(dir >= 0 ? "route-exiting-fwd" : "route-exiting-bwd");
+    if (veil) veil.classList.add("entering");
+    pulseProgress(600);
+    setTimeout(() => { window.location.href = href; }, 210);
+  });
+})();
 
 function setInventorySub(sub) {
   activeInventorySub = sub === "rules" ? "rules" : "assets";

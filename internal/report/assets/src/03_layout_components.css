@@ -294,9 +294,81 @@
   }
   @keyframes mdRipple { to { transform: scale(2.85); opacity: 0; } }
 
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root) { animation: tricutRouteFadeOut 200ms cubic-bezier(0.4, 0, 1, 1) both; }
+  ::view-transition-new(root) { animation: tricutRouteFadeIn 340ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  ::view-transition-old(theme-wash), ::view-transition-new(theme-wash) { animation: none; mix-blend-mode: normal; }
+  @keyframes tricutRouteFadeOut { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes tricutRouteFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Dynamic Smooth Gradient Cross-Page Veil */
+  .tricut-route-veil {
+    position: fixed; inset: 0; z-index: 260; pointer-events: none;
+    opacity: 0; transform: translate3d(0, 0, 0);
+    background:
+      radial-gradient(900px 520px at 18% 20%, rgba(59, 130, 246, 0.34), transparent 62%),
+      radial-gradient(760px 480px at 84% 78%, rgba(139, 92, 246, 0.32), transparent 60%),
+      linear-gradient(125deg, rgba(6, 9, 19, 0.92) 0%, rgba(15, 23, 42, 0.94) 50%, rgba(12, 19, 34, 0.92) 100%);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    transition: opacity 220ms cubic-bezier(0.4, 0, 1, 1), transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  [data-theme="light"] .tricut-route-veil {
+    background:
+      radial-gradient(900px 520px at 18% 20%, rgba(37, 99, 235, 0.20), transparent 62%),
+      radial-gradient(760px 480px at 84% 78%, rgba(124, 58, 237, 0.18), transparent 60%),
+      linear-gradient(125deg, rgba(244, 247, 251, 0.94) 0%, rgba(255, 255, 255, 0.96) 52%, rgba(241, 245, 249, 0.94) 100%);
+  }
+  .tricut-route-veil::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(110deg, transparent 22%, rgba(96, 165, 250, 0.24) 46%, rgba(167, 139, 250, 0.26) 54%, rgba(52, 211, 153, 0.18) 64%, transparent 82%);
+    transform: translate3d(-40%, 0, 0);
+    transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .tricut-route-veil.entering { opacity: 1; }
+  .tricut-route-veil.entering::after { transform: translate3d(38%, 0, 0); }
+  .tricut-route-veil.leaving { opacity: 0; transform: translate3d(0, -14px, 0) scale(1.015); }
+
+  body.route-exiting-fwd .app-shell { opacity: 0; transform: translate3d(-18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
+  body.route-exiting-bwd .app-shell { opacity: 0; transform: translate3d(18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
+  body.route-arrived-fwd .app-shell { animation: tricutArriveFwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  body.route-arrived-bwd .app-shell { animation: tricutArriveBwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes tricutArriveFwd { from { opacity: 0; transform: translate3d(20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+  @keyframes tricutArriveBwd { from { opacity: 0; transform: translate3d(-20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+
+  /* Unified Suite Segmented Switcher (Demo Mode) */
+  .suite-switcher {
+    display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+    border-radius: 999px; background: var(--surface-container);
+    border: 1px solid var(--outline); box-shadow: var(--specular);
+  }
+  .suite-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 11px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; color: var(--text-2);
+    text-decoration: none; white-space: nowrap; cursor: pointer;
+    transition: color 160ms ease, background 180ms ease, transform 120ms ease;
+  }
+  .suite-pill:hover { color: var(--text); background: var(--surface-hover); }
+  .suite-pill:active { transform: scale(0.97); }
+  .suite-pill.active {
+    color: var(--g-blue-on-tonal);
+    background: linear-gradient(125deg, var(--g-blue-tonal), var(--g-purple-tonal));
+    border: 1px solid color-mix(in srgb, var(--g-blue) 42%, transparent);
+    box-shadow: var(--specular), 0 2px 10px -2px color-mix(in srgb, var(--g-blue) 28%, transparent);
+    font-weight: 700;
+  }
+  @media (max-width: 640px) {
+    .appbar-inner { padding: 8px 14px; }
+    .suite-switcher { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .suite-switcher::-webkit-scrollbar { display: none; }
+    .suite-pill { padding: 4px 9px; font-size: 11.2px; gap: 4px; }
+    .suite-pill svg { display: none; }
+  }
+
   /* Top App Bar */
   .appbar {
     position: sticky; top: 0; z-index: 40;
+    view-transition-name: tricut-topbar;
     background: var(--surface-glass);
     backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
     border-bottom: 1px solid var(--outline-subtle);
@@ -668,9 +740,38 @@
   }
   .tab-btn.active .tab-count { background: color-mix(in srgb, var(--g-blue) 18%, transparent); color: var(--g-blue-on-tonal); }
 
-  .tab-panel { display: none; }
-  .tab-panel.active { display: block; animation: panelIn 0.32s var(--ease-emphasized); }
+  .tab-panel { display: none; position: relative; }
+  .tab-panel.active {
+    display: block;
+    animation: panelGlideUp 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .tab-panel.active.dir-up {
+    animation: panelGlideDown 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .tab-panel.active::after {
+    content: ""; position: absolute; top: -2px; left: 0; right: 0; height: 2px; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--g-blue) 30%, var(--g-purple) 55%, var(--g-green) 80%, transparent);
+    opacity: 0; pointer-events: none;
+    animation: panelBeamSweep 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes panelGlideUp {
+    from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.994); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes panelGlideDown {
+    from { opacity: 0; transform: translate3d(0, -14px, 0) scale(0.994); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes panelBeamSweep {
+    0%   { opacity: 0; transform: translate3d(-24%, 0, 0) scaleX(0.45); }
+    35%  { opacity: 0.85; }
+    100% { opacity: 0; transform: translate3d(28%, 0, 0) scaleX(1); }
+  }
   @keyframes panelIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) {
+    .tricut-route-veil, .tab-panel.active::after { display: none !important; }
+    .tab-panel.active, body.route-arrived-fwd .app-shell, body.route-arrived-bwd .app-shell { animation: none !important; }
+  }
 
   /* Graph Studio Workspace */
   .graph-layout { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(355px, 1fr); gap: 18px; align-items: start; }

@@ -1539,7 +1539,150 @@ footer a:hover { text-decoration: underline; }
   .gauge-wrap { flex-direction: row; align-items: center; gap: 14px; }
   .bench-row { grid-template-columns: 115px 1fr 42px; }
 }
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: tricutRouteFadeOut 200ms cubic-bezier(0.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: tricutRouteFadeIn 340ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes tricutRouteFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes tricutRouteFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Ambient Aurora Atmosphere + Fine Architectural Micro-Grid */
+.aurora-bg {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+}
+.aurora-grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 82% 55% at 50% 0%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 82% 55% at 50% 0%, #000 35%, transparent 100%);
+}
+.aurora-orb {
+  position: absolute; border-radius: 50%; filter: blur(92px); opacity: 0.42;
+  will-change: transform;
+}
+.aurora-orb-1 {
+  width: 560px; height: 340px; top: -150px; left: -90px;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.32), transparent 70%);
+  animation: orbDriftA 19s ease-in-out infinite alternate;
+}
+.aurora-orb-2 {
+  width: 500px; height: 320px; top: -120px; right: -70px;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.28), transparent 70%);
+  animation: orbDriftB 23s ease-in-out infinite alternate;
+}
+[data-theme="light"] .aurora-orb { opacity: 0.22; }
+@keyframes orbDriftA { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(44px, 18px, 0) scale(1.06); } }
+@keyframes orbDriftB { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-40px, 24px, 0) scale(1.05); } }
+
+/* Top Luminous Aurora Shimmer Beam + Dynamic Gradient Route Veil */
+.tricut-beam {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 270; pointer-events: none;
+  background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 28%, #06b6d4 56%, #10b981 80%, #3b82f6 100%);
+  background-size: 240% 100%;
+  opacity: 0; transition: opacity 320ms ease;
+  animation: beamFlow 1.2s linear infinite;
+}
+.tricut-beam.active { opacity: 1; }
+@keyframes beamFlow { from { background-position: 240% 0; } to { background-position: -240% 0; } }
+
+.tricut-route-veil {
+  position: fixed; inset: 0; z-index: 260; pointer-events: none;
+  opacity: 0; transform: translate3d(0, 0, 0);
+  background:
+    radial-gradient(900px 520px at 18% 20%, rgba(59, 130, 246, 0.34), transparent 62%),
+    radial-gradient(760px 480px at 84% 78%, rgba(139, 92, 246, 0.32), transparent 60%),
+    linear-gradient(125deg, rgba(6, 9, 19, 0.92) 0%, rgba(15, 23, 42, 0.94) 50%, rgba(12, 19, 34, 0.92) 100%);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  transition: opacity 220ms cubic-bezier(0.4, 0, 1, 1), transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-theme="light"] .tricut-route-veil {
+  background:
+    radial-gradient(900px 520px at 18% 20%, rgba(37, 99, 235, 0.20), transparent 62%),
+    radial-gradient(760px 480px at 84% 78%, rgba(124, 58, 237, 0.18), transparent 60%),
+    linear-gradient(125deg, rgba(244, 247, 251, 0.94) 0%, rgba(255, 255, 255, 0.96) 52%, rgba(241, 245, 249, 0.94) 100%);
+}
+.tricut-route-veil::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(110deg, transparent 22%, rgba(96, 165, 250, 0.24) 46%, rgba(167, 139, 250, 0.26) 54%, rgba(52, 211, 153, 0.18) 64%, transparent 82%);
+  transform: translate3d(-40%, 0, 0);
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tricut-route-veil.entering { opacity: 1; }
+.tricut-route-veil.entering::after { transform: translate3d(38%, 0, 0); }
+.tricut-route-veil.leaving { opacity: 0; transform: translate3d(0, -14px, 0) scale(1.015); }
+
+.wrap { position: relative; z-index: 1; }
+body.route-exiting-fwd .wrap { opacity: 0; transform: translate3d(-18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
+body.route-exiting-bwd .wrap { opacity: 0; transform: translate3d(18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
+body.route-arrived-fwd .wrap { animation: tricutArriveFwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+body.route-arrived-bwd .wrap { animation: tricutArriveBwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes tricutArriveFwd { from { opacity: 0; transform: translate3d(20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tricutArriveBwd { from { opacity: 0; transform: translate3d(-20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+
+/* Unified Suite Segmented Switcher */
+.topbar { view-transition-name: tricut-topbar; }
+.suite-switcher {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  border-radius: 999px; background: var(--surface-2);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.suite-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; color: var(--text-2);
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: color 160ms ease, background 180ms ease, transform 120ms ease;
+}
+.suite-pill:hover { color: var(--text); background: var(--surface-3); }
+.suite-pill:active { transform: scale(0.97); }
+.suite-pill.active {
+  color: var(--text);
+  background: linear-gradient(125deg, rgba(59, 130, 246, 0.22), rgba(139, 92, 246, 0.22));
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 10px -2px rgba(59, 130, 246, 0.28);
+  font-weight: 700;
+}
+[data-theme="light"] .suite-pill.active {
+  color: #1d4ed8;
+  background: linear-gradient(125deg, rgba(37, 99, 235, 0.13), rgba(124, 58, 237, 0.12));
+  border-color: rgba(37, 99, 235, 0.32);
+}
+
+/* Specular Reflections & Cursor-Tracking Aurora Spotlight */
+.hero, .kpi, .panel, .repo-card {
+  position: relative; overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), var(--shadow-sm);
+}
+[data-theme="light"] .hero, [data-theme="light"] .kpi, [data-theme="light"] .panel, [data-theme="light"] .repo-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), var(--shadow-sm);
+}
+.hero::after, .kpi::after, .panel::after, .repo-card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  opacity: 0; transition: opacity 240ms ease;
+  background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 50%), rgba(96, 165, 250, 0.13), rgba(167, 139, 250, 0.08) 44%, transparent 72%);
+}
+.hero:hover::after, .kpi:hover::after, .panel:hover::after, .repo-card:hover::after { opacity: 1; }
+.hero > *, .kpi > *, .panel > *, .repo-card > * { position: relative; z-index: 1; }
+
+/* View Crossfade & Drawer Step Choreography */
+.view-morph { animation: radarViewIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes radarViewIn { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+.drawer-step-next { animation: drawerGlideL 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.drawer-step-prev { animation: drawerGlideR 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes drawerGlideL { from { opacity: 0; transform: translate3d(16px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes drawerGlideR { from { opacity: 0; transform: translate3d(-16px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+.repo-card { animation: radarViewIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--stagger, 0ms); }
+
+@media (max-width: 760px) {
+  .nav-hide-sm { display: none; }
+  .suite-pill { padding: 4px 8px; font-size: 11.2px; }
+}
 @media (prefers-reduced-motion: reduce) {
+  .aurora-orb, .tricut-route-veil, .tricut-beam { animation: none !important; }
+  .tricut-route-veil { display: none !important; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
@@ -1550,6 +1693,13 @@ footer a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
+<div class="aurora-bg" aria-hidden="true">
+  <div class="aurora-grid"></div>
+  <div class="aurora-orb aurora-orb-1"></div>
+  <div class="aurora-orb aurora-orb-2"></div>
+</div>
+<div class="tricut-beam" id="tricut-beam" aria-hidden="true"></div>
+<div class="tricut-route-veil" id="tricut-route-veil" aria-hidden="true"></div>
 
 <nav class="topbar" aria-label="Primary Navigation">
   <div class="topbar-inner">
@@ -1569,16 +1719,19 @@ footer a:hover { text-decoration: underline; }
     </a>
 
     <div class="topbar-actions">
+      <div class="suite-switcher" role="navigation" aria-label="TRICUT Suite">
+        <a class="suite-pill tricut-nav-link" href="../demo/" id="nav-demo" data-route-idx="0">Live Demo</a>
+        <a class="suite-pill tricut-nav-link" href="../playground/" id="nav-playground" data-route-idx="1">WASM Playground</a>
+        <a class="suite-pill active" href="./" aria-current="page" id="nav-radar-pill" data-route-idx="2">Security Radar</a>
+      </div>
       <button type="button" class="btn btn-ghost" id="btn-lang" onclick="toggleLang()" aria-label="Switch language">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         <span id="btn-lang-txt">中文</span>
       </button>
-      <button type="button" class="btn btn-ghost" id="btn-theme" onclick="toggleTheme()" aria-label="Toggle color theme">
+      <button type="button" class="btn btn-ghost" id="btn-theme" onclick="toggleTheme(event)" aria-label="Toggle color theme">
         <span id="theme-ico"></span>
         <span id="btn-theme-txt">Light</span>
       </button>
-      <a class="btn" href="../demo/" id="nav-demo">Live Demo</a>
-      <a class="btn" href="../playground/" id="nav-playground">WASM Playground</a>
       <a class="btn btn-primary" href="https://github.com/S3096/tricut" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
         <span>GitHub</span>
@@ -1678,11 +1831,11 @@ footer a:hover { text-decoration: underline; }
       <select id="sort" class="ctrl-select" onchange="renderAll()"></select>
 
       <div class="view-toggle" role="group" aria-label="View Mode">
-        <button type="button" class="view-btn active" id="view-table" onclick="setView('table')">
+        <button type="button" class="view-btn active" id="view-table" onclick="setView('table', true)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           <span id="lbl-view-table">Table</span>
         </button>
-        <button type="button" class="view-btn" id="view-cards" onclick="setView('cards')">
+        <button type="button" class="view-btn" id="view-cards" onclick="setView('cards', true)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           <span id="lbl-view-cards">Cards</span>
         </button>
@@ -1846,15 +1999,15 @@ const I18N = {
       ["F", "Grade F (<45)"]
     ],
     sortOpts: [
-      ["stars", "Sort: GitHub Stars ↓"],
-      ["score_desc", "Sort: Security Score ↓"],
-      ["score_asc", "Sort: Security Score ↑"],
-      ["chains", "Sort: Trifecta Chains ↓"],
-      ["findings", "Sort: Findings ↓"],
-      ["mincut", "Sort: Min-Cut Edits ↓"],
-      ["assets", "Sort: AI Assets ↓"],
-      ["wall_asc", "Sort: Fastest Scan ↑"],
-      ["wall_desc", "Sort: Slowest Scan ↓"]
+      ["stars", "Sort: Most Stars"],
+      ["score_desc", "Sort: Highest Score"],
+      ["score_asc", "Sort: Lowest Score"],
+      ["chains", "Sort: Most Trifecta Chains"],
+      ["findings", "Sort: Most Findings"],
+      ["mincut", "Sort: Most Min-Cut Edits"],
+      ["assets", "Sort: Most AI Assets"],
+      ["wall_asc", "Sort: Fastest Scan"],
+      ["wall_desc", "Sort: Slowest Scan"]
     ],
     viewTable: "Table",
     viewCards: "Cards",
@@ -1944,15 +2097,15 @@ const I18N = {
       ["F", "F 级 (<45 严重暴露)"]
     ],
     sortOpts: [
-      ["stars", "排序：GitHub Stars ↓"],
-      ["score_desc", "排序：安全评分 从高到低"],
-      ["score_asc", "排序：安全评分 从低到高"],
-      ["chains", "排序：致命三连链数 ↓"],
-      ["findings", "排序：静态告警数 ↓"],
-      ["mincut", "排序：最小割修复步数 ↓"],
-      ["assets", "排序：识别 AI 资产数 ↓"],
-      ["wall_asc", "排序：扫描速度 最快 ↑"],
-      ["wall_desc", "排序：扫描耗时 最长 ↓"]
+      ["stars", "排序：Stars 最高"],
+      ["score_desc", "排序：安全评分最高"],
+      ["score_asc", "排序：安全评分最低"],
+      ["chains", "排序：致命三连最多"],
+      ["findings", "排序：静态告警最多"],
+      ["mincut", "排序：最小割步数最多"],
+      ["assets", "排序：AI 资产最多"],
+      ["wall_asc", "排序：扫描速度最快"],
+      ["wall_desc", "排序：扫描耗时最长"]
     ],
     viewTable: "表格",
     viewCards: "卡片",
@@ -2107,14 +2260,42 @@ function setTheme(theme) {
     : (LANG === "zh" ? "深色" : "Dark");
 }
 
-function toggleTheme() {
+function pulseBeam(ms) {
+  const b = document.getElementById("tricut-beam");
+  if (!b) return;
+  b.classList.add("active");
+  clearTimeout(window.__radarBeamT);
+  window.__radarBeamT = setTimeout(() => b.classList.remove("active"), ms || 420);
+}
+
+function toggleTheme(ev) {
   const cur = document.documentElement.getAttribute("data-theme") || "dark";
-  setTheme(cur === "dark" ? "light" : "dark");
+  const next = cur === "dark" ? "light" : "dark";
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduced && typeof document.startViewTransition === "function") {
+    const btn = document.getElementById("btn-theme");
+    const rect = btn ? btn.getBoundingClientRect() : null;
+    const x = (ev && ev.clientX > 0) ? ev.clientX : (rect ? rect.left + rect.width / 2 : window.innerWidth - 120);
+    const y = (ev && ev.clientY > 0) ? ev.clientY : (rect ? rect.top + rect.height / 2 : 30);
+    const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    try {
+      const vt = document.startViewTransition(() => setTheme(next));
+      vt.ready.then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxR}px at ${x}px ${y}px)`] },
+          { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
+        );
+      }).catch(() => {});
+      return;
+    } catch {}
+  }
+  setTheme(next);
 }
 
 function toggleLang() {
   LANG = LANG === "en" ? "zh" : "en";
   try { localStorage.setItem("tricut_radar_lang", LANG); } catch {}
+  pulseBeam(340);
   applyLanguage();
   renderAll();
   if (ACTIVE_REPO) renderDrawerContent(ACTIVE_REPO);
@@ -2128,6 +2309,8 @@ function applyLanguage() {
   document.getElementById("nav-live-lbl").textContent = T.liveLbl;
   document.getElementById("nav-demo").textContent = T.demo;
   document.getElementById("nav-playground").textContent = T.playground;
+  const nrp = document.getElementById("nav-radar-pill");
+  if (nrp) nrp.textContent = LANG === "zh" ? "安全雷达榜" : "Security Radar";
   document.getElementById("pill-zero-exec").textContent = T.zeroExec;
   document.getElementById("pill-fpr").textContent = T.fpr;
   document.getElementById("pill-schedule").textContent = T.schedule;
@@ -2344,13 +2527,22 @@ function toggleQuick(k) {
   QUICK = (QUICK === k && k !== "") ? "" : k;
   renderAll();
 }
-function setView(v) {
+function setView(v, animate) {
   VIEW = v;
   try { localStorage.setItem("tricut_radar_view", v); } catch {}
   document.getElementById("view-table").classList.toggle("active", v === "table");
   document.getElementById("view-cards").classList.toggle("active", v === "cards");
-  document.getElementById("table-section").style.display = v === "table" ? "" : "none";
-  document.getElementById("cards-section").style.display = v === "cards" ? "grid" : "none";
+  const tbl = document.getElementById("table-section");
+  const crd = document.getElementById("cards-section");
+  tbl.style.display = v === "table" ? "" : "none";
+  crd.style.display = v === "cards" ? "grid" : "none";
+  if (animate) {
+    const target = v === "table" ? tbl : crd;
+    target.classList.remove("view-morph");
+    void target.offsetWidth;
+    target.classList.add("view-morph");
+    pulseBeam(340);
+  }
   renderRows();
 }
 
@@ -2545,10 +2737,11 @@ function renderRows() {
 
   // Card Grid View (render only when active to stay fast)
   if (VIEW === "cards") {
-    document.getElementById("cards-section").innerHTML = rows.map(r => {
+    document.getElementById("cards-section").innerHTML = rows.map((r, idx) => {
       const parts = r.repo.split("/");
       const selectedCls = ACTIVE_REPO === r.repo ? "selected" : "";
-      return `<article class="repo-card ${selectedCls}" tabindex="0" data-repo="${esc(r.repo)}" onclick="openDrawer(this.dataset.repo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrawer(this.dataset.repo);}">
+      const delay = Math.min(idx, 12) * 24;
+      return `<article class="repo-card ${selectedCls}" style="--stagger:${delay}ms" tabindex="0" data-repo="${esc(r.repo)}" onclick="openDrawer(this.dataset.repo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrawer(this.dataset.repo);}">
         <div class="rc-head">
           <div style="min-width:0;">
             <div style="font-size:14.5px;line-height:1.3;word-break:break-word;">
@@ -2610,7 +2803,16 @@ function stepDrawer(delta) {
   const idx = FILTERED_ROWS.findIndex(r => r.repo === ACTIVE_REPO);
   if (idx < 0) return;
   const next = FILTERED_ROWS[(idx + delta + FILTERED_ROWS.length) % FILTERED_ROWS.length];
-  if (next) openDrawer(next.repo);
+  if (next) {
+    openDrawer(next.repo);
+    const body = document.getElementById("drawer-body");
+    if (body) {
+      const cls = delta >= 0 ? "drawer-step-next" : "drawer-step-prev";
+      body.classList.remove("drawer-step-next", "drawer-step-prev");
+      void body.offsetWidth;
+      body.classList.add(cls);
+    }
+  }
 }
 
 function setTermTab(tab) {
@@ -2886,6 +3088,65 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight") { e.preventDefault(); stepDrawer(1); }
   }
 });
+
+// Cursor-tracking Specular Spotlight
+document.addEventListener("pointermove", (e) => {
+  const card = e.target && e.target.closest ? e.target.closest(".hero, .kpi, .panel, .repo-card") : null;
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  card.style.setProperty("--mx", `${(e.clientX - r.left).toFixed(1)}px`);
+  card.style.setProperty("--my", `${(e.clientY - r.top).toFixed(1)}px`);
+}, { passive: true });
+
+// Dynamic Smooth Gradient Cross-Page Transition Orchestrator (Demo <-> Playground <-> Radar)
+(function initSuiteRouteTransitions() {
+  const CUR_IDX = 2;
+  const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const veil = document.getElementById("tricut-route-veil");
+
+  function clearRouteState() {
+    document.body.classList.remove("route-exiting-fwd", "route-exiting-bwd");
+    if (veil) veil.classList.remove("entering", "leaving");
+  }
+  try {
+    const raw = sessionStorage.getItem("tricut_route_fx");
+    if (raw) {
+      sessionStorage.removeItem("tricut_route_fx");
+      const fx = JSON.parse(raw);
+      if (!reduced() && fx && Date.now() - fx.at < 4500) {
+        const cls = fx.dir >= 0 ? "route-arrived-fwd" : "route-arrived-bwd";
+        document.body.classList.add(cls);
+        if (veil) {
+          veil.classList.add("entering");
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            veil.classList.remove("entering");
+            veil.classList.add("leaving");
+          }));
+          setTimeout(() => veil.classList.remove("leaving"), 420);
+        }
+        pulseBeam(450);
+        setTimeout(() => document.body.classList.remove(cls), 460);
+      }
+    }
+  } catch {}
+  window.addEventListener("pageshow", clearRouteState);
+
+  document.addEventListener("click", (e) => {
+    const a = e.target && e.target.closest ? e.target.closest("a.tricut-nav-link") : null;
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === "_blank") return;
+    const href = a.getAttribute("href");
+    if (!href || href.startsWith("#")) return;
+    if (reduced()) return;
+    e.preventDefault();
+    const targetIdx = Number(a.dataset.routeIdx ?? 0);
+    const dir = targetIdx >= CUR_IDX ? 1 : -1;
+    try { sessionStorage.setItem("tricut_route_fx", JSON.stringify({ dir, at: Date.now() })); } catch {}
+    document.body.classList.add(dir >= 0 ? "route-exiting-fwd" : "route-exiting-bwd");
+    if (veil) veil.classList.add("entering");
+    pulseBeam(600);
+    setTimeout(() => { window.location.href = href; }, 210);
+  });
+})();
 
 // Boot
 (function init() {

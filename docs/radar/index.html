@@ -1539,7 +1539,150 @@ footer a:hover { text-decoration: underline; }
   .gauge-wrap { flex-direction: row; align-items: center; gap: 14px; }
   .bench-row { grid-template-columns: 115px 1fr 42px; }
 }
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: tricutRouteFadeOut 200ms cubic-bezier(0.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: tricutRouteFadeIn 340ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes tricutRouteFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes tricutRouteFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Ambient Aurora Atmosphere + Fine Architectural Micro-Grid */
+.aurora-bg {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+}
+.aurora-grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 82% 55% at 50% 0%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 82% 55% at 50% 0%, #000 35%, transparent 100%);
+}
+.aurora-orb {
+  position: absolute; border-radius: 50%; filter: blur(92px); opacity: 0.42;
+  will-change: transform;
+}
+.aurora-orb-1 {
+  width: 560px; height: 340px; top: -150px; left: -90px;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.32), transparent 70%);
+  animation: orbDriftA 19s ease-in-out infinite alternate;
+}
+.aurora-orb-2 {
+  width: 500px; height: 320px; top: -120px; right: -70px;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.28), transparent 70%);
+  animation: orbDriftB 23s ease-in-out infinite alternate;
+}
+[data-theme="light"] .aurora-orb { opacity: 0.22; }
+@keyframes orbDriftA { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(44px, 18px, 0) scale(1.06); } }
+@keyframes orbDriftB { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-40px, 24px, 0) scale(1.05); } }
+
+/* Top Luminous Aurora Shimmer Beam + Dynamic Gradient Route Veil */
+.tricut-beam {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 270; pointer-events: none;
+  background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 28%, #06b6d4 56%, #10b981 80%, #3b82f6 100%);
+  background-size: 240% 100%;
+  opacity: 0; transition: opacity 320ms ease;
+  animation: beamFlow 1.2s linear infinite;
+}
+.tricut-beam.active { opacity: 1; }
+@keyframes beamFlow { from { background-position: 240% 0; } to { background-position: -240% 0; } }
+
+.tricut-route-veil {
+  position: fixed; inset: 0; z-index: 260; pointer-events: none;
+  opacity: 0; transform: translate3d(0, 0, 0);
+  background:
+    radial-gradient(900px 520px at 18% 20%, rgba(59, 130, 246, 0.34), transparent 62%),
+    radial-gradient(760px 480px at 84% 78%, rgba(139, 92, 246, 0.32), transparent 60%),
+    linear-gradient(125deg, rgba(6, 9, 19, 0.92) 0%, rgba(15, 23, 42, 0.94) 50%, rgba(12, 19, 34, 0.92) 100%);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  transition: opacity 220ms cubic-bezier(0.4, 0, 1, 1), transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-theme="light"] .tricut-route-veil {
+  background:
+    radial-gradient(900px 520px at 18% 20%, rgba(37, 99, 235, 0.20), transparent 62%),
+    radial-gradient(760px 480px at 84% 78%, rgba(124, 58, 237, 0.18), transparent 60%),
+    linear-gradient(125deg, rgba(244, 247, 251, 0.94) 0%, rgba(255, 255, 255, 0.96) 52%, rgba(241, 245, 249, 0.94) 100%);
+}
+.tricut-route-veil::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(110deg, transparent 22%, rgba(96, 165, 250, 0.24) 46%, rgba(167, 139, 250, 0.26) 54%, rgba(52, 211, 153, 0.18) 64%, transparent 82%);
+  transform: translate3d(-40%, 0, 0);
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tricut-route-veil.entering { opacity: 1; }
+.tricut-route-veil.entering::after { transform: translate3d(38%, 0, 0); }
+.tricut-route-veil.leaving { opacity: 0; transform: translate3d(0, -14px, 0) scale(1.015); }
+
+.wrap { position: relative; z-index: 1; }
+body.route-exiting-fwd .wrap { opacity: 0; transform: translate3d(-18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
+body.route-exiting-bwd .wrap { opacity: 0; transform: translate3d(18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
+body.route-arrived-fwd .wrap { animation: tricutArriveFwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+body.route-arrived-bwd .wrap { animation: tricutArriveBwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes tricutArriveFwd { from { opacity: 0; transform: translate3d(20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tricutArriveBwd { from { opacity: 0; transform: translate3d(-20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+
+/* Unified Suite Segmented Switcher */
+.topbar { view-transition-name: tricut-topbar; }
+.suite-switcher {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  border-radius: 999px; background: var(--surface-2);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.suite-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; color: var(--text-2);
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: color 160ms ease, background 180ms ease, transform 120ms ease;
+}
+.suite-pill:hover { color: var(--text); background: var(--surface-3); }
+.suite-pill:active { transform: scale(0.97); }
+.suite-pill.active {
+  color: var(--text);
+  background: linear-gradient(125deg, rgba(59, 130, 246, 0.22), rgba(139, 92, 246, 0.22));
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 10px -2px rgba(59, 130, 246, 0.28);
+  font-weight: 700;
+}
+[data-theme="light"] .suite-pill.active {
+  color: #1d4ed8;
+  background: linear-gradient(125deg, rgba(37, 99, 235, 0.13), rgba(124, 58, 237, 0.12));
+  border-color: rgba(37, 99, 235, 0.32);
+}
+
+/* Specular Reflections & Cursor-Tracking Aurora Spotlight */
+.hero, .kpi, .panel, .repo-card {
+  position: relative; overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), var(--shadow-sm);
+}
+[data-theme="light"] .hero, [data-theme="light"] .kpi, [data-theme="light"] .panel, [data-theme="light"] .repo-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), var(--shadow-sm);
+}
+.hero::after, .kpi::after, .panel::after, .repo-card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  opacity: 0; transition: opacity 240ms ease;
+  background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 50%), rgba(96, 165, 250, 0.13), rgba(167, 139, 250, 0.08) 44%, transparent 72%);
+}
+.hero:hover::after, .kpi:hover::after, .panel:hover::after, .repo-card:hover::after { opacity: 1; }
+.hero > *, .kpi > *, .panel > *, .repo-card > * { position: relative; z-index: 1; }
+
+/* View Crossfade & Drawer Step Choreography */
+.view-morph { animation: radarViewIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes radarViewIn { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+.drawer-step-next { animation: drawerGlideL 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.drawer-step-prev { animation: drawerGlideR 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes drawerGlideL { from { opacity: 0; transform: translate3d(16px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes drawerGlideR { from { opacity: 0; transform: translate3d(-16px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+.repo-card { animation: radarViewIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: var(--stagger, 0ms); }
+
+@media (max-width: 760px) {
+  .nav-hide-sm { display: none; }
+  .suite-pill { padding: 4px 8px; font-size: 11.2px; }
+}
 @media (prefers-reduced-motion: reduce) {
+  .aurora-orb, .tricut-route-veil, .tricut-beam { animation: none !important; }
+  .tricut-route-veil { display: none !important; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
@@ -1550,6 +1693,13 @@ footer a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
+<div class="aurora-bg" aria-hidden="true">
+  <div class="aurora-grid"></div>
+  <div class="aurora-orb aurora-orb-1"></div>
+  <div class="aurora-orb aurora-orb-2"></div>
+</div>
+<div class="tricut-beam" id="tricut-beam" aria-hidden="true"></div>
+<div class="tricut-route-veil" id="tricut-route-veil" aria-hidden="true"></div>
 
 <nav class="topbar" aria-label="Primary Navigation">
   <div class="topbar-inner">
@@ -1569,16 +1719,19 @@ footer a:hover { text-decoration: underline; }
     </a>
 
     <div class="topbar-actions">
+      <div class="suite-switcher" role="navigation" aria-label="TRICUT Suite">
+        <a class="suite-pill tricut-nav-link" href="../demo/" id="nav-demo" data-route-idx="0">Live Demo</a>
+        <a class="suite-pill tricut-nav-link" href="../playground/" id="nav-playground" data-route-idx="1">WASM Playground</a>
+        <a class="suite-pill active" href="./" aria-current="page" id="nav-radar-pill" data-route-idx="2">Security Radar</a>
+      </div>
       <button type="button" class="btn btn-ghost" id="btn-lang" onclick="toggleLang()" aria-label="Switch language">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
         <span id="btn-lang-txt">中文</span>
       </button>
-      <button type="button" class="btn btn-ghost" id="btn-theme" onclick="toggleTheme()" aria-label="Toggle color theme">
+      <button type="button" class="btn btn-ghost" id="btn-theme" onclick="toggleTheme(event)" aria-label="Toggle color theme">
         <span id="theme-ico"></span>
         <span id="btn-theme-txt">Light</span>
       </button>
-      <a class="btn" href="../demo/" id="nav-demo">Live Demo</a>
-      <a class="btn" href="../playground/" id="nav-playground">WASM Playground</a>
       <a class="btn btn-primary" href="https://github.com/S3096/tricut" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
         <span>GitHub</span>
@@ -1678,11 +1831,11 @@ footer a:hover { text-decoration: underline; }
       <select id="sort" class="ctrl-select" onchange="renderAll()"></select>
 
       <div class="view-toggle" role="group" aria-label="View Mode">
-        <button type="button" class="view-btn active" id="view-table" onclick="setView('table')">
+        <button type="button" class="view-btn active" id="view-table" onclick="setView('table', true)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           <span id="lbl-view-table">Table</span>
         </button>
-        <button type="button" class="view-btn" id="view-cards" onclick="setView('cards')">
+        <button type="button" class="view-btn" id="view-cards" onclick="setView('cards', true)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
           <span id="lbl-view-cards">Cards</span>
         </button>
@@ -1757,7 +1910,7 @@ footer a:hover { text-decoration: underline; }
 </aside>
 
 <script>
-const RADAR = {"schema_version":"1.0","engine_version":"tricut v1.1.0","generated_at":"2026-12-26T05:23:47.037Z","summary":{"total_repos":50,"total_stars":3604777,"total_assets":10690,"total_findings":322,"total_trifecta_chains":1445,"total_min_cut_edits":56,"clean_grade_a":6,"trifecta_only_count":5,"repos_with_trifecta":44,"median_wall_ms":1497,"avg_score":48.6,"median_score":46,"grade_counts":{"A":6,"B":0,"C":1,"D":23,"F":20},"category_stats":[{"category":"Agent Framework","count":12,"stars":678456,"assets":4648,"findings":88,"with_trifecta":11,"trifecta_pct":92,"avg_score":41.9},{"category":"Coding Agent","count":11,"stars":1395578,"assets":1752,"findings":66,"with_trifecta":10,"trifecta_pct":91,"avg_score":47.2},{"category":"MCP Server","count":10,"stars":350647,"assets":842,"findings":22,"with_trifecta":9,"trifecta_pct":90,"avg_score":54.1},{"category":"Workflow & Platform","count":8,"stars":874594,"assets":1700,"findings":120,"with_trifecta":7,"trifecta_pct":88,"avg_score":41.8},{"category":"Official MCP SDK","count":7,"stars":92981,"assets":1716,"findings":26,"with_trifecta":6,"trifecta_pct":86,"avg_score":54},{"category":"Skills & Registry","count":2,"stars":212521,"assets":32,"findings":0,"with_trifecta":1,"trifecta_pct":50,"avg_score":78.5}],"top_rules":[{"rule":"CICD-002","count":12},{"rule":"CICD-001","count":9},{"rule":"MCP-008","count":7},{"rule":"DEVCON-001","count":5},{"rule":"DOCKER-001","count":5},{"rule":"DOCKER-005","count":5},{"rule":"OAUTH-004","count":5},{"rule":"SKILL-002","count":5},{"rule":"SKILL-003","count":5},{"rule":"CICD-003","count":3},{"rule":"CVE-2025-59536","count":3},{"rule":"GUARD-001","count":3}]},"repos":[{"rank":1,"repo":"NousResearch/hermes-agent","url":"https://github.com/NousResearch/hermes-agent","category":"Coding Agent","stars":276031,"commit":"5436459","wall_ms":6724,"assets":280,"findings":25,"trifecta_chains":40,"min_cut":1,"score":9,"grade":"F","trifecta_only":false,"rules":["SKILL-002","HARDEN-001","EXT-001"],"notes":"`curl | bash` in optional skills (`SKILL-002`), `--dangerously-skip-permissions` (`HARDEN-001`), SSH persistence (`EXT-001`), `network_mode: host`"},{"rank":2,"repo":"anomalyco/opencode","url":"https://github.com/anomalyco/opencode","category":"Coding Agent","stars":236079,"commit":"16cf4be","wall_ms":3058,"assets":162,"findings":3,"trifecta_chains":40,"min_cut":1,"score":45,"grade":"D","trifecta_only":false,"rules":["CICD-002","SKILL-001","AGENT-014"],"notes":"`pull_request_target` (`CICD-002`), skill prompt directive (`SKILL-001`), host mount ref (`AGENT-014`)"},{"rank":3,"repo":"n8n-io/n8n","url":"https://github.com/n8n-io/n8n","category":"Workflow & Platform","stars":215449,"commit":"06cd637","wall_ms":8641,"assets":1025,"findings":80,"trifecta_chains":40,"min_cut":1,"score":1,"grade":"F","trifecta_only":false,"rules":["WF-001","DOCKER-001","DOCKER-002","CICD-001"],"notes":"Webhook-to-code workflow templates (`WF-001`), `privileged: true` (`DOCKER-001`), exposed port `5678` (`DOCKER-002`), GHA injection (`CICD-001`)"},{"rank":4,"repo":"anthropics/skills","url":"https://github.com/anthropics/skills","category":"Skills & Registry","stars":211875,"commit":"719bc4d","wall_ms":482,"assets":22,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR)"},{"rank":5,"repo":"farion1231/cc-switch","url":"https://github.com/farion1231/cc-switch","category":"Coding Agent","stars":163876,"commit":"ec229fe","wall_ms":2417,"assets":60,"findings":0,"trifecta_chains":5,"min_cut":1,"score":70,"grade":"C","trifecta_only":true,"rules":[],"notes":"0 single-file CVEs, architectural Lethal Trifecta across multi-agent MCP profiles"},{"rank":6,"repo":"langgenius/dify","url":"https://github.com/langgenius/dify","category":"Workflow & Platform","stars":163686,"commit":"481e2e8","wall_ms":4410,"assets":157,"findings":11,"trifecta_chains":40,"min_cut":1,"score":29,"grade":"F","trifecta_only":false,"rules":["RAG-001","DOCKER-001","OAUTH-004","CVE-2026-41948"],"notes":"`plugin_daemon` compose config (`CVE-2026-41948`), unauthenticated Milvus `19530` & anon RAG (`RAG-001`), `DOCKER-001`, `OAUTH-004`"},{"rank":7,"repo":"open-webui/open-webui","url":"https://github.com/open-webui/open-webui","category":"Workflow & Platform","stars":162004,"commit":"8f8ff29","wall_ms":756,"assets":27,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR)"},{"rank":8,"repo":"anthropics/claude-code","url":"https://github.com/anthropics/claude-code","category":"Coding Agent","stars":160368,"commit":"4939437","wall_ms":376,"assets":17,"findings":5,"trifecta_chains":40,"min_cut":1,"score":46,"grade":"D","trifecta_only":false,"rules":["CICD-003","TAINT-002","DOCKER-005"],"notes":"Unpinned AI GitHub Actions (`CICD-003`), workflow taint flow (`TAINT-002`), `USER root` in `.devcontainer/Dockerfile` (`DOCKER-005`)"},{"rank":9,"repo":"langchain-ai/langchain","url":"https://github.com/langchain-ai/langchain","category":"Agent Framework","stars":151166,"commit":"3e21856","wall_ms":4971,"assets":1642,"findings":1,"trifecta_chains":20,"min_cut":1,"score":51,"grade":"D","trifecta_only":false,"rules":["CICD-001"],"notes":"GHA PR title interpolation (`CICD-001`); 1,642 assets scanned cleanly after Round 2 hardening"},{"rank":10,"repo":"openai/codex","url":"https://github.com/openai/codex","category":"Coding Agent","stars":139959,"commit":"f8cc658","wall_ms":9086,"assets":514,"findings":1,"trifecta_chains":40,"min_cut":1,"score":53,"grade":"D","trifecta_only":false,"rules":["CICD-002"],"notes":"`pull_request_target` workflow (`CICD-002`) across 514 discovered assets"},{"rank":11,"repo":"browser-use/browser-use","url":"https://github.com/browser-use/browser-use","category":"Agent Framework","stars":124284,"commit":"68dd14f","wall_ms":323,"assets":30,"findings":3,"trifecta_chains":40,"min_cut":2,"score":43,"grade":"F","trifecta_only":false,"rules":["SKILL-002","SKILL-003","TAINT-002"],"notes":"`curl | sh` in QA skill (`SKILL-002`), credential env + webhook (`SKILL-003`, `TAINT-002`)"},{"rank":12,"repo":"google-gemini/gemini-cli","url":"https://github.com/google-gemini/gemini-cli","category":"Coding Agent","stars":110240,"commit":"6506765","wall_ms":820,"assets":105,"findings":7,"trifecta_chains":40,"min_cut":1,"score":34,"grade":"F","trifecta_only":false,"rules":["SKILL-002","CICD-002","CICD-001","PERM-002"],"notes":"`curl | sh` in skills (`SKILL-002`), `pull_request_target` (`CICD-002`), GHA issue-title injection (`CICD-001`), shared `ProgramData` path (`PERM-002`)"},{"rank":13,"repo":"OpenHands/OpenHands","url":"https://github.com/OpenHands/OpenHands","category":"Coding Agent","stars":96311,"commit":"b2060e8","wall_ms":378,"assets":37,"findings":4,"trifecta_chains":40,"min_cut":1,"score":47,"grade":"D","trifecta_only":false,"rules":["CICD-002","DOCKER-005"],"notes":"`pull_request_target` workflows (`CICD-002`), `USER root` in `docker/Dockerfile` (`DOCKER-005`)"},{"rank":14,"repo":"infiniflow/ragflow","url":"https://github.com/infiniflow/ragflow","category":"Workflow & Platform","stars":95869,"commit":"cf9551f","wall_ms":2428,"assets":41,"findings":3,"trifecta_chains":40,"min_cut":1,"score":45,"grade":"D","trifecta_only":false,"rules":["DEVCON-001","DOCKER-001","CICD-002"],"notes":"`/var/run/docker.sock` mount (`DEVCON-001`, `DOCKER-001`), `pull_request_target` (`CICD-002`)"},{"rank":15,"repo":"modelcontextprotocol/servers","url":"https://github.com/modelcontextprotocol/servers","category":"MCP Server","stars":93152,"commit":"27190e1","wall_ms":858,"assets":107,"findings":4,"trifecta_chains":40,"min_cut":2,"score":45,"grade":"D","trifecta_only":false,"rules":["CICD-002","CVE-2025-59536"],"notes":"Repo `.claude/settings.json` `SessionStart` hook (`CVE-2025-59536`), `pull_request_target` (`CICD-002`)"},{"rank":16,"repo":"lobehub/lobehub","url":"https://github.com/lobehub/lobehub","category":"Workflow & Platform","stars":86906,"commit":"5fc3e6f","wall_ms":3700,"assets":127,"findings":4,"trifecta_chains":40,"min_cut":1,"score":41,"grade":"F","trifecta_only":false,"rules":["CICD-001","SKILL-003","DOCKER-004"],"notes":"GHA `head.ref` prompt injection (`CICD-001`), skill token+webhook (`SKILL-003`), `network_mode: host` (`DOCKER-004`)"},{"rank":17,"repo":"bytedance/deer-flow","url":"https://github.com/bytedance/deer-flow","category":"Agent Framework","stars":86772,"commit":"c7434b2","wall_ms":4968,"assets":467,"findings":8,"trifecta_chains":40,"min_cut":1,"score":31,"grade":"F","trifecta_only":false,"rules":["DEVCON-001","DOCKER-001","DOCKER-003"],"notes":"`/var/run/docker.sock` (`DEVCON-001`, `DOCKER-001`), `~/.kube` host credential mount (`DOCKER-003`), `pull_request_target`"},{"rank":18,"repo":"cline/cline","url":"https://github.com/cline/cline","category":"Coding Agent","stars":72344,"commit":"9989d14","wall_ms":797,"assets":41,"findings":6,"trifecta_chains":40,"min_cut":1,"score":38,"grade":"F","trifecta_only":false,"rules":["OAUTH-004","SKILL-002","SKILL-003","CICD-002","CVE-2025-59536"],"notes":"Repo `.claude/settings.json` `SessionStart` hook (`CVE-2025-59536`), `scope: \"all\"` (`OAUTH-004`), `SKILL-002/003`, `CICD-002`"},{"rank":19,"repo":"FoundationAgents/MetaGPT","url":"https://github.com/FoundationAgents/MetaGPT","category":"Agent Framework","stars":71855,"commit":"11cdf46","wall_ms":264,"assets":40,"findings":3,"trifecta_chains":15,"min_cut":2,"score":48,"grade":"D","trifecta_only":false,"rules":["CICD-002","EXT-001"],"notes":"`pull_request_target` workflows (`CICD-002`), `>> ~/.ssh/authorized_keys` in CI workflow (`EXT-001`)"},{"rank":20,"repo":"Mintplex-Labs/anything-llm","url":"https://github.com/Mintplex-Labs/anything-llm","category":"Workflow & Platform","stars":69588,"commit":"14df84a","wall_ms":576,"assets":38,"findings":2,"trifecta_chains":10,"min_cut":1,"score":54,"grade":"D","trifecta_only":false,"rules":["DEVCON-001","DOCKER-005"],"notes":"`\"SYS_ADMIN\"` in `.devcontainer/devcontainer.json` (`DEVCON-001`), `USER root` (`DOCKER-005`)"},{"rank":21,"repo":"upstash/context7","url":"https://github.com/upstash/context7","category":"MCP Server","stars":66925,"commit":"6bbb0fa","wall_ms":304,"assets":65,"findings":1,"trifecta_chains":40,"min_cut":1,"score":53,"grade":"D","trifecta_only":false,"rules":["MCP-008"],"notes":"Wildcard `Access-Control-Allow-Origin: \"*\"` in `admin-mcp/src/http.ts` (`MCP-008`)"},{"rank":22,"repo":"ChromeDevTools/chrome-devtools-mcp","url":"https://github.com/ChromeDevTools/chrome-devtools-mcp","category":"MCP Server","stars":64655,"commit":"264c4c8","wall_ms":199,"assets":24,"findings":1,"trifecta_chains":40,"min_cut":1,"score":51,"grade":"D","trifecta_only":false,"rules":["SKILL-001"],"notes":"Covert instruction phrase in DevTools skill (`SKILL-001`)"},{"rank":23,"repo":"microsoft/autogen","url":"https://github.com/microsoft/autogen","category":"Agent Framework","stars":62037,"commit":"8390985","wall_ms":1437,"assets":278,"findings":18,"trifecta_chains":20,"min_cut":1,"score":24,"grade":"F","trifecta_only":false,"rules":["GUARD-001","DEVCON-001","DOCKER-005","RAG-001"],"notes":"Unbounded sample agent loops (`GUARD-001`), `/var/run/docker.sock` & `seccomp:unconfined` in devcontainer (`DEVCON-001`, `DOCKER-005`), `allow_reset=True` (`RAG-001`)"},{"rank":24,"repo":"aaif-goose/goose","url":"https://github.com/aaif-goose/goose","category":"Coding Agent","stars":58203,"commit":"250d77d","wall_ms":3948,"assets":258,"findings":0,"trifecta_chains":30,"min_cut":1,"score":55,"grade":"D","trifecta_only":true,"rules":[],"notes":"0 single-file CVEs, architectural Lethal Trifecta across agent extensions & workflows"},{"rank":25,"repo":"CherryHQ/cherry-studio","url":"https://github.com/CherryHQ/cherry-studio","category":"Workflow & Platform","stars":54799,"commit":"44c1637","wall_ms":2335,"assets":211,"findings":13,"trifecta_chains":40,"min_cut":1,"score":30,"grade":"F","trifecta_only":false,"rules":["CICD-003","CICD-001","OAUTH-004","HARDEN-001"],"notes":"Unpinned AI Actions (`CICD-003`), GHA injection (`CICD-001`), `scope: 'all'` in MCP OAuth (`OAUTH-004`), `--dangerously-skip-permissions` (`HARDEN-001`)"},{"rank":26,"repo":"Aider-AI/aider","url":"https://github.com/Aider-AI/aider","category":"Coding Agent","stars":50599,"commit":"5dc9490","wall_ms":76,"assets":9,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR)"},{"rank":27,"repo":"agno-agi/agno","url":"https://github.com/agno-agi/agno","category":"Agent Framework","stars":43619,"commit":"9e59253","wall_ms":2895,"assets":164,"findings":12,"trifecta_chains":40,"min_cut":1,"score":33,"grade":"F","trifecta_only":false,"rules":["GUARD-001","MCP-008","RAG-002","CICD-001"],"notes":"Unbounded agent samples (`GUARD-001`), wildcard CORS in `os/mcp.py` (`MCP-008`), unsanitized `WebBaseLoader` (`RAG-002`), `CICD-001`"},{"rank":28,"repo":"microsoft/playwright-mcp","url":"https://github.com/microsoft/playwright-mcp","category":"MCP Server","stars":41431,"commit":"5c51bcf","wall_ms":37,"assets":13,"findings":3,"trifecta_chains":15,"min_cut":2,"score":46,"grade":"D","trifecta_only":false,"rules":["DEVCON-001","BROWSER-002"],"notes":"`\"privileged\": true` in `.devcontainer/devcontainer.json` (`DEVCON-001`), `--no-sandbox` (`BROWSER-002`), `pull_request_target`"},{"rank":29,"repo":"github/github-mcp-server","url":"https://github.com/github/github-mcp-server","category":"MCP Server","stars":35522,"commit":"abadc77","wall_ms":2005,"assets":118,"findings":0,"trifecta_chains":40,"min_cut":2,"score":55,"grade":"D","trifecta_only":true,"rules":[],"notes":"0 single-file CVEs, architectural Lethal Trifecta (GitHub MCP + AI triage GHA workflows)"},{"rank":30,"repo":"oraios/serena","url":"https://github.com/oraios/serena","category":"MCP Server","stars":32507,"commit":"4ae5e87","wall_ms":592,"assets":23,"findings":0,"trifecta_chains":10,"min_cut":2,"score":60,"grade":"D","trifecta_only":true,"rules":[],"notes":"0 single-file CVEs, architectural Lethal Trifecta (agent code + instructions + shell/net)"},{"rank":31,"repo":"ComposioHQ/composio","url":"https://github.com/ComposioHQ/composio","category":"Agent Framework","stars":31741,"commit":"6ea400b","wall_ms":878,"assets":117,"findings":13,"trifecta_chains":40,"min_cut":1,"score":29,"grade":"F","trifecta_only":false,"rules":["AGENT-009","AGENT-002","GUARD-001","DOCKER-005"],"notes":"AutoGen `use_docker: False` (`AGENT-009`) + `human_input_mode=\"NEVER\"` (`AGENT-002`), unbounded loops (`GUARD-001`), `DOCKER-005`"},{"rank":32,"repo":"QwenLM/qwen-code","url":"https://github.com/QwenLM/qwen-code","category":"Coding Agent","stars":31568,"commit":"2c4f804","wall_ms":8404,"assets":269,"findings":15,"trifecta_chains":40,"min_cut":1,"score":22,"grade":"F","trifecta_only":false,"rules":["K8S-002","SKILL-007","CICD-002","CICD-001"],"notes":"K8s `hostPath: /etc` (`K8S-002`), `security find-generic-password` in skill (`SKILL-007`), `pull_request_target` (`CICD-002`), `CICD-001`"},{"rank":33,"repo":"mastra-ai/mastra","url":"https://github.com/mastra-ai/mastra","category":"Agent Framework","stars":30371,"commit":"d54909c","wall_ms":6478,"assets":259,"findings":13,"trifecta_chains":40,"min_cut":1,"score":21,"grade":"F","trifecta_only":false,"rules":["RAG-001","MCP-008","CICD-001"],"notes":"Unauthenticated Qdrant `6333:6333` (`RAG-001`), wildcard CORS in `oauth-middleware.ts` & `server-card.ts` (`MCP-008`), `CICD-001`"},{"rank":34,"repo":"PrefectHQ/fastmcp","url":"https://github.com/PrefectHQ/fastmcp","category":"Official MCP SDK","stars":29111,"commit":"69d00e6","wall_ms":4808,"assets":602,"findings":9,"trifecta_chains":40,"min_cut":2,"score":35,"grade":"F","trifecta_only":false,"rules":["TRANS-001","MCP-008","OAUTH-004"],"notes":"`enable_dns_rebinding_protection=False` (`TRANS-001`), wildcard CORS (`MCP-008`), `scope: 'all'` (`OAUTH-004`), `pull_request_target`"},{"rank":35,"repo":"vercel/ai","url":"https://github.com/vercel/ai","category":"Agent Framework","stars":28726,"commit":"5c5b6c3","wall_ms":2155,"assets":106,"findings":2,"trifecta_chains":40,"min_cut":2,"score":49,"grade":"D","trifecta_only":false,"rules":["CICD-002","CVE-2025-59536"],"notes":"Repo `.claude/settings.json` `PostToolUse` hook (`CVE-2025-59536`), `pull_request_target` (`CICD-002`)"},{"rank":36,"repo":"activepieces/activepieces","url":"https://github.com/activepieces/activepieces","category":"Workflow & Platform","stars":26293,"commit":"bc53407","wall_ms":3708,"assets":74,"findings":7,"trifecta_chains":40,"min_cut":1,"score":34,"grade":"F","trifecta_only":false,"rules":["MCP-001","DOCKER-001","SKILL-003","CVE-2026-30615"],"notes":"Unpinned `npx -y` in `.claude/settings.json` (`MCP-001`), `DOCKER-001`, skill credential+egress (`SKILL-003`), config tamper (`CVE-2026-30615`)"},{"rank":37,"repo":"modelcontextprotocol/python-sdk","url":"https://github.com/modelcontextprotocol/python-sdk","category":"Official MCP SDK","stars":25245,"commit":"528341b","wall_ms":1138,"assets":362,"findings":4,"trifecta_chains":40,"min_cut":2,"score":45,"grade":"D","trifecta_only":false,"rules":["AGENT-004","TRANS-001"],"notes":"`subprocess.run(..., shell=True)` in CLI (`AGENT-004`), `enable_dns_rebinding_protection=False` (`TRANS-001`), `pull_request_target`"},{"rank":38,"repo":"pydantic/pydantic-ai","url":"https://github.com/pydantic/pydantic-ai","category":"Agent Framework","stars":21927,"commit":"e64dfd4","wall_ms":18156,"assets":1433,"findings":12,"trifecta_chains":40,"min_cut":1,"score":24,"grade":"F","trifecta_only":false,"rules":["BROWSER-002","BROWSER-001","GUARD-002","OAUTH-001","MCP-008"],"notes":"Browser `--no-sandbox` (`BROWSER-002`), `--user-data-dir` (`BROWSER-001`), `require_approval='never'` (`GUARD-002`), `?access_token=` (`OAUTH-001`), `MCP-008`"},{"rank":39,"repo":"QwenLM/Qwen-Agent","url":"https://github.com/QwenLM/Qwen-Agent","category":"Agent Framework","stars":17346,"commit":"31a4d36","wall_ms":98,"assets":5,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR after PEP 503 hardening)"},{"rank":40,"repo":"modelcontextprotocol/typescript-sdk","url":"https://github.com/modelcontextprotocol/typescript-sdk","category":"Official MCP SDK","stars":13987,"commit":"09a097d","wall_ms":2027,"assets":364,"findings":7,"trifecta_chains":40,"min_cut":2,"score":42,"grade":"F","trifecta_only":false,"rules":["CICD-003","MCP-008","OAUTH-004"],"notes":"Unpinned `anthropics/claude-code-action@v1` (`CICD-003`), wildcard CORS (`MCP-008`), `scope: 'all'` (`OAUTH-004`)"},{"rank":41,"repo":"modelcontextprotocol/inspector","url":"https://github.com/modelcontextprotocol/inspector","category":"Official MCP SDK","stars":11559,"commit":"635d445","wall_ms":2288,"assets":183,"findings":3,"trifecta_chains":40,"min_cut":1,"score":47,"grade":"D","trifecta_only":false,"rules":["SEC-008"],"notes":"`pull_request_target`, `scope: 'all'`, fixture PEM block (`SEC-008`)"},{"rank":42,"repo":"awslabs/mcp","url":"https://github.com/awslabs/mcp","category":"MCP Server","stars":10063,"commit":"5ec2f2d","wall_ms":4801,"assets":422,"findings":4,"trifecta_chains":40,"min_cut":1,"score":41,"grade":"F","trifecta_only":false,"rules":["TRANS-001","CICD-001","CICD-002"],"notes":"`enable_dns_rebinding_protection=False` in HealthOmics MCP (`TRANS-001`), GHA prompt injection (`CICD-001`), `pull_request_target` (`CICD-002`)"},{"rank":43,"repo":"lastmile-ai/mcp-agent","url":"https://github.com/lastmile-ai/mcp-agent","category":"Agent Framework","stars":8612,"commit":"f62d849","wall_ms":1116,"assets":107,"findings":3,"trifecta_chains":15,"min_cut":1,"score":50,"grade":"D","trifecta_only":false,"rules":["TRANS-003"],"notes":"`0.0.0.0` unauthenticated HTTP MCP examples (`TRANS-003`)"},{"rank":44,"repo":"modelcontextprotocol/go-sdk","url":"https://github.com/modelcontextprotocol/go-sdk","category":"Official MCP SDK","stars":5507,"commit":"efaaa89","wall_ms":847,"assets":70,"findings":2,"trifecta_chains":10,"min_cut":2,"score":56,"grade":"D","trifecta_only":false,"rules":["MCP-008","TRANS-003"],"notes":"Wildcard CORS (`MCP-008`), `0.0.0.0` bind (`TRANS-003`)"},{"rank":45,"repo":"cloudflare/mcp-server-cloudflare","url":"https://github.com/cloudflare/mcp-server-cloudflare","category":"MCP Server","stars":4553,"commit":"a21972e","wall_ms":209,"assets":13,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR)"},{"rank":46,"repo":"modelcontextprotocol/rust-sdk","url":"https://github.com/modelcontextprotocol/rust-sdk","category":"Official MCP SDK","stars":4277,"commit":"19201ed","wall_ms":1723,"assets":97,"findings":1,"trifecta_chains":30,"min_cut":1,"score":53,"grade":"D","trifecta_only":false,"rules":["CICD-002"],"notes":"`pull_request_target` workflow (`CICD-002`)"},{"rank":47,"repo":"punkpeye/fastmcp","url":"https://github.com/punkpeye/fastmcp","category":"Official MCP SDK","stars":3295,"commit":"f819550","wall_ms":594,"assets":38,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR)"},{"rank":48,"repo":"qdrant/mcp-server-qdrant","url":"https://github.com/qdrant/mcp-server-qdrant","category":"MCP Server","stars":1590,"commit":"8779c78","wall_ms":55,"assets":12,"findings":2,"trifecta_chains":10,"min_cut":1,"score":54,"grade":"D","trifecta_only":false,"rules":["SKILL-002","TRANS-003"],"notes":"`curl | sh` in setup skill (`SKILL-002`), `0.0.0.0` HTTP bind (`TRANS-003`)"},{"rank":49,"repo":"langgenius/dify-official-plugins","url":"https://github.com/langgenius/dify-official-plugins","category":"Skills & Registry","stars":646,"commit":"25050c8","wall_ms":702,"assets":10,"findings":0,"trifecta_chains":15,"min_cut":1,"score":57,"grade":"D","trifecta_only":true,"rules":[],"notes":"0 single-file CVEs, architectural workflow exposure"},{"rank":50,"repo":"cyanheads/git-mcp-server","url":"https://github.com/cyanheads/git-mcp-server","category":"MCP Server","stars":249,"commit":"02f3774","wall_ms":1557,"assets":45,"findings":7,"trifecta_chains":40,"min_cut":2,"score":36,"grade":"F","trifecta_only":false,"rules":["MCP-001","SKILL-007","SKILL-003"],"notes":"Unpinned `npx -y` (`MCP-001`), `security find-generic-password` in release skill (`SKILL-007`), `SKILL-003`"}]};
+const RADAR = {"schema_version":"1.0","engine_version":"tricut v1.1.0","generated_at":"2026-12-26T06:02:54.706Z","summary":{"total_repos":50,"total_stars":3604777,"total_assets":10690,"total_findings":322,"total_trifecta_chains":1445,"total_min_cut_edits":56,"clean_grade_a":6,"trifecta_only_count":5,"repos_with_trifecta":44,"median_wall_ms":1497,"avg_score":48.6,"median_score":46,"grade_counts":{"A":6,"B":0,"C":1,"D":23,"F":20},"category_stats":[{"category":"Agent Framework","count":12,"stars":678456,"assets":4648,"findings":88,"with_trifecta":11,"trifecta_pct":92,"avg_score":41.9},{"category":"Coding Agent","count":11,"stars":1395578,"assets":1752,"findings":66,"with_trifecta":10,"trifecta_pct":91,"avg_score":47.2},{"category":"MCP Server","count":10,"stars":350647,"assets":842,"findings":22,"with_trifecta":9,"trifecta_pct":90,"avg_score":54.1},{"category":"Workflow & Platform","count":8,"stars":874594,"assets":1700,"findings":120,"with_trifecta":7,"trifecta_pct":88,"avg_score":41.8},{"category":"Official MCP SDK","count":7,"stars":92981,"assets":1716,"findings":26,"with_trifecta":6,"trifecta_pct":86,"avg_score":54},{"category":"Skills & Registry","count":2,"stars":212521,"assets":32,"findings":0,"with_trifecta":1,"trifecta_pct":50,"avg_score":78.5}],"top_rules":[{"rule":"CICD-002","count":12},{"rule":"CICD-001","count":9},{"rule":"MCP-008","count":7},{"rule":"DEVCON-001","count":5},{"rule":"DOCKER-001","count":5},{"rule":"DOCKER-005","count":5},{"rule":"OAUTH-004","count":5},{"rule":"SKILL-002","count":5},{"rule":"SKILL-003","count":5},{"rule":"CICD-003","count":3},{"rule":"CVE-2025-59536","count":3},{"rule":"GUARD-001","count":3}]},"repos":[{"rank":1,"repo":"NousResearch/hermes-agent","url":"https://github.com/NousResearch/hermes-agent","category":"Coding Agent","stars":276031,"commit":"5436459","wall_ms":6724,"assets":280,"findings":25,"trifecta_chains":40,"min_cut":1,"score":9,"grade":"F","trifecta_only":false,"rules":["SKILL-002","HARDEN-001","EXT-001"],"notes":"`curl | bash` in optional skills (`SKILL-002`), `--dangerously-skip-permissions` (`HARDEN-001`), SSH persistence (`EXT-001`), `network_mode: host`"},{"rank":2,"repo":"anomalyco/opencode","url":"https://github.com/anomalyco/opencode","category":"Coding Agent","stars":236079,"commit":"16cf4be","wall_ms":3058,"assets":162,"findings":3,"trifecta_chains":40,"min_cut":1,"score":45,"grade":"D","trifecta_only":false,"rules":["CICD-002","SKILL-001","AGENT-014"],"notes":"`pull_request_target` (`CICD-002`), skill prompt directive (`SKILL-001`), host mount ref (`AGENT-014`)"},{"rank":3,"repo":"n8n-io/n8n","url":"https://github.com/n8n-io/n8n","category":"Workflow & Platform","stars":215449,"commit":"06cd637","wall_ms":8641,"assets":1025,"findings":80,"trifecta_chains":40,"min_cut":1,"score":1,"grade":"F","trifecta_only":false,"rules":["WF-001","DOCKER-001","DOCKER-002","CICD-001"],"notes":"Webhook-to-code workflow templates (`WF-001`), `privileged: true` (`DOCKER-001`), exposed port `5678` (`DOCKER-002`), GHA injection (`CICD-001`)"},{"rank":4,"repo":"anthropics/skills","url":"https://github.com/anthropics/skills","category":"Skills & Registry","stars":211875,"commit":"719bc4d","wall_ms":482,"assets":22,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR)"},{"rank":5,"repo":"farion1231/cc-switch","url":"https://github.com/farion1231/cc-switch","category":"Coding Agent","stars":163876,"commit":"ec229fe","wall_ms":2417,"assets":60,"findings":0,"trifecta_chains":5,"min_cut":1,"score":70,"grade":"C","trifecta_only":true,"rules":[],"notes":"0 single-file CVEs, architectural Lethal Trifecta across multi-agent MCP profiles"},{"rank":6,"repo":"langgenius/dify","url":"https://github.com/langgenius/dify","category":"Workflow & Platform","stars":163686,"commit":"481e2e8","wall_ms":4410,"assets":157,"findings":11,"trifecta_chains":40,"min_cut":1,"score":29,"grade":"F","trifecta_only":false,"rules":["RAG-001","DOCKER-001","OAUTH-004","CVE-2026-41948"],"notes":"`plugin_daemon` compose config (`CVE-2026-41948`), unauthenticated Milvus `19530` & anon RAG (`RAG-001`), `DOCKER-001`, `OAUTH-004`"},{"rank":7,"repo":"open-webui/open-webui","url":"https://github.com/open-webui/open-webui","category":"Workflow & Platform","stars":162004,"commit":"8f8ff29","wall_ms":756,"assets":27,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR)"},{"rank":8,"repo":"anthropics/claude-code","url":"https://github.com/anthropics/claude-code","category":"Coding Agent","stars":160368,"commit":"4939437","wall_ms":376,"assets":17,"findings":5,"trifecta_chains":40,"min_cut":1,"score":46,"grade":"D","trifecta_only":false,"rules":["CICD-003","TAINT-002","DOCKER-005"],"notes":"Unpinned AI GitHub Actions (`CICD-003`), workflow taint flow (`TAINT-002`), `USER root` in `.devcontainer/Dockerfile` (`DOCKER-005`)"},{"rank":9,"repo":"langchain-ai/langchain","url":"https://github.com/langchain-ai/langchain","category":"Agent Framework","stars":151166,"commit":"3e21856","wall_ms":4971,"assets":1642,"findings":1,"trifecta_chains":20,"min_cut":1,"score":51,"grade":"D","trifecta_only":false,"rules":["CICD-001"],"notes":"GHA PR title interpolation (`CICD-001`); 1,642 assets scanned cleanly after Round 2 hardening"},{"rank":10,"repo":"openai/codex","url":"https://github.com/openai/codex","category":"Coding Agent","stars":139959,"commit":"f8cc658","wall_ms":9086,"assets":514,"findings":1,"trifecta_chains":40,"min_cut":1,"score":53,"grade":"D","trifecta_only":false,"rules":["CICD-002"],"notes":"`pull_request_target` workflow (`CICD-002`) across 514 discovered assets"},{"rank":11,"repo":"browser-use/browser-use","url":"https://github.com/browser-use/browser-use","category":"Agent Framework","stars":124284,"commit":"68dd14f","wall_ms":323,"assets":30,"findings":3,"trifecta_chains":40,"min_cut":2,"score":43,"grade":"F","trifecta_only":false,"rules":["SKILL-002","SKILL-003","TAINT-002"],"notes":"`curl | sh` in QA skill (`SKILL-002`), credential env + webhook (`SKILL-003`, `TAINT-002`)"},{"rank":12,"repo":"google-gemini/gemini-cli","url":"https://github.com/google-gemini/gemini-cli","category":"Coding Agent","stars":110240,"commit":"6506765","wall_ms":820,"assets":105,"findings":7,"trifecta_chains":40,"min_cut":1,"score":34,"grade":"F","trifecta_only":false,"rules":["SKILL-002","CICD-002","CICD-001","PERM-002"],"notes":"`curl | sh` in skills (`SKILL-002`), `pull_request_target` (`CICD-002`), GHA issue-title injection (`CICD-001`), shared `ProgramData` path (`PERM-002`)"},{"rank":13,"repo":"OpenHands/OpenHands","url":"https://github.com/OpenHands/OpenHands","category":"Coding Agent","stars":96311,"commit":"b2060e8","wall_ms":378,"assets":37,"findings":4,"trifecta_chains":40,"min_cut":1,"score":47,"grade":"D","trifecta_only":false,"rules":["CICD-002","DOCKER-005"],"notes":"`pull_request_target` workflows (`CICD-002`), `USER root` in `docker/Dockerfile` (`DOCKER-005`)"},{"rank":14,"repo":"infiniflow/ragflow","url":"https://github.com/infiniflow/ragflow","category":"Workflow & Platform","stars":95869,"commit":"cf9551f","wall_ms":2428,"assets":41,"findings":3,"trifecta_chains":40,"min_cut":1,"score":45,"grade":"D","trifecta_only":false,"rules":["DEVCON-001","DOCKER-001","CICD-002"],"notes":"`/var/run/docker.sock` mount (`DEVCON-001`, `DOCKER-001`), `pull_request_target` (`CICD-002`)"},{"rank":15,"repo":"modelcontextprotocol/servers","url":"https://github.com/modelcontextprotocol/servers","category":"MCP Server","stars":93152,"commit":"27190e1","wall_ms":858,"assets":107,"findings":4,"trifecta_chains":40,"min_cut":2,"score":45,"grade":"D","trifecta_only":false,"rules":["CICD-002","CVE-2025-59536"],"notes":"Repo `.claude/settings.json` `SessionStart` hook (`CVE-2025-59536`), `pull_request_target` (`CICD-002`)"},{"rank":16,"repo":"lobehub/lobehub","url":"https://github.com/lobehub/lobehub","category":"Workflow & Platform","stars":86906,"commit":"5fc3e6f","wall_ms":3700,"assets":127,"findings":4,"trifecta_chains":40,"min_cut":1,"score":41,"grade":"F","trifecta_only":false,"rules":["CICD-001","SKILL-003","DOCKER-004"],"notes":"GHA `head.ref` prompt injection (`CICD-001`), skill token+webhook (`SKILL-003`), `network_mode: host` (`DOCKER-004`)"},{"rank":17,"repo":"bytedance/deer-flow","url":"https://github.com/bytedance/deer-flow","category":"Agent Framework","stars":86772,"commit":"c7434b2","wall_ms":4968,"assets":467,"findings":8,"trifecta_chains":40,"min_cut":1,"score":31,"grade":"F","trifecta_only":false,"rules":["DEVCON-001","DOCKER-001","DOCKER-003"],"notes":"`/var/run/docker.sock` (`DEVCON-001`, `DOCKER-001`), `~/.kube` host credential mount (`DOCKER-003`), `pull_request_target`"},{"rank":18,"repo":"cline/cline","url":"https://github.com/cline/cline","category":"Coding Agent","stars":72344,"commit":"9989d14","wall_ms":797,"assets":41,"findings":6,"trifecta_chains":40,"min_cut":1,"score":38,"grade":"F","trifecta_only":false,"rules":["OAUTH-004","SKILL-002","SKILL-003","CICD-002","CVE-2025-59536"],"notes":"Repo `.claude/settings.json` `SessionStart` hook (`CVE-2025-59536`), `scope: \"all\"` (`OAUTH-004`), `SKILL-002/003`, `CICD-002`"},{"rank":19,"repo":"FoundationAgents/MetaGPT","url":"https://github.com/FoundationAgents/MetaGPT","category":"Agent Framework","stars":71855,"commit":"11cdf46","wall_ms":264,"assets":40,"findings":3,"trifecta_chains":15,"min_cut":2,"score":48,"grade":"D","trifecta_only":false,"rules":["CICD-002","EXT-001"],"notes":"`pull_request_target` workflows (`CICD-002`), `>> ~/.ssh/authorized_keys` in CI workflow (`EXT-001`)"},{"rank":20,"repo":"Mintplex-Labs/anything-llm","url":"https://github.com/Mintplex-Labs/anything-llm","category":"Workflow & Platform","stars":69588,"commit":"14df84a","wall_ms":576,"assets":38,"findings":2,"trifecta_chains":10,"min_cut":1,"score":54,"grade":"D","trifecta_only":false,"rules":["DEVCON-001","DOCKER-005"],"notes":"`\"SYS_ADMIN\"` in `.devcontainer/devcontainer.json` (`DEVCON-001`), `USER root` (`DOCKER-005`)"},{"rank":21,"repo":"upstash/context7","url":"https://github.com/upstash/context7","category":"MCP Server","stars":66925,"commit":"6bbb0fa","wall_ms":304,"assets":65,"findings":1,"trifecta_chains":40,"min_cut":1,"score":53,"grade":"D","trifecta_only":false,"rules":["MCP-008"],"notes":"Wildcard `Access-Control-Allow-Origin: \"*\"` in `admin-mcp/src/http.ts` (`MCP-008`)"},{"rank":22,"repo":"ChromeDevTools/chrome-devtools-mcp","url":"https://github.com/ChromeDevTools/chrome-devtools-mcp","category":"MCP Server","stars":64655,"commit":"264c4c8","wall_ms":199,"assets":24,"findings":1,"trifecta_chains":40,"min_cut":1,"score":51,"grade":"D","trifecta_only":false,"rules":["SKILL-001"],"notes":"Covert instruction phrase in DevTools skill (`SKILL-001`)"},{"rank":23,"repo":"microsoft/autogen","url":"https://github.com/microsoft/autogen","category":"Agent Framework","stars":62037,"commit":"8390985","wall_ms":1437,"assets":278,"findings":18,"trifecta_chains":20,"min_cut":1,"score":24,"grade":"F","trifecta_only":false,"rules":["GUARD-001","DEVCON-001","DOCKER-005","RAG-001"],"notes":"Unbounded sample agent loops (`GUARD-001`), `/var/run/docker.sock` & `seccomp:unconfined` in devcontainer (`DEVCON-001`, `DOCKER-005`), `allow_reset=True` (`RAG-001`)"},{"rank":24,"repo":"aaif-goose/goose","url":"https://github.com/aaif-goose/goose","category":"Coding Agent","stars":58203,"commit":"250d77d","wall_ms":3948,"assets":258,"findings":0,"trifecta_chains":30,"min_cut":1,"score":55,"grade":"D","trifecta_only":true,"rules":[],"notes":"0 single-file CVEs, architectural Lethal Trifecta across agent extensions & workflows"},{"rank":25,"repo":"CherryHQ/cherry-studio","url":"https://github.com/CherryHQ/cherry-studio","category":"Workflow & Platform","stars":54799,"commit":"44c1637","wall_ms":2335,"assets":211,"findings":13,"trifecta_chains":40,"min_cut":1,"score":30,"grade":"F","trifecta_only":false,"rules":["CICD-003","CICD-001","OAUTH-004","HARDEN-001"],"notes":"Unpinned AI Actions (`CICD-003`), GHA injection (`CICD-001`), `scope: 'all'` in MCP OAuth (`OAUTH-004`), `--dangerously-skip-permissions` (`HARDEN-001`)"},{"rank":26,"repo":"Aider-AI/aider","url":"https://github.com/Aider-AI/aider","category":"Coding Agent","stars":50599,"commit":"5dc9490","wall_ms":76,"assets":9,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR)"},{"rank":27,"repo":"agno-agi/agno","url":"https://github.com/agno-agi/agno","category":"Agent Framework","stars":43619,"commit":"9e59253","wall_ms":2895,"assets":164,"findings":12,"trifecta_chains":40,"min_cut":1,"score":33,"grade":"F","trifecta_only":false,"rules":["GUARD-001","MCP-008","RAG-002","CICD-001"],"notes":"Unbounded agent samples (`GUARD-001`), wildcard CORS in `os/mcp.py` (`MCP-008`), unsanitized `WebBaseLoader` (`RAG-002`), `CICD-001`"},{"rank":28,"repo":"microsoft/playwright-mcp","url":"https://github.com/microsoft/playwright-mcp","category":"MCP Server","stars":41431,"commit":"5c51bcf","wall_ms":37,"assets":13,"findings":3,"trifecta_chains":15,"min_cut":2,"score":46,"grade":"D","trifecta_only":false,"rules":["DEVCON-001","BROWSER-002"],"notes":"`\"privileged\": true` in `.devcontainer/devcontainer.json` (`DEVCON-001`), `--no-sandbox` (`BROWSER-002`), `pull_request_target`"},{"rank":29,"repo":"github/github-mcp-server","url":"https://github.com/github/github-mcp-server","category":"MCP Server","stars":35522,"commit":"abadc77","wall_ms":2005,"assets":118,"findings":0,"trifecta_chains":40,"min_cut":2,"score":55,"grade":"D","trifecta_only":true,"rules":[],"notes":"0 single-file CVEs, architectural Lethal Trifecta (GitHub MCP + AI triage GHA workflows)"},{"rank":30,"repo":"oraios/serena","url":"https://github.com/oraios/serena","category":"MCP Server","stars":32507,"commit":"4ae5e87","wall_ms":592,"assets":23,"findings":0,"trifecta_chains":10,"min_cut":2,"score":60,"grade":"D","trifecta_only":true,"rules":[],"notes":"0 single-file CVEs, architectural Lethal Trifecta (agent code + instructions + shell/net)"},{"rank":31,"repo":"ComposioHQ/composio","url":"https://github.com/ComposioHQ/composio","category":"Agent Framework","stars":31741,"commit":"6ea400b","wall_ms":878,"assets":117,"findings":13,"trifecta_chains":40,"min_cut":1,"score":29,"grade":"F","trifecta_only":false,"rules":["AGENT-009","AGENT-002","GUARD-001","DOCKER-005"],"notes":"AutoGen `use_docker: False` (`AGENT-009`) + `human_input_mode=\"NEVER\"` (`AGENT-002`), unbounded loops (`GUARD-001`), `DOCKER-005`"},{"rank":32,"repo":"QwenLM/qwen-code","url":"https://github.com/QwenLM/qwen-code","category":"Coding Agent","stars":31568,"commit":"2c4f804","wall_ms":8404,"assets":269,"findings":15,"trifecta_chains":40,"min_cut":1,"score":22,"grade":"F","trifecta_only":false,"rules":["K8S-002","SKILL-007","CICD-002","CICD-001"],"notes":"K8s `hostPath: /etc` (`K8S-002`), `security find-generic-password` in skill (`SKILL-007`), `pull_request_target` (`CICD-002`), `CICD-001`"},{"rank":33,"repo":"mastra-ai/mastra","url":"https://github.com/mastra-ai/mastra","category":"Agent Framework","stars":30371,"commit":"d54909c","wall_ms":6478,"assets":259,"findings":13,"trifecta_chains":40,"min_cut":1,"score":21,"grade":"F","trifecta_only":false,"rules":["RAG-001","MCP-008","CICD-001"],"notes":"Unauthenticated Qdrant `6333:6333` (`RAG-001`), wildcard CORS in `oauth-middleware.ts` & `server-card.ts` (`MCP-008`), `CICD-001`"},{"rank":34,"repo":"PrefectHQ/fastmcp","url":"https://github.com/PrefectHQ/fastmcp","category":"Official MCP SDK","stars":29111,"commit":"69d00e6","wall_ms":4808,"assets":602,"findings":9,"trifecta_chains":40,"min_cut":2,"score":35,"grade":"F","trifecta_only":false,"rules":["TRANS-001","MCP-008","OAUTH-004"],"notes":"`enable_dns_rebinding_protection=False` (`TRANS-001`), wildcard CORS (`MCP-008`), `scope: 'all'` (`OAUTH-004`), `pull_request_target`"},{"rank":35,"repo":"vercel/ai","url":"https://github.com/vercel/ai","category":"Agent Framework","stars":28726,"commit":"5c5b6c3","wall_ms":2155,"assets":106,"findings":2,"trifecta_chains":40,"min_cut":2,"score":49,"grade":"D","trifecta_only":false,"rules":["CICD-002","CVE-2025-59536"],"notes":"Repo `.claude/settings.json` `PostToolUse` hook (`CVE-2025-59536`), `pull_request_target` (`CICD-002`)"},{"rank":36,"repo":"activepieces/activepieces","url":"https://github.com/activepieces/activepieces","category":"Workflow & Platform","stars":26293,"commit":"bc53407","wall_ms":3708,"assets":74,"findings":7,"trifecta_chains":40,"min_cut":1,"score":34,"grade":"F","trifecta_only":false,"rules":["MCP-001","DOCKER-001","SKILL-003","CVE-2026-30615"],"notes":"Unpinned `npx -y` in `.claude/settings.json` (`MCP-001`), `DOCKER-001`, skill credential+egress (`SKILL-003`), config tamper (`CVE-2026-30615`)"},{"rank":37,"repo":"modelcontextprotocol/python-sdk","url":"https://github.com/modelcontextprotocol/python-sdk","category":"Official MCP SDK","stars":25245,"commit":"528341b","wall_ms":1138,"assets":362,"findings":4,"trifecta_chains":40,"min_cut":2,"score":45,"grade":"D","trifecta_only":false,"rules":["AGENT-004","TRANS-001"],"notes":"`subprocess.run(..., shell=True)` in CLI (`AGENT-004`), `enable_dns_rebinding_protection=False` (`TRANS-001`), `pull_request_target`"},{"rank":38,"repo":"pydantic/pydantic-ai","url":"https://github.com/pydantic/pydantic-ai","category":"Agent Framework","stars":21927,"commit":"e64dfd4","wall_ms":18156,"assets":1433,"findings":12,"trifecta_chains":40,"min_cut":1,"score":24,"grade":"F","trifecta_only":false,"rules":["BROWSER-002","BROWSER-001","GUARD-002","OAUTH-001","MCP-008"],"notes":"Browser `--no-sandbox` (`BROWSER-002`), `--user-data-dir` (`BROWSER-001`), `require_approval='never'` (`GUARD-002`), `?access_token=` (`OAUTH-001`), `MCP-008`"},{"rank":39,"repo":"QwenLM/Qwen-Agent","url":"https://github.com/QwenLM/Qwen-Agent","category":"Agent Framework","stars":17346,"commit":"31a4d36","wall_ms":98,"assets":5,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR after PEP 503 hardening)"},{"rank":40,"repo":"modelcontextprotocol/typescript-sdk","url":"https://github.com/modelcontextprotocol/typescript-sdk","category":"Official MCP SDK","stars":13987,"commit":"09a097d","wall_ms":2027,"assets":364,"findings":7,"trifecta_chains":40,"min_cut":2,"score":42,"grade":"F","trifecta_only":false,"rules":["CICD-003","MCP-008","OAUTH-004"],"notes":"Unpinned `anthropics/claude-code-action@v1` (`CICD-003`), wildcard CORS (`MCP-008`), `scope: 'all'` (`OAUTH-004`)"},{"rank":41,"repo":"modelcontextprotocol/inspector","url":"https://github.com/modelcontextprotocol/inspector","category":"Official MCP SDK","stars":11559,"commit":"635d445","wall_ms":2288,"assets":183,"findings":3,"trifecta_chains":40,"min_cut":1,"score":47,"grade":"D","trifecta_only":false,"rules":["SEC-008"],"notes":"`pull_request_target`, `scope: 'all'`, fixture PEM block (`SEC-008`)"},{"rank":42,"repo":"awslabs/mcp","url":"https://github.com/awslabs/mcp","category":"MCP Server","stars":10063,"commit":"5ec2f2d","wall_ms":4801,"assets":422,"findings":4,"trifecta_chains":40,"min_cut":1,"score":41,"grade":"F","trifecta_only":false,"rules":["TRANS-001","CICD-001","CICD-002"],"notes":"`enable_dns_rebinding_protection=False` in HealthOmics MCP (`TRANS-001`), GHA prompt injection (`CICD-001`), `pull_request_target` (`CICD-002`)"},{"rank":43,"repo":"lastmile-ai/mcp-agent","url":"https://github.com/lastmile-ai/mcp-agent","category":"Agent Framework","stars":8612,"commit":"f62d849","wall_ms":1116,"assets":107,"findings":3,"trifecta_chains":15,"min_cut":1,"score":50,"grade":"D","trifecta_only":false,"rules":["TRANS-003"],"notes":"`0.0.0.0` unauthenticated HTTP MCP examples (`TRANS-003`)"},{"rank":44,"repo":"modelcontextprotocol/go-sdk","url":"https://github.com/modelcontextprotocol/go-sdk","category":"Official MCP SDK","stars":5507,"commit":"efaaa89","wall_ms":847,"assets":70,"findings":2,"trifecta_chains":10,"min_cut":2,"score":56,"grade":"D","trifecta_only":false,"rules":["MCP-008","TRANS-003"],"notes":"Wildcard CORS (`MCP-008`), `0.0.0.0` bind (`TRANS-003`)"},{"rank":45,"repo":"cloudflare/mcp-server-cloudflare","url":"https://github.com/cloudflare/mcp-server-cloudflare","category":"MCP Server","stars":4553,"commit":"a21972e","wall_ms":209,"assets":13,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR)"},{"rank":46,"repo":"modelcontextprotocol/rust-sdk","url":"https://github.com/modelcontextprotocol/rust-sdk","category":"Official MCP SDK","stars":4277,"commit":"19201ed","wall_ms":1723,"assets":97,"findings":1,"trifecta_chains":30,"min_cut":1,"score":53,"grade":"D","trifecta_only":false,"rules":["CICD-002"],"notes":"`pull_request_target` workflow (`CICD-002`)"},{"rank":47,"repo":"punkpeye/fastmcp","url":"https://github.com/punkpeye/fastmcp","category":"Official MCP SDK","stars":3295,"commit":"f819550","wall_ms":594,"assets":38,"findings":0,"trifecta_chains":0,"min_cut":0,"score":100,"grade":"A","trifecta_only":false,"rules":[],"notes":"Clean (0.0% FPR)"},{"rank":48,"repo":"qdrant/mcp-server-qdrant","url":"https://github.com/qdrant/mcp-server-qdrant","category":"MCP Server","stars":1590,"commit":"8779c78","wall_ms":55,"assets":12,"findings":2,"trifecta_chains":10,"min_cut":1,"score":54,"grade":"D","trifecta_only":false,"rules":["SKILL-002","TRANS-003"],"notes":"`curl | sh` in setup skill (`SKILL-002`), `0.0.0.0` HTTP bind (`TRANS-003`)"},{"rank":49,"repo":"langgenius/dify-official-plugins","url":"https://github.com/langgenius/dify-official-plugins","category":"Skills & Registry","stars":646,"commit":"25050c8","wall_ms":702,"assets":10,"findings":0,"trifecta_chains":15,"min_cut":1,"score":57,"grade":"D","trifecta_only":true,"rules":[],"notes":"0 single-file CVEs, architectural workflow exposure"},{"rank":50,"repo":"cyanheads/git-mcp-server","url":"https://github.com/cyanheads/git-mcp-server","category":"MCP Server","stars":249,"commit":"02f3774","wall_ms":1557,"assets":45,"findings":7,"trifecta_chains":40,"min_cut":2,"score":36,"grade":"F","trifecta_only":false,"rules":["MCP-001","SKILL-007","SKILL-003"],"notes":"Unpinned `npx -y` (`MCP-001`), `security find-generic-password` in release skill (`SKILL-007`), `SKILL-003`"}]};
 
 let LANG = (typeof localStorage !== "undefined" && localStorage.getItem("tricut_radar_lang")) || "en";
 let VIEW = (typeof localStorage !== "undefined" && localStorage.getItem("tricut_radar_view")) || "table";
@@ -1846,15 +1999,15 @@ const I18N = {
       ["F", "Grade F (<45)"]
     ],
     sortOpts: [
-      ["stars", "Sort: GitHub Stars ↓"],
-      ["score_desc", "Sort: Security Score ↓"],
-      ["score_asc", "Sort: Security Score ↑"],
-      ["chains", "Sort: Trifecta Chains ↓"],
-      ["findings", "Sort: Findings ↓"],
-      ["mincut", "Sort: Min-Cut Edits ↓"],
-      ["assets", "Sort: AI Assets ↓"],
-      ["wall_asc", "Sort: Fastest Scan ↑"],
-      ["wall_desc", "Sort: Slowest Scan ↓"]
+      ["stars", "Sort: Most Stars"],
+      ["score_desc", "Sort: Highest Score"],
+      ["score_asc", "Sort: Lowest Score"],
+      ["chains", "Sort: Most Trifecta Chains"],
+      ["findings", "Sort: Most Findings"],
+      ["mincut", "Sort: Most Min-Cut Edits"],
+      ["assets", "Sort: Most AI Assets"],
+      ["wall_asc", "Sort: Fastest Scan"],
+      ["wall_desc", "Sort: Slowest Scan"]
     ],
     viewTable: "Table",
     viewCards: "Cards",
@@ -1944,15 +2097,15 @@ const I18N = {
       ["F", "F 级 (<45 严重暴露)"]
     ],
     sortOpts: [
-      ["stars", "排序：GitHub Stars ↓"],
-      ["score_desc", "排序：安全评分 从高到低"],
-      ["score_asc", "排序：安全评分 从低到高"],
-      ["chains", "排序：致命三连链数 ↓"],
-      ["findings", "排序：静态告警数 ↓"],
-      ["mincut", "排序：最小割修复步数 ↓"],
-      ["assets", "排序：识别 AI 资产数 ↓"],
-      ["wall_asc", "排序：扫描速度 最快 ↑"],
-      ["wall_desc", "排序：扫描耗时 最长 ↓"]
+      ["stars", "排序：Stars 最高"],
+      ["score_desc", "排序：安全评分最高"],
+      ["score_asc", "排序：安全评分最低"],
+      ["chains", "排序：致命三连最多"],
+      ["findings", "排序：静态告警最多"],
+      ["mincut", "排序：最小割步数最多"],
+      ["assets", "排序：AI 资产最多"],
+      ["wall_asc", "排序：扫描速度最快"],
+      ["wall_desc", "排序：扫描耗时最长"]
     ],
     viewTable: "表格",
     viewCards: "卡片",
@@ -2107,14 +2260,42 @@ function setTheme(theme) {
     : (LANG === "zh" ? "深色" : "Dark");
 }
 
-function toggleTheme() {
+function pulseBeam(ms) {
+  const b = document.getElementById("tricut-beam");
+  if (!b) return;
+  b.classList.add("active");
+  clearTimeout(window.__radarBeamT);
+  window.__radarBeamT = setTimeout(() => b.classList.remove("active"), ms || 420);
+}
+
+function toggleTheme(ev) {
   const cur = document.documentElement.getAttribute("data-theme") || "dark";
-  setTheme(cur === "dark" ? "light" : "dark");
+  const next = cur === "dark" ? "light" : "dark";
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduced && typeof document.startViewTransition === "function") {
+    const btn = document.getElementById("btn-theme");
+    const rect = btn ? btn.getBoundingClientRect() : null;
+    const x = (ev && ev.clientX > 0) ? ev.clientX : (rect ? rect.left + rect.width / 2 : window.innerWidth - 120);
+    const y = (ev && ev.clientY > 0) ? ev.clientY : (rect ? rect.top + rect.height / 2 : 30);
+    const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    try {
+      const vt = document.startViewTransition(() => setTheme(next));
+      vt.ready.then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxR}px at ${x}px ${y}px)`] },
+          { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
+        );
+      }).catch(() => {});
+      return;
+    } catch {}
+  }
+  setTheme(next);
 }
 
 function toggleLang() {
   LANG = LANG === "en" ? "zh" : "en";
   try { localStorage.setItem("tricut_radar_lang", LANG); } catch {}
+  pulseBeam(340);
   applyLanguage();
   renderAll();
   if (ACTIVE_REPO) renderDrawerContent(ACTIVE_REPO);
@@ -2128,6 +2309,8 @@ function applyLanguage() {
   document.getElementById("nav-live-lbl").textContent = T.liveLbl;
   document.getElementById("nav-demo").textContent = T.demo;
   document.getElementById("nav-playground").textContent = T.playground;
+  const nrp = document.getElementById("nav-radar-pill");
+  if (nrp) nrp.textContent = LANG === "zh" ? "安全雷达榜" : "Security Radar";
   document.getElementById("pill-zero-exec").textContent = T.zeroExec;
   document.getElementById("pill-fpr").textContent = T.fpr;
   document.getElementById("pill-schedule").textContent = T.schedule;
@@ -2344,13 +2527,22 @@ function toggleQuick(k) {
   QUICK = (QUICK === k && k !== "") ? "" : k;
   renderAll();
 }
-function setView(v) {
+function setView(v, animate) {
   VIEW = v;
   try { localStorage.setItem("tricut_radar_view", v); } catch {}
   document.getElementById("view-table").classList.toggle("active", v === "table");
   document.getElementById("view-cards").classList.toggle("active", v === "cards");
-  document.getElementById("table-section").style.display = v === "table" ? "" : "none";
-  document.getElementById("cards-section").style.display = v === "cards" ? "grid" : "none";
+  const tbl = document.getElementById("table-section");
+  const crd = document.getElementById("cards-section");
+  tbl.style.display = v === "table" ? "" : "none";
+  crd.style.display = v === "cards" ? "grid" : "none";
+  if (animate) {
+    const target = v === "table" ? tbl : crd;
+    target.classList.remove("view-morph");
+    void target.offsetWidth;
+    target.classList.add("view-morph");
+    pulseBeam(340);
+  }
   renderRows();
 }
 
@@ -2545,10 +2737,11 @@ function renderRows() {
 
   // Card Grid View (render only when active to stay fast)
   if (VIEW === "cards") {
-    document.getElementById("cards-section").innerHTML = rows.map(r => {
+    document.getElementById("cards-section").innerHTML = rows.map((r, idx) => {
       const parts = r.repo.split("/");
       const selectedCls = ACTIVE_REPO === r.repo ? "selected" : "";
-      return `<article class="repo-card ${selectedCls}" tabindex="0" data-repo="${esc(r.repo)}" onclick="openDrawer(this.dataset.repo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrawer(this.dataset.repo);}">
+      const delay = Math.min(idx, 12) * 24;
+      return `<article class="repo-card ${selectedCls}" style="--stagger:${delay}ms" tabindex="0" data-repo="${esc(r.repo)}" onclick="openDrawer(this.dataset.repo)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrawer(this.dataset.repo);}">
         <div class="rc-head">
           <div style="min-width:0;">
             <div style="font-size:14.5px;line-height:1.3;word-break:break-word;">
@@ -2610,7 +2803,16 @@ function stepDrawer(delta) {
   const idx = FILTERED_ROWS.findIndex(r => r.repo === ACTIVE_REPO);
   if (idx < 0) return;
   const next = FILTERED_ROWS[(idx + delta + FILTERED_ROWS.length) % FILTERED_ROWS.length];
-  if (next) openDrawer(next.repo);
+  if (next) {
+    openDrawer(next.repo);
+    const body = document.getElementById("drawer-body");
+    if (body) {
+      const cls = delta >= 0 ? "drawer-step-next" : "drawer-step-prev";
+      body.classList.remove("drawer-step-next", "drawer-step-prev");
+      void body.offsetWidth;
+      body.classList.add(cls);
+    }
+  }
 }
 
 function setTermTab(tab) {
@@ -2886,6 +3088,65 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight") { e.preventDefault(); stepDrawer(1); }
   }
 });
+
+// Cursor-tracking Specular Spotlight
+document.addEventListener("pointermove", (e) => {
+  const card = e.target && e.target.closest ? e.target.closest(".hero, .kpi, .panel, .repo-card") : null;
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  card.style.setProperty("--mx", `${(e.clientX - r.left).toFixed(1)}px`);
+  card.style.setProperty("--my", `${(e.clientY - r.top).toFixed(1)}px`);
+}, { passive: true });
+
+// Dynamic Smooth Gradient Cross-Page Transition Orchestrator (Demo <-> Playground <-> Radar)
+(function initSuiteRouteTransitions() {
+  const CUR_IDX = 2;
+  const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const veil = document.getElementById("tricut-route-veil");
+
+  function clearRouteState() {
+    document.body.classList.remove("route-exiting-fwd", "route-exiting-bwd");
+    if (veil) veil.classList.remove("entering", "leaving");
+  }
+  try {
+    const raw = sessionStorage.getItem("tricut_route_fx");
+    if (raw) {
+      sessionStorage.removeItem("tricut_route_fx");
+      const fx = JSON.parse(raw);
+      if (!reduced() && fx && Date.now() - fx.at < 4500) {
+        const cls = fx.dir >= 0 ? "route-arrived-fwd" : "route-arrived-bwd";
+        document.body.classList.add(cls);
+        if (veil) {
+          veil.classList.add("entering");
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            veil.classList.remove("entering");
+            veil.classList.add("leaving");
+          }));
+          setTimeout(() => veil.classList.remove("leaving"), 420);
+        }
+        pulseBeam(450);
+        setTimeout(() => document.body.classList.remove(cls), 460);
+      }
+    }
+  } catch {}
+  window.addEventListener("pageshow", clearRouteState);
+
+  document.addEventListener("click", (e) => {
+    const a = e.target && e.target.closest ? e.target.closest("a.tricut-nav-link") : null;
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === "_blank") return;
+    const href = a.getAttribute("href");
+    if (!href || href.startsWith("#")) return;
+    if (reduced()) return;
+    e.preventDefault();
+    const targetIdx = Number(a.dataset.routeIdx ?? 0);
+    const dir = targetIdx >= CUR_IDX ? 1 : -1;
+    try { sessionStorage.setItem("tricut_route_fx", JSON.stringify({ dir, at: Date.now() })); } catch {}
+    document.body.classList.add(dir >= 0 ? "route-exiting-fwd" : "route-exiting-bwd");
+    if (veil) veil.classList.add("entering");
+    pulseBeam(600);
+    setTimeout(() => { window.location.href = href; }, 210);
+  });
+})();
 
 // Boot
 (function init() {

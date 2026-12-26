@@ -284,10 +284,12 @@ body {
 .kbd-pill {
   font-family: var(--font-mono);
   font-size: 10px;
-  padding: 1px 5px;
+  font-weight: 700;
+  padding: 1px 6px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
+  background: rgba(15, 23, 42, 0.30);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  color: #ffffff;
 }
 
 /* Sub-strip: Privacy + Presets */
@@ -917,14 +919,158 @@ textarea#editor {
 }
 .clean-box svg { width: 18px; height: 18px; flex-shrink: 0; }
 
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: tricutRouteFadeOut 200ms cubic-bezier(0.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: tricutRouteFadeIn 340ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes tricutRouteFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes tricutRouteFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Ambient Aurora Atmosphere + Architectural Micro-Grid */
+.aurora-bg {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+}
+.aurora-grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 35%, transparent 100%);
+}
+.aurora-orb {
+  position: absolute; border-radius: 50%; filter: blur(88px); opacity: 0.42;
+  will-change: transform;
+}
+.aurora-orb-1 {
+  width: 540px; height: 340px; top: -150px; left: -80px;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.34), transparent 70%);
+  animation: orbDriftA 18s ease-in-out infinite alternate;
+}
+.aurora-orb-2 {
+  width: 480px; height: 320px; top: -120px; right: -60px;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.30), transparent 70%);
+  animation: orbDriftB 22s ease-in-out infinite alternate;
+}
+[data-theme="light"] .aurora-orb { opacity: 0.22; }
+[data-theme="cyber"] .aurora-orb-1 { background: radial-gradient(circle, rgba(0, 255, 157, 0.26), transparent 70%); }
+[data-theme="cyber"] .aurora-orb-2 { background: radial-gradient(circle, rgba(0, 210, 255, 0.22), transparent 70%); }
+@keyframes orbDriftA { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(42px, 18px, 0) scale(1.06); } }
+@keyframes orbDriftB { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-38px, 24px, 0) scale(1.05); } }
+
+/* Top Luminous Aurora Shimmer Beam + Dynamic Gradient Route Veil */
+.tricut-beam {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 270; pointer-events: none;
+  background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 28%, #06b6d4 56%, #10b981 80%, #3b82f6 100%);
+  background-size: 240% 100%;
+  opacity: 0; transition: opacity 320ms ease;
+  animation: beamFlow 1.2s linear infinite;
+}
+.tricut-beam.active { opacity: 1; }
+@keyframes beamFlow { from { background-position: 240% 0; } to { background-position: -240% 0; } }
+
+.tricut-route-veil {
+  position: fixed; inset: 0; z-index: 260; pointer-events: none;
+  opacity: 0; transform: translate3d(0, 0, 0);
+  background:
+    radial-gradient(900px 520px at 18% 20%, rgba(59, 130, 246, 0.34), transparent 62%),
+    radial-gradient(760px 480px at 84% 78%, rgba(139, 92, 246, 0.32), transparent 60%),
+    linear-gradient(125deg, rgba(6, 9, 19, 0.92) 0%, rgba(15, 23, 42, 0.94) 50%, rgba(12, 19, 34, 0.92) 100%);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  transition: opacity 220ms cubic-bezier(0.4, 0, 1, 1), transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-theme="light"] .tricut-route-veil {
+  background:
+    radial-gradient(900px 520px at 18% 20%, rgba(37, 99, 235, 0.20), transparent 62%),
+    radial-gradient(760px 480px at 84% 78%, rgba(124, 58, 237, 0.18), transparent 60%),
+    linear-gradient(125deg, rgba(244, 247, 251, 0.94) 0%, rgba(255, 255, 255, 0.96) 52%, rgba(241, 245, 249, 0.94) 100%);
+}
+.tricut-route-veil::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(110deg, transparent 22%, rgba(96, 165, 250, 0.24) 46%, rgba(167, 139, 250, 0.26) 54%, rgba(52, 211, 153, 0.18) 64%, transparent 82%);
+  transform: translate3d(-40%, 0, 0);
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tricut-route-veil.entering { opacity: 1; }
+.tricut-route-veil.entering::after { transform: translate3d(38%, 0, 0); }
+.tricut-route-veil.leaving { opacity: 0; transform: translate3d(0, -14px, 0) scale(1.015); }
+
+.subbar, .workspace { position: relative; z-index: 1; }
+body.route-exiting-fwd .subbar, body.route-exiting-fwd .workspace { opacity: 0; transform: translate3d(-18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
+body.route-exiting-bwd .subbar, body.route-exiting-bwd .workspace { opacity: 0; transform: translate3d(18px, 0, 0) scale(0.992); transition: opacity 190ms cubic-bezier(0.4, 0, 1, 1), transform 190ms cubic-bezier(0.4, 0, 1, 1); }
+body.route-arrived-fwd .subbar, body.route-arrived-fwd .workspace { animation: tricutArriveFwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+body.route-arrived-bwd .subbar, body.route-arrived-bwd .workspace { animation: tricutArriveBwd 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes tricutArriveFwd { from { opacity: 0; transform: translate3d(20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes tricutArriveBwd { from { opacity: 0; transform: translate3d(-20px, 0, 0) scale(0.992); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+
+/* Unified Suite Segmented Switcher */
+.topbar { view-transition-name: tricut-topbar; }
+.suite-switcher {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  border-radius: 999px; background: var(--surface-2);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.suite-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; color: var(--text-2);
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: color 160ms ease, background 180ms ease, transform 120ms ease;
+}
+.suite-pill svg { width: 13px; height: 13px; flex-shrink: 0; }
+.suite-pill:hover { color: var(--text); background: var(--surface-3); }
+.suite-pill:active { transform: scale(0.97); }
+.suite-pill.active {
+  color: var(--text);
+  background: linear-gradient(125deg, rgba(59, 130, 246, 0.22), rgba(139, 92, 246, 0.22));
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 10px -2px rgba(59, 130, 246, 0.28);
+  font-weight: 700;
+}
+[data-theme="light"] .suite-pill.active {
+  color: #1d4ed8;
+  background: linear-gradient(125deg, rgba(37, 99, 235, 0.13), rgba(124, 58, 237, 0.12));
+  border-color: rgba(37, 99, 235, 0.32);
+}
+
+/* Specular Glass & Cursor Spotlight */
+.spot-card {
+  position: relative; overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), var(--shadow-sm);
+}
+[data-theme="light"] .spot-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), var(--shadow-sm);
+}
+.spot-card::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  opacity: 0; transition: opacity 240ms ease;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(96, 165, 250, 0.13), rgba(167, 139, 250, 0.08) 44%, transparent 72%);
+}
+.spot-card:hover::before { opacity: 1; }
+.spot-card > * { position: relative; z-index: 1; }
+
+.preset-sweep { animation: pgSweep 300ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes pgSweep { from { opacity: 0.72; transform: translate3d(0, 7px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+.finding-item {
+  animation: pgItemRise 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--stagger, 0ms);
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+.finding-item:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+@keyframes pgItemRise { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+
 @media (max-width: 720px) {
   .topbar-inner { padding: 9px 14px; }
   .subbar { padding: 12px 14px 0; }
   .workspace { padding: 12px 14px 28px; }
   .nav-hide-sm { display: none; }
+  .suite-pill { padding: 4px 8px; font-size: 11.2px; }
   textarea#editor { min-height: 300px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .aurora-orb, .tricut-route-veil, .tricut-beam { animation: none !important; }
+  .tricut-route-veil { display: none !important; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
@@ -934,6 +1080,13 @@ textarea#editor {
 </style>
 </head>
 <body>
+<div class="aurora-bg" aria-hidden="true">
+  <div class="aurora-grid"></div>
+  <div class="aurora-orb aurora-orb-1"></div>
+  <div class="aurora-orb aurora-orb-2"></div>
+</div>
+<div class="tricut-beam" id="tricut-beam" aria-hidden="true"></div>
+<div class="tricut-route-veil" id="tricut-route-veil" aria-hidden="true"></div>
 
 <nav class="topbar" aria-label="Primary Navigation">
   <div class="topbar-inner">
@@ -954,8 +1107,11 @@ textarea#editor {
     </div>
 
     <div class="topbar-actions">
-      <a class="btn btn-ghost nav-hide-sm" href="../demo/" id="nav-demo">Live Demo</a>
-      <a class="btn btn-ghost nav-hide-sm" href="../radar/" id="nav-radar">Security Radar</a>
+      <div class="suite-switcher" role="navigation" aria-label="TRICUT Suite">
+        <a class="suite-pill tricut-nav-link" href="../demo/" id="nav-demo" data-route-idx="0">Live Demo</a>
+        <a class="suite-pill active" href="./" aria-current="page" id="nav-playground" data-route-idx="1">WASM Playground</a>
+        <a class="suite-pill tricut-nav-link" href="../radar/" id="nav-radar" data-route-idx="2">Security Radar</a>
+      </div>
       <button type="button" class="btn btn-ghost" id="btn-theme" title="Cycle theme">
         <span id="theme-ico"></span>
         <span id="theme-lbl">Dark</span>
@@ -974,7 +1130,7 @@ textarea#editor {
 </nav>
 
 <section class="subbar" aria-label="Attack Presets and Privacy Controls">
-  <div class="preset-strip">
+  <div class="preset-strip spot-card">
     <div class="preset-row">
       <div class="preset-list" id="preset-list">
         <span class="preset-lbl" id="preset-lbl">Presets</span>
@@ -1011,9 +1167,9 @@ textarea#editor {
   </div>
 </section>
 
-<main class="workspace">
+<main class="workspace" id="pg-workspace">
   <!-- Left: Virtual Workspace Editor -->
-  <section class="card">
+  <section class="card spot-card">
     <div class="card-head">
       <h2 class="card-title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
@@ -1047,7 +1203,7 @@ textarea#editor {
   </section>
 
   <!-- Right: Live In-Browser Go Analysis -->
-  <section class="card">
+  <section class="card spot-card" id="pg-analysis-card">
     <div class="card-head">
       <h2 class="card-title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -1332,6 +1488,8 @@ function applyI18N() {
   const T = I18N[lang];
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
   document.getElementById("nav-demo").textContent = T.demo;
+  const navPg = document.getElementById("nav-playground");
+  if (navPg) navPg.textContent = lang === "zh" ? "WASM 试用" : "WASM Playground";
   document.getElementById("nav-radar").textContent = T.radar;
   document.getElementById("lang-lbl").textContent = lang === "en" ? "中文" : "EN";
   document.getElementById("run-lbl").textContent = T.runBtn;
@@ -1575,7 +1733,7 @@ function renderFindingsList(fs) {
     list.innerHTML = `<div class="clean-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg><span>${esc(T.cleanMsg)}</span></div>`;
     return;
   }
-  list.innerHTML = filtered.map((f) => {
+  list.innerHTML = filtered.map((f, idx) => {
     const sev = (f.severity || "medium").toLowerCase();
     const pillCls = sev === "critical" ? "pill-crit" : sev === "high" ? "pill-high" : sev === "medium" ? "pill-med" : "pill-low";
     const sevLbl = lang === "zh" ? (T.sev[sev] || sev.toUpperCase()) : sev.toUpperCase();
@@ -1584,7 +1742,8 @@ function renderFindingsList(fs) {
     const asi = (f.owasp_asi || []).map((a) => `<span class="pill pill-asi">${esc(a)}</span>`).join("");
     const lineNum = f.line || 1;
     const fp = f.file_path || "";
-    return `<article class="finding-item sev-${sev}">
+    const delay = Math.min(idx, 10) * 26;
+    return `<article class="finding-item sev-${sev}" style="--stagger:${delay}ms">
       <div class="f-top">
         <div class="f-title-wrap">
           <span class="pill ${pillCls}">${esc(sevLbl)}</span>
@@ -1620,8 +1779,23 @@ function renderResult(payload) {
   ring.style.stroke = col;
   ring.setAttribute("stroke-dashoffset", offset.toFixed(2));
   const scoreEl = document.getElementById("kpi-score");
-  scoreEl.textContent = String(r.score);
+  const prevScore = Number(scoreEl.dataset.val);
+  scoreEl.dataset.val = String(r.score);
   scoreEl.style.color = col;
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reducedMotion && Number.isFinite(prevScore) && prevScore !== r.score) {
+    const tStart = performance.now();
+    const dur = 360;
+    const tick = (now) => {
+      const p = Math.min(1, (now - tStart) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      scoreEl.textContent = String(Math.round(prevScore + (r.score - prevScore) * eased));
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  } else {
+    scoreEl.textContent = String(r.score);
+  }
   const gradeEl = document.getElementById("kpi-grade");
   gradeEl.className = `grade-pill g-${r.grade || "F"}`;
   gradeEl.textContent = T.gradeWord(r.grade || "F");
@@ -1774,6 +1948,14 @@ document.getElementById("new-file-path").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); addNewFile(); }
 });
 
+function pulseBeam(ms) {
+  const b = document.getElementById("tricut-beam");
+  if (!b) return;
+  b.classList.add("active");
+  clearTimeout(window.__pgBeamT);
+  window.__pgBeamT = setTimeout(() => b.classList.remove("active"), ms || 420);
+}
+
 document.querySelectorAll(".preset-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
@@ -1784,6 +1966,9 @@ document.querySelectorAll(".preset-btn").forEach((btn) => {
     activeIdx = 0;
     const meta = I18N[lang].presetMeta[activePreset];
     document.getElementById("preset-desc").textContent = meta ? meta.desc : "";
+    const ac = document.getElementById("pg-analysis-card");
+    if (ac) { ac.classList.remove("preset-sweep"); void ac.offsetWidth; ac.classList.add("preset-sweep"); }
+    pulseBeam(420);
     renderTabs();
     runScan();
   });
@@ -1792,12 +1977,92 @@ document.querySelectorAll(".preset-btn").forEach((btn) => {
 document.getElementById("btn-lang").addEventListener("click", () => {
   lang = lang === "en" ? "zh" : "en";
   try { localStorage.setItem("tricut_pg_lang", lang); } catch {}
+  pulseBeam(320);
   applyI18N();
 });
-document.getElementById("btn-theme").addEventListener("click", () => {
-  themeIdx = (themeIdx + 1) % THEMES.length;
-  applyTheme();
+document.getElementById("btn-theme").addEventListener("click", (ev) => {
+  const apply = () => {
+    themeIdx = (themeIdx + 1) % THEMES.length;
+    applyTheme();
+  };
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduced && typeof document.startViewTransition === "function") {
+    const rect = ev.currentTarget.getBoundingClientRect();
+    const x = ev.clientX > 0 ? ev.clientX : rect.left + rect.width / 2;
+    const y = ev.clientY > 0 ? ev.clientY : rect.top + rect.height / 2;
+    const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    try {
+      const vt = document.startViewTransition(apply);
+      vt.ready.then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxR}px at ${x}px ${y}px)`] },
+          { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
+        );
+      }).catch(() => {});
+    } catch { apply(); }
+  } else {
+    apply();
+  }
 });
+
+// Cursor-tracking Specular Spotlight
+document.addEventListener("pointermove", (e) => {
+  const card = e.target && e.target.closest ? e.target.closest(".spot-card") : null;
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  card.style.setProperty("--mx", `${(e.clientX - r.left).toFixed(1)}px`);
+  card.style.setProperty("--my", `${(e.clientY - r.top).toFixed(1)}px`);
+}, { passive: true });
+
+// Dynamic Smooth Gradient Cross-Page Transition Orchestrator (Demo <-> Playground <-> Radar)
+(function initSuiteRouteTransitions() {
+  const CUR_IDX = 1;
+  const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const veil = document.getElementById("tricut-route-veil");
+
+  function clearRouteState() {
+    document.body.classList.remove("route-exiting-fwd", "route-exiting-bwd");
+    if (veil) veil.classList.remove("entering", "leaving");
+  }
+  try {
+    const raw = sessionStorage.getItem("tricut_route_fx");
+    if (raw) {
+      sessionStorage.removeItem("tricut_route_fx");
+      const fx = JSON.parse(raw);
+      if (!reduced() && fx && Date.now() - fx.at < 4500) {
+        const cls = fx.dir >= 0 ? "route-arrived-fwd" : "route-arrived-bwd";
+        document.body.classList.add(cls);
+        if (veil) {
+          veil.classList.add("entering");
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            veil.classList.remove("entering");
+            veil.classList.add("leaving");
+          }));
+          setTimeout(() => veil.classList.remove("leaving"), 420);
+        }
+        pulseBeam(450);
+        setTimeout(() => document.body.classList.remove(cls), 460);
+      }
+    }
+  } catch {}
+  window.addEventListener("pageshow", clearRouteState);
+
+  document.addEventListener("click", (e) => {
+    const a = e.target && e.target.closest ? e.target.closest("a.tricut-nav-link") : null;
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === "_blank") return;
+    const href = a.getAttribute("href");
+    if (!href || href.startsWith("#")) return;
+    if (reduced()) return;
+    e.preventDefault();
+    const targetIdx = Number(a.dataset.routeIdx ?? 0);
+    const dir = targetIdx >= CUR_IDX ? 1 : -1;
+    try { sessionStorage.setItem("tricut_route_fx", JSON.stringify({ dir, at: Date.now() })); } catch {}
+    document.body.classList.add(dir >= 0 ? "route-exiting-fwd" : "route-exiting-bwd");
+    if (veil) veil.classList.add("entering");
+    pulseBeam(600);
+    setTimeout(() => { window.location.href = href; }, 210);
+  });
+})();
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && document.getElementById("graph-box").classList.contains("graph-fullscreen")) {
     togglePlaygroundGraphFS();
