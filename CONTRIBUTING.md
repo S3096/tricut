@@ -37,6 +37,23 @@ Every autofixer must:
 - Support dry-run Unified Diff previews and bilingual `Description` / `DescriptionZH`.
 - Pass an end-to-end `fix -> verify -> restore` test guaranteeing byte-exact rollback.
 
+### 4. Improve the Web Console, WASM Playground, or Security Radar
+All web UIs are zero-CDN and self-contained. When editing UI assets, rebuild and verify locally before opening a PR:
+
+- **Main Console & Live Demo** (`internal/report/assets/src/*`):
+  ```bash
+  make build-ui && make build && make demo
+  node scripts/build_dashboard.mjs --check
+  node scripts/visual_qa.mjs
+  ```
+- **Browser Go WASM Engine** (`cmd/tricut-wasm/` & `docs/playground/index.html`):
+  ```bash
+  make build-wasm
+  ```
+- **Live 50-Repo MCP Security Radar** (`scripts/radar-template.html`):
+  ```bash
+  node scripts/build_radar.mjs --from-markdown docs/STATE_OF_MCP_SECURITY.md --out docs/radar
+  ```
 ---
 
 ## Pull Request Checklist
