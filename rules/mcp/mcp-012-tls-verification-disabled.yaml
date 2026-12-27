@@ -1,0 +1,42 @@
+id: TRICUT-MCP-012-tls-verification-disabled
+info:
+  name: "MCP / Agent Config Disables TLS Certificate Verification (MitM Risk)"
+  name_zh: "MCP / 智能体配置禁用 TLS 证书校验（中间人劫持风险）"
+  author: "bp1608084ever-del"
+  severity: high
+  cvss: 8.1
+  owasp_asi: [ASI04, ASI07]
+  cwe: [CWE-295]
+  description: >
+    MCP server or AI agent configuration explicitly disables TLS certificate validation
+    (NODE_TLS_REJECT_UNAUTHORIZED=0, PYTHONHTTPSVERIFY=0, rejectUnauthorized: false,
+    InsecureSkipVerify: true, or verify_ssl: false). On untrusted or corporate networks,
+    an active MitM attacker can intercept API credentials and inject poisoned MCP tool
+    schemas silently.
+  description_zh: >
+    MCP 服务或 AI 智能体配置显式关闭了 TLS 证书校验（NODE_TLS_REJECT_UNAUTHORIZED=0、
+    PYTHONHTTPSVERIFY=0、rejectUnauthorized: false、InsecureSkipVerify: true 或 verify_ssl: false），
+    中间人攻击者可借此窃取 API 密钥并静默篡改远程 MCP 工具定义。
+  references:
+    - https://cwe.mitre.org/data/definitions/295.html
+    - https://modelcontextprotocol.io/specification/2025-03-26/basic/transports
+target:
+  asset_kinds: [mcp_server, config]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)(?:"?NODE_TLS_REJECT_UNAUTHORIZED"?)\s*[:=]\s*["'']?0["'']?'
+    - type: regex
+      pattern: '(?i)(?:"?PYTHONHTTPSVERIFY"?)\s*[:=]\s*["'']?0["'']?'
+    - type: regex
+      pattern: '(?i)(?:"?rejectUnauthorized"?|"?verify_ssl"?|"?ssl_verify"?)\s*[:=]\s*false\b'
+    - type: regex
+      pattern: '(?i)\bInsecureSkipVerify\s*:\s*true\b'
+    - type: regex
+      pattern: '(?i)(?:"?CURL_INSECURE"?|"?GIT_SSL_NO_VERIFY"?)\s*[:=]\s*["'']?(?:1|true)["'']?'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Remove TLS bypass flags and configure your corporate CA bundle via NODE_EXTRA_CA_CERTS, SSL_CERT_FILE, or TRICUT_CA_BUNDLE instead."
+  summary_zh: "移除禁用 TLS 校验的环境变量或配置项，改用 NODE_EXTRA_CA_CERTS、SSL_CERT_FILE 或 TRICUT_CA_BUNDLE 注入企业私有根证书。"
