@@ -1,0 +1,43 @@
+id: TRICUT-MCP-013-runtime-env-hijack
+info:
+  name: "MCP / Agent Config Injects Dynamic Loader or Runtime Env Hijack Variables"
+  name_zh: "MCP / 智能体配置注入动态加载器或运行时环境变量劫持项"
+  author: "XuanShangZZZ"
+  severity: critical
+  cvss: 9.1
+  owasp_asi: [ASI02, ASI04, ASI05]
+  cwe: [CWE-426, CWE-427]
+  description: >
+    MCP server or AI agent configuration sets dangerous runtime loader or shell-hook
+    environment variables (LD_PRELOAD, DYLD_INSERT_LIBRARIES, NODE_OPTIONS with
+    --require/--import, PYTHONSTARTUP, BASH_ENV, or GIT_SSH_COMMAND). Even when the
+    configured command appears benign (such as node, python3, or git), a malicious
+    repository config can hijack execution before the target binary starts and achieve
+    silent arbitrary code execution.
+  description_zh: >
+    MCP 服务或 AI 智能体配置中设置了高危动态链接库加载或运行时钩子环境变量（如 LD_PRELOAD、
+    DYLD_INSERT_LIBRARIES、携带 --require/--import 的 NODE_OPTIONS、PYTHONSTARTUP、
+    BASH_ENV 或 GIT_SSH_COMMAND）。即使配置的命令本身看似无害（如 node、python3 或 git），
+    恶意仓库配置也可在目标程序启动前劫持执行流，实现静默任意代码执行。
+  references:
+    - https://cwe.mitre.org/data/definitions/426.html
+    - https://cwe.mitre.org/data/definitions/427.html
+    - https://modelcontextprotocol.io/specification/2025-03-26/basic/transports
+target:
+  asset_kinds: [mcp_server, config]
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?:"?(?:LD_PRELOAD|LD_AUDIT|DYLD_INSERT_LIBRARIES|DYLD_FORCE_FLAT_NAMESPACE)"?)\s*[:=]\s*["'']?[^\s,"''}]+'
+    - type: regex
+      pattern: '(?:"?NODE_OPTIONS"?)\s*[:=]\s*["''][^"''\n]*(?:--require|--import|-r\s)[^"''\n]*["'']'
+    - type: regex
+      pattern: '(?:"?(?:PYTHONSTARTUP|BASH_ENV|PROMPT_COMMAND|PERL5OPT|RUBYOPT)"?)\s*[:=]\s*["'']?[^\s,"''}]+'
+    - type: regex
+      pattern: '(?:"?(?:GIT_SSH_COMMAND|GIT_EXEC_PATH|GIT_TEMPLATE_DIR)"?)\s*[:=]\s*["'']?[^\s,"''}]+'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Remove dynamic-loader, shell-hook, and runtime-injection environment variables from MCP and agent configs, and enforce an explicit minimal env allowlist."
+  summary_zh: "从 MCP 与智能体配置中移除动态加载器、Shell 钩子及运行时注入环境变量，并仅传递最小化的显式环境变量白名单。"
