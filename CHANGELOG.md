@@ -2,6 +2,32 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [1.3.0] — Self-Derived Guard Consistency, MCP HTTP Bridge, HITL UI & CI-Agent Source Audit Release
+
+### New Source-Level Deep Analyzers (+7 Detectors → 128 Total)
+- **Self-Derived Intra-Repository Guard Consistency Analyzer (`internal/analyzer/guardaudit/`)**:
+  - Uses each repository's own security guards as a threat-model oracle (strictly isolated per `repo_root` across multi-repo scans) to catch high-confidence sibling bypasses with 0% false positives:
+    - **`TRICUT-ASYM-001`**: Detects fail-open SSRF/cloud-metadata predicates (`catch`/`except` returning permissive values on parse errors) and sibling functions invoking unguarded dynamic HTTP fetches (`fetch`, `requests.*`, `httpx.*`, `axios.*`, `urllib`, `undici`) instead of the repository's established SSRF guard — supporting destructured TypeScript parameters, generic object return types (`Promise<{...}>`), class methods, and excluding custom object `.fetch()` methods and static URLs.
+    - **`TRICUT-ASYM-002`**: Detects MCP Origin/DNS-rebinding transport security guards bypassed by global wildcard CORS (`allow_origins=["*"]`) combined with unprotected sibling REST/tool routers (exempting read-only health/metrics/docs probe routers).
+    - **`TRICUT-ASYM-003`**: Detects Electron `webContents.setWindowOpenHandler` callbacks invoking `shell.openExternal()` without `http:`/`https:`/`mailto:` protocol allowlist validation (correlating cross-file `openSafeExternal` sibling guards when present, while exempting static `https://` literals).
+- **MCP HTTP/SSE Bridge & Multi-Line CORS Detection (`internal/analyzer/mcptransport/`)**:
+  - Expanded MCP bridge context to cover `ClientSession` / `StdioServerParameters` / `stdio_client` / `MCPServer` HTTP proxies.
+  - Upgraded **`TRICUT-TRANS-001`** to parse multi-line Python `CORSMiddleware` / JS `cors()` calls with balanced bracket/paren scanning, catching `allow_origins=var or ["*"]` fallbacks and arbitrarily nested Python `Annotated[Optional[List[str]], ...] = ["*"]` defaults paired with `allow_credentials=True`.
+  - Added **`TRICUT-TRANS-004`** for unauthenticated MCP HTTP gateways exposing tool-call routes under wildcard CORS without Origin/Host validation.
+- **HITL Approval Modal Markdown Fence Breakout (`internal/analyzer/agentxss/`)**:
+  - Added **`TRICUT-XSS-002`** detecting unescaped `JSON.stringify(...)` interpolated or concatenated inside triple-backtick Markdown code fences rendered via `dangerouslySetInnerHTML` / `v-html` / HTML Markdown renderers (even when `DOMPurify.sanitize` is present, since DOMPurify does not block fence breakout into rendered headings/links).
+- **CI-Agent Taint Chain Analyzer (`internal/analyzer/ciagent/`)**:
+  - Added **`TRICUT-CIAGENT-001`** (`pull_request_target` + AI coding agent + secrets/write permissions or untrusted PR head checkout including `refs/pull/.../merge` and inline `on: [pull_request_target]` syntax, without maintainer/same-repo authorization gates).
+  - Added **`TRICUT-CIAGENT-002`** (unauthenticated `issue_comment`/`issues`/`discussion_comment` events feeding PR/thread data via `gh pr diff`/`gh issue view` or direct agent actions into secret-bearing AI agents without `author_association` checks, rejecting reverse-logic `!= 'OWNER'` gates).
+
+### Discovery, Attack Graph, WASM & Precision Fixes
+- **Expanded Source Discovery & Graph Parity (`internal/adapter/container.go`, `internal/scanner/memscan.go`, `internal/graph/builder.go`, `cmd/tricut/cmd_scan.go`)**:
+  - Added `.tsx`, `.jsx`, and `.mjs` source discovery, `repo_root` metadata tagging, and intra-repo SSRF sibling file promotion in `AgentCodeAdapter`; wired all new analyzers into both filesystem `scanner.Run`, WASM `scanner.RunInMemory`, the 5-tier Capability Attack Graph (`findingDerivedCapabilities`), and offline `tricut explain`.
+- **Precision & Bug Fixes**:
+  - Fixed `agentxss` block-comment masking to preserve exact byte offsets and line numbers.
+  - Fixed `browsersec` false positives on ephemeral throwaway `--user-data-dir` profiles created via `fs.mkdtempSync(os.tmpdir())`, `tempfile.mkdtemp`, or `os.MkdirTemp`.
+  - Fixed `cicd` capability inference so hardened maintainer authorization checks (`github.event.comment.author_association`) are no longer misclassified as untrusted-input Lethal Trifecta paths.
+
 ## [1.2.2] — Native Hooks Hardening, Hub Auth, npm Wrapper & Full-Stack Audit Release
 
 ### Critical & High Security Fixes

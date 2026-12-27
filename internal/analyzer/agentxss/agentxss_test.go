@@ -58,3 +58,93 @@ export function renderLLM(llmOutput: string) {
 		t.Fatalf("expected 0 findings on non-UI markdown doc, got %+v", got)
 	}
 }
+
+func TestAnalyze_DetectsHITLMarkdownFenceBreakoutEvenWithDOMPurify(t *testing.T) {
+	// Vulnerable HITL approval dialog: even though DOMPurify is imported/used in render(),
+	// interpolating JSON.stringify(parameters) into triple-backtick fences breaks out of the code block.
+	vulnDialog := model.Asset{
+		ID:      "agentcode:ui/ToolApprovalDialog.tsx",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/renderer/ToolApprovalDialog.tsx",
+		Content: "import DOMPurify from \"dompurify\";\n" +
+			"import { useMarkdown } from \"./useMarkdown\";\n\n" +
+			"export function ToolApprovalDialog({ parameters }: { parameters: unknown }) {\n" +
+			"  const { render } = useMarkdown();\n" +
+			"  /* multi-line comment\n" +
+			"     verifying exact line number preservation */\n" +
+			"  return (\n" +
+			"    <div\n" +
+			"      dangerouslySetInnerHTML={{\n" +
+			"        __html: DOMPurify.sanitize(render(`\x60\x60\x60json\\n${JSON.stringify(parameters, null, 2)}\\n\x60\x60\x60`)),\n" +
+			"      }}\n" +
+			"    />\n" +
+			"  );\n" +
+			"}\n",
+	}
+	got := Analyze(vulnDialog)
+	if len(got) != 1 || got[0].RuleID != "TRICUT-XSS-002" {
+		t.Fatalf("expected exactly TRICUT-XSS-002, got %+v", got)
+	}
+	if got[0].Line != 11 {
+		t.Fatalf("expected exact line 11 after multi-line comment, got %d", got[0].Line)
+	}
+
+	// Hardened HITL dialog rendering plain escaped JSX <pre><code> -> 0% FP.
+	safeDialog := model.Asset{
+		ID:      "agentcode:ui/ToolApprovalDialogSafe.tsx",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/renderer/ToolApprovalDialogSafe.tsx",
+		Content: `export function ToolApprovalDialog({ parameters }: { parameters: unknown }) {
+  return (
+    <pre>
+      <code>{JSON.stringify(parameters, null, 2)}</code>
+    </pre>
+  );
+}
+`,
+	}
+	if safeGot := Analyze(safeDialog); len(safeGot) != 0 {
+		t.Fatalf("expected 0 findings on plain escaped <pre><code> dialog, got %+v", safeGot)
+	}
+
+	// Escaped backticks before fence interpolation -> 0% FP.
+	escapedDialog := model.Asset{
+		ID:      "agentcode:ui/ToolApprovalDialogEscaped.tsx",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/renderer/ToolApprovalDialogEscaped.tsx",
+		Content: "import DOMPurify from \"dompurify\";\n" +
+			"import { useMarkdown } from \"./useMarkdown\";\n\n" +
+			"export function ToolApprovalDialog({ parameters }: { parameters: unknown }) {\n" +
+			"  const { render } = useMarkdown();\n" +
+			"  const safeJson = JSON.stringify(parameters, null, 2).replaceAll(\"\x60\", \"\\\x60\");\n" +
+			"  return (\n" +
+			"    <div\n" +
+			"      dangerouslySetInnerHTML={{\n" +
+			"        __html: DOMPurify.sanitize(render(`\x60\x60\x60json\\n${safeJson}\\n\x60\x60\x60`)),\n" +
+			"      }}\n" +
+			"    />\n" +
+			"  );\n" +
+			"}\n",
+	}
+	if escGot := Analyze(escapedDialog); len(escGot) != 0 {
+		t.Fatalf("expected 0 findings when backticks are escaped, got %+v", escGot)
+	}
+
+	// Nested call inside JSON.stringify(getParams(), null, 2) with string concatenation must also trigger TRICUT-XSS-002.
+	concatDialog := model.Asset{
+		ID:      "agentcode:ui/ConcatApproval.tsx",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/renderer/ConcatApproval.tsx",
+		Content: "import { renderMarkdown } from \"./md\";\n" +
+			"export const ApprovalDialog = (props: any) => (\n" +
+			"  <div dangerouslySetInnerHTML={{ __html: renderMarkdown(\"\x60\x60\x60json\\n\" + JSON.stringify(props.getParams(), null, 2) + \"\\n\x60\x60\x60\") }} />\n" +
+			");\n",
+	}
+	if cgot := Analyze(concatDialog); len(cgot) == 0 || cgot[0].RuleID != "TRICUT-XSS-002" {
+		t.Fatalf("expected TRICUT-XSS-002 on nested-call concat fence breakout, got %+v", cgot)
+	}
+}

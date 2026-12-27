@@ -137,8 +137,55 @@ func (AgentCodeAdapter) Name() string { return "agentcode" }
 
 var agentFrameworkImports = []string{
 	"langchain", "langgraph", "crewai", "autogen", "smolagents",
-	"pydantic_ai", "modelcontextprotocol", "fastmcp", "mcp.server", "openai_agents",
+	"pydantic_ai", "modelcontextprotocol", "fastmcp", "mcp.server", "mcp.client",
+	"mcp/server", "mcp/client", "mcp_server", "mcpserver", "clientsession",
+	"stdio_client", "sse_client", "streamablehttp", "openai_agents",
 	"qdrant_client", "chromadb", "pymilvus", "weaviate", "llama_index",
+}
+
+func hasSecuritySurfaceHint(lower string) bool {
+	// Electron external-link handler or protocol allowlist surface
+	if (strings.Contains(lower, "setwindowopenhandler") && strings.Contains(lower, "openexternal")) ||
+		strings.Contains(lower, "opensafeexternal") {
+		return true
+	}
+	// HITL / Markdown JSON code-fence rendering surface
+	if strings.Contains(lower, "dangerouslysetinnerhtml") && strings.Contains(lower, "json.stringify") {
+		return true
+	}
+	// Explicit cloud-metadata / private-IP SSRF guard surface
+	if (strings.Contains(lower, "169.254.169.254") || strings.Contains(lower, "metadata.google.internal") ||
+		strings.Contains(lower, "isprivateip") || strings.Contains(lower, "isprivateaddress") ||
+		strings.Contains(lower, "is_private_ip") || strings.Contains(lower, "url_resolves_to_public") ||
+		strings.Contains(lower, "isblockedmetadata") || strings.Contains(lower, "guarded_http")) &&
+		(strings.Contains(lower, "fetch(") || strings.Contains(lower, "requests.") || strings.Contains(lower, "httpx.") ||
+			strings.Contains(lower, "undici") || strings.Contains(lower, "urllib") || strings.Contains(lower, "new url(") || strings.Contains(lower, "urlparse(")) {
+		return true
+	}
+	return false
+}
+
+func hasOutboundHTTPCall(lower string) bool {
+	return strings.Contains(lower, "fetch(") ||
+		strings.Contains(lower, "requests.get(") ||
+		strings.Contains(lower, "requests.post(") ||
+		strings.Contains(lower, "requests.request(") ||
+		strings.Contains(lower, "httpx.get(") ||
+		strings.Contains(lower, "httpx.post(") ||
+		strings.Contains(lower, "urllib.request.urlopen(") ||
+		strings.Contains(lower, "axios.get(") ||
+		strings.Contains(lower, "undici.request(")
+}
+
+func isRepoSSRFGuardFile(lower string) bool {
+	return strings.Contains(lower, "169.254.169.254") ||
+		strings.Contains(lower, "metadata.google.internal") ||
+		strings.Contains(lower, "isprivateip") ||
+		strings.Contains(lower, "isprivateaddress") ||
+		strings.Contains(lower, "is_private_ip") ||
+		strings.Contains(lower, "url_resolves_to_public") ||
+		strings.Contains(lower, "isblockedmetadata") ||
+		strings.Contains(lower, "guarded_http")
 }
 
 var goMCPSDKImports = []string{
@@ -175,12 +222,20 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 	var assets []model.Asset
 
 	for _, repo := range ctx.RepoDirs {
+		type siblingCandidate struct {
+			path, rel, ext, content, hash, lower string
+		}
+		var repoAssets []model.Asset
+		var httpSiblings []siblingCandidate
+		repoHasAIOrMCP := false
+		repoHasSSRFGuard := false
+
 		_ = WalkFiltered(repo, func(path, rel string, d fs.DirEntry) error {
 			if d.IsDir() {
 				return nil
 			}
 			nameLower := strings.ToLower(d.Name())
-			if isTestCodePath(rel, nameLower) {
+			if isTestCodePath(rel, nameLower) || strings.HasSuffix(nameLower, ".d.ts") {
 				return nil
 			}
 			ext := strings.ToLower(filepath.Ext(nameLower))
@@ -213,7 +268,7 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					return nil
 				}
 				capSet := map[model.Capability]bool{}
-				meta := map[string]any{"lang": "go", "framework": "go-mcp-sdk"}
+				meta := map[string]any{"lang": "go", "framework": "go-mcp-sdk", "repo_root": repo}
 				if strings.Contains(content, "handoff") || strings.Contains(content, "tasks/send") {
 					meta["delegates"] = true
 				}
@@ -226,7 +281,8 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				if strings.Contains(content, "os.Environ()") || strings.Contains(content, ".ssh/") || strings.Contains(content, `".env"`) {
 					capSet[model.CapPrivateData] = true
 				}
-				assets = append(assets, model.Asset{
+				repoHasAIOrMCP = true
+				repoAssets = append(repoAssets, model.Asset{
 					ID:           SafeID("agentcode", rel),
 					Kind:         model.AssetWorkflow,
 					Adapter:      a.Name(),
@@ -260,7 +316,8 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				if strings.Contains(content, "std::env::vars") || strings.Contains(content, ".ssh/") || strings.Contains(content, `".env"`) {
 					capSet[model.CapPrivateData] = true
 				}
-				assets = append(assets, model.Asset{
+				repoHasAIOrMCP = true
+				repoAssets = append(repoAssets, model.Asset{
 					ID:           SafeID("agentcode", rel),
 					Kind:         model.AssetWorkflow,
 					Adapter:      a.Name(),
@@ -271,7 +328,7 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					Capabilities: sortedCaps(capSet),
 					RawHash:      hash,
 					Content:      content,
-					Metadata:     map[string]any{"lang": "rust", "framework": "rmcp"},
+					Metadata:     map[string]any{"lang": "rust", "framework": "rmcp", "repo_root": repo},
 				})
 				return nil
 			}
@@ -297,7 +354,8 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				if strings.Contains(content, "System.getenv()") || strings.Contains(content, ".ssh/") || strings.Contains(content, `".env"`) {
 					capSet[model.CapPrivateData] = true
 				}
-				assets = append(assets, model.Asset{
+				repoHasAIOrMCP = true
+				repoAssets = append(repoAssets, model.Asset{
 					ID:           SafeID("agentcode", rel),
 					Kind:         model.AssetWorkflow,
 					Adapter:      a.Name(),
@@ -308,11 +366,11 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					Capabilities: sortedCaps(capSet),
 					RawHash:      hash,
 					Content:      content,
-					Metadata:     map[string]any{"lang": langName, "framework": "spring-ai-mcp"},
+					Metadata:     map[string]any{"lang": langName, "framework": "spring-ai-mcp", "repo_root": repo},
 				})
 				return nil
 			}
-			if ext != ".py" && ext != ".ts" && ext != ".js" {
+			if ext != ".py" && ext != ".ts" && ext != ".tsx" && ext != ".js" && ext != ".jsx" && ext != ".mjs" {
 				return nil
 			}
 			content, hash, ok := ReadTextFile(path)
@@ -320,14 +378,29 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				return nil
 			}
 			lower := strings.ToLower(content)
+			if isRepoSSRFGuardFile(lower) {
+				repoHasSSRFGuard = true
+			}
 			isAgentCode := false
 			for _, imp := range agentFrameworkImports {
 				if strings.Contains(lower, imp) {
 					isAgentCode = true
+					repoHasAIOrMCP = true
 					break
 				}
 			}
+			if !isAgentCode && hasSecuritySurfaceHint(lower) {
+				isAgentCode = true
+			}
 			if !isAgentCode {
+				// Keep lightweight candidate reference only if it performs outbound HTTP calls,
+				// so intra-repo SSRF sibling bypass analysis can inspect it when the same repo
+				// both contains AI/MCP code and defines an SSRF guard.
+				if hasOutboundHTTPCall(lower) {
+					httpSiblings = append(httpSiblings, siblingCandidate{
+						path: path, rel: rel, ext: ext, content: content, hash: hash, lower: lower,
+					})
+				}
 				return nil
 			}
 
@@ -344,7 +417,7 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				capSet[model.CapPrivateData] = true
 			}
 
-			assets = append(assets, model.Asset{
+			repoAssets = append(repoAssets, model.Asset{
 				ID:           SafeID("agentcode", rel),
 				Kind:         model.AssetWorkflow,
 				Adapter:      a.Name(),
@@ -355,10 +428,28 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				Capabilities: sortedCaps(capSet),
 				RawHash:      hash,
 				Content:      content,
-				Metadata:     map[string]any{"lang": strings.TrimPrefix(ext, ".")},
+				Metadata:     map[string]any{"lang": strings.TrimPrefix(ext, "."), "repo_root": repo},
 			})
 			return nil
 		})
+
+		if repoHasAIOrMCP && repoHasSSRFGuard {
+			for _, sib := range httpSiblings {
+				repoAssets = append(repoAssets, model.Asset{
+					ID:         SafeID("agentcode", sib.rel),
+					Kind:       model.AssetWorkflow,
+					Adapter:    a.Name(),
+					Name:       sib.rel,
+					Path:       sib.path,
+					Scope:      "repo",
+					TrustLevel: model.TrustProject,
+					RawHash:    sib.hash,
+					Content:    sib.content,
+					Metadata:   map[string]any{"lang": strings.TrimPrefix(sib.ext, "."), "repo_root": repo, "sibling_guard_scope": true},
+				})
+			}
+		}
+		assets = append(assets, repoAssets...)
 	}
 	return assets, nil
 }

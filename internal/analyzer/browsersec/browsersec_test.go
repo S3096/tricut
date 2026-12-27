@@ -44,4 +44,16 @@ func TestAnalyzeBrowserAndComputerUseAgentRisks(t *testing.T) {
 	if gf := Analyze(good); len(gf) != 0 {
 		t.Fatalf("expected 0 findings on hardened isolated Playwright MCP, got %+v", gf)
 	}
+
+	// Ephemeral mkdtempSync(os.tmpdir()) throwaway profile must NOT trigger TRICUT-BROWSER-001.
+	ephemeral := model.Asset{
+		ID:      "agentcode:qa.mjs",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "scripts/qa.mjs",
+		Content: "const tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-'));\nconst args = ['--headless=new', `--user-data-dir=${tmpProfile}`];\n",
+	}
+	if ef := Analyze(ephemeral); len(ef) != 0 {
+		t.Fatalf("expected 0 findings on ephemeral mkdtempSync profile, got %+v", ef)
+	}
 }

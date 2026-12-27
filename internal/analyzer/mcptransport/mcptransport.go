@@ -10,11 +10,20 @@ import (
 )
 
 var (
-	// Strict MCP HTTP/SSE transport context guard to maintain 0.0% FPR on unrelated web code.
-	reMCPTransportCtx = regexp.MustCompile(`(?i)(?:streamable[-_]?http|mcp-session-id|StreamableHTTPServerTransport|StreamableHTTP|SSEServerTransport|FastMCP|mcp\.server|modelcontextprotocol|mark3labs/mcp-go|NewStreamableHTTPServer|NewSSEServer|transport\s*[:=]\s*["'](?:sse|streamable-http|http)["'])`)
+	// Strict MCP HTTP/SSE/Bridge transport context guard to maintain 0.0% FPR on unrelated web code.
+	reMCPTransportCtx = regexp.MustCompile(`(?i)(?:streamable[-_]?http|mcp-session-id|StreamableHTTPServerTransport|StreamableHTTP|SSEServerTransport|FastMCP|mcp\.server|mcp\.client|modelcontextprotocol|mark3labs/mcp-go|NewStreamableHTTPServer|NewSSEServer|ClientSession|StdioServerParameters|stdio_client|sse_client|streamablehttp_client|\bMCPServer\b|\bmcp_server\b|transport\s*[:=]\s*["'](?:sse|streamable-http|http)["'])`)
 
-	// TRICUT-TRANS-001: Permissive CORS + credentials or explicitly disabled DNS rebinding protection (CVE-2026-48989)
-	reCORSWildcardCreds = regexp.MustCompile(`(?is)(?:allow_origins\s*=\s*\[\s*["']\*["']\s*\][^)\n}]{0,160}allow_credentials\s*=\s*True|allow_credentials\s*=\s*True[^)\n}]{0,160}allow_origins\s*=\s*\[\s*["']\*["']\s*\]|origin\s*:\s*(?:true|["']\*["'])\s*,[^}]{0,120}credentials\s*:\s*true|credentials\s*:\s*true\s*,[^}]{0,120}origin\s*:\s*(?:true|["']\*["'])|Access-Control-Allow-Origin["']?\s*[:=,]\s*["']\*["'][^\n]{0,120}Access-Control-Allow-Credentials["']?\s*[:=,]\s*["']true["']|enable_dns_rebinding_protection\s*[:=]\s*(?:False|false)|check_origin\s*[:=]\s*(?:False|false))`)
+	// TRICUT-TRANS-001 (direct patterns): Disabled DNS rebinding protection or raw wildcard CORS+Credentials headers.
+	reCORSWildcardCredsDirect = regexp.MustCompile(`(?i)(?:Access-Control-Allow-Origin["']?\s*[:=,]\s*["']\*["'][^\n]{0,120}Access-Control-Allow-Credentials["']?\s*[:=,]\s*["']true["']|enable_dns_rebinding_protection\s*[:=]\s*(?:False|false)|check_origin\s*[:=]\s*(?:False|false))`)
+
+	// Multi-line CORSMiddleware(...) / cors(...) invocation extractors
+	rePyCORSMiddlewareCall = regexp.MustCompile(`(?i)(?:add_middleware\s*\(\s*CORSMiddleware\b|CORSMiddleware\s*\()`)
+	reJSCORSCall           = regexp.MustCompile(`(?i)\bcors\s*\(`)
+	rePyAllowOriginsWild   = regexp.MustCompile(`(?is)\ballow_origins\s*=\s*(?:[a-zA-Z_][a-zA-Z0-9_.]*\s+or\s+)?\[\s*["']\*["']\s*\]`)
+	rePyAllowOriginsVar    = regexp.MustCompile(`(?i)\ballow_origins\s*=\s*([a-zA-Z_][a-zA-Z0-9_]*)`)
+	rePyAllowCredsTrue     = regexp.MustCompile(`(?i)\ballow_credentials\s*=\s*True\b`)
+	reJSOriginWild         = regexp.MustCompile(`(?i)\borigin\s*:\s*(?:true|["']\*["']|\[\s*["']\*["']\s*\])`)
+	reJSCredsTrue          = regexp.MustCompile(`(?i)\bcredentials\s*:\s*true\b`)
 
 	// TRICUT-TRANS-002: Predictable/unbound Mcp-Session-Id fixation or unbounded stateful session DoS (CVE-2026-152932 / CVE-2026-59951)
 	reSessionFixationOrDoS = regexp.MustCompile(`(?i)(?:sessionIdGenerator\s*:\s*(?:\(\)\s*=>\s*["'][A-Za-z0-9_-]{1,32}["']|\(\)\s*=>\s*` + "`" + `[^` + "`" + `]*\+\+|function\s*\(\)\s*\{\s*return\s*["'][^"']+["'])|session_id_generator\s*=\s*lambda[^:\n]*:\s*(?:["'][^"']+["']|str\()|uuid\.uuid1\s*\(|(?:bind_session_to_user|validate_session_owner|verify_session_binding)\s*[:=]\s*(?:False|false)|max_sessions\s*[:=]\s*(?:None|0|-1)|session_ttl\s*[:=]\s*(?:None|0|-1))`)
@@ -22,14 +31,19 @@ var (
 	// TRICUT-TRANS-003: Unauthenticated MCP Streamable HTTP / SSE server bound to 0.0.0.0 / ::
 	reBindAllInterfaces = regexp.MustCompile(`(?i)(?:\bhost\s*[:=]\s*["'](?:0\.0\.0\.0|::)["']|ListenAndServe\s*\(\s*["'](?:0\.0\.0\.0|):[0-9]{2,5}["']|\.listen\s*\(\s*[0-9]{2,5}\s*,\s*["'](?:0\.0\.0\.0|::)["'])`)
 
+	// TRICUT-TRANS-004: Wildcard CORS (even without credentials) on MCP HTTP gateway exposing tool-call routes
+	reMCPHTTPMutationRoute = regexp.MustCompile(`(?i)(?:@(?:app|router|sub_app)\.(?:post|put|patch|delete)\s*\(|\binclude_router\s*\(|\bapp\.(?:post|put|patch|delete)\s*\(|call_tool|handle_tool_call)`)
+	reOriginHostProtection = regexp.MustCompile(`(?i)(?:enable_dns_rebinding_protection\s*[:=]\s*(?:True|true)|require_mcp_transport_security|TransportSecurityMiddleware|validate_origin|check_origin\s*[:=]\s*(?:True|true)|Sec-Fetch-Site)`)
+
 	// Auth presence indicator so authenticated remote MCP servers are not falsely flagged by TRANS-003.
 	reAuthPresent = regexp.MustCompile(`(?i)(?:BearerAuth|OAuth|oauth2|JWTAuth|TokenVerifier|AuthMiddleware|BasicAuth|verifyToken|require_auth|auth_middleware|authenticate|Authorization|APIKeyHeader|x-api-key|Depends\s*\([^)]*auth|Middleware\s*\([^)]*auth)`)
 )
 
-// Analyze inspects MCP Streamable HTTP / SSE servers and configs for 2025-2026 transport-layer
-// vulnerabilities: wildcard CORS with credentials or disabled DNS rebinding (CVE-2026-48989),
-// predictable/unbound Mcp-Session-Id fixation & unbounded session DoS (CVE-2026-152932 / CVE-2026-59951),
-// and unauthenticated 0.0.0.0 bindings.
+// Analyze inspects MCP Streamable HTTP / SSE servers and HTTP-to-MCP bridges for transport-layer
+// vulnerabilities: wildcard CORS with credentials (including multi-line middleware & default-wildcard
+// variables) or disabled DNS rebinding (CVE-2026-48989), predictable/unbound Mcp-Session-Id fixation
+// & unbounded session DoS (CVE-2026-152932 / CVE-2026-59951), unauthenticated 0.0.0.0 bindings,
+// and unauthenticated MCP HTTP gateways exposing tool routes with global wildcard CORS.
 func Analyze(asset model.Asset) []model.Finding {
 	content := asset.Content
 	if strings.TrimSpace(content) == "" || !reMCPTransportCtx.MatchString(content) {
@@ -40,6 +54,8 @@ func Analyze(asset model.Asset) []model.Finding {
 	default:
 		return nil
 	}
+
+	active := maskCommentsPreservingNewlines(content, strings.EqualFold(filepath.Ext(asset.Path), ".py"))
 
 	var out []model.Finding
 	add := func(ruleID, title, titleZH, desc, descZH string, sev model.Severity, cvss float64, asi, cwe []string, ev, rem, remZH string, line int) {
@@ -71,15 +87,16 @@ func Analyze(asset model.Asset) []model.Finding {
 		})
 	}
 
-	if loc := reCORSWildcardCreds.FindStringIndex(content); loc != nil {
-		line := lineNumber(content, loc[0])
-		ev := strings.TrimSpace(content[loc[0]:loc[1]])
+	trans001Hit := false
+	if idx, ev := detectCORSWildcardCredsOrDisabledRebind(active); idx >= 0 {
+		trans001Hit = true
+		line := lineNumber(content, idx)
 		add(
 			"TRICUT-TRANS-001",
 			"MCP Streamable HTTP Wildcard CORS+Credentials or Disabled DNS Rebinding Protection",
 			"MCP Streamable HTTP 开启通配符 CORS+凭证或关闭 DNS 重绑定防护",
-			"Combining wildcard/reflected CORS origins with credentials or disabling MCP DNS rebinding / Origin validation allows any malicious browser tab to invoke local MCP tools and read responses cross-origin (CVE-2026-48989).",
-			"在 MCP Streamable HTTP 服务中同时开启通配符/反射 Origin 与凭证携带，或显式关闭 DNS 重绑定与 Origin 校验，会导致任意恶意网页直接跨域调用本地 MCP 工具并窃取响应（CVE-2026-48989）。",
+			"Combining wildcard/reflected CORS origins with credentials (including multi-line middleware configs or default-wildcard variables) or disabling MCP DNS rebinding / Origin validation allows any malicious browser tab to invoke local or cookie-authenticated MCP tools and exfiltrate responses cross-origin (CVE-2026-48989).",
+			"在 MCP Streamable HTTP 或 HTTP-to-MCP 网关中同时开启通配符/反射 Origin 与凭证携带（含多行中间件或默认通配符变量），或显式关闭 DNS 重绑定与 Origin 校验，会导致任意恶意网页直接跨域调用本地或带 Cookie 鉴权的 MCP 工具并窃取响应（CVE-2026-48989）。",
 			model.SeverityCritical, 9.1,
 			[]string{"ASI07", "ASI02"}, []string{"CWE-942", "CWE-346"},
 			ev,
@@ -89,7 +106,7 @@ func Analyze(asset model.Asset) []model.Finding {
 		)
 	}
 
-	if loc := reSessionFixationOrDoS.FindStringIndex(content); loc != nil {
+	if loc := reSessionFixationOrDoS.FindStringIndex(active); loc != nil {
 		line := lineNumber(content, loc[0])
 		ev := strings.TrimSpace(content[loc[0]:loc[1]])
 		add(
@@ -110,19 +127,8 @@ func Analyze(asset model.Asset) []model.Finding {
 	// Container Dockerfiles require binding 0.0.0.0 inside the container namespace; skip TRANS-003 on Dockerfiles.
 	baseLower := strings.ToLower(filepath.Base(asset.Path))
 	isDockerfile := asset.Kind == model.AssetContainer && strings.Contains(baseLower, "dockerfile")
-	if !isDockerfile && !reAuthPresent.MatchString(content) {
-		for _, loc := range reBindAllInterfaces.FindAllStringIndex(content, -1) {
-			lineStart := strings.LastIndex(content[:loc[0]], "\n") + 1
-			lineEnd := strings.Index(content[loc[1]:], "\n")
-			if lineEnd < 0 {
-				lineEnd = len(content)
-			} else {
-				lineEnd += loc[1]
-			}
-			lineText := strings.TrimSpace(content[lineStart:lineEnd])
-			if strings.HasPrefix(lineText, "#") || strings.HasPrefix(lineText, "//") || strings.HasPrefix(lineText, "*") {
-				continue
-			}
+	if !isDockerfile && !reAuthPresent.MatchString(active) {
+		for _, loc := range reBindAllInterfaces.FindAllStringIndex(active, -1) {
 			line := lineNumber(content, loc[0])
 			ev := strings.TrimSpace(content[loc[0]:loc[1]])
 			add(
@@ -142,7 +148,287 @@ func Analyze(asset model.Asset) []model.Finding {
 		}
 	}
 
+	// TRICUT-TRANS-004: Wildcard CORS (even without allow_credentials=True) on an MCP HTTP gateway
+	// that exposes tool-execution HTTP routes without Origin/Host protection.
+	if !trans001Hit && reMCPHTTPMutationRoute.MatchString(active) && !reOriginHostProtection.MatchString(active) {
+		if idx, ev := detectWildcardCORSOnly(active); idx >= 0 {
+			line := lineNumber(content, idx)
+			add(
+				"TRICUT-TRANS-004",
+				"MCP HTTP Gateway Exposes Tool Invocation Routes With Wildcard CORS and No Origin/Host Validation",
+				"MCP HTTP 网关开启通配符 CORS 且缺少 Origin/Host 防护，暴露跨域工具调用面",
+				"Mounting global wildcard CORS (`allow_origins=[\"*\"]` or `origin: \"*\"`) on an MCP HTTP/REST bridge exposing tool-call routes without Origin/Host validation lets any untrusted browser tab invoke local MCP tools and read responses without needing DNS rebinding.",
+				"在暴露 MCP 工具调用接口的 HTTP/REST 网关上配置全局通配符 CORS（`allow_origins=[\"*\"]` 或 `origin: \"*\"`）且缺少 Origin/Host 防护，任意网页无需 DNS 重绑定即可直接跨域触发本地工具并窃取返回数据。",
+				model.SeverityHigh, 8.1,
+				[]string{"ASI07", "ASI02"}, []string{"CWE-942", "CWE-346"},
+				ev,
+				"Restrict CORS allow_origins to explicit trusted local origins (never `\"*\"`), enforce Origin and Host header validation on all MCP/REST tool endpoints, and require authentication.",
+				"将 CORS allow_origins 严格收紧为显式受控来源（禁止 `\"*\"`），在所有 MCP 与 REST 工具路由上强制校验 Origin/Host 头并启用鉴权。",
+				line,
+			)
+		}
+	}
+
 	return out
+}
+
+func detectCORSWildcardCredsOrDisabledRebind(active string) (int, string) {
+	if loc := reCORSWildcardCredsDirect.FindStringIndex(active); loc != nil {
+		return loc[0], strings.TrimSpace(active[loc[0]:loc[1]])
+	}
+	// Multi-line Python CORSMiddleware(...) inspection (handles `allow_origins=var or ["*"]` and default `var = ["*"]`).
+	for _, loc := range rePyCORSMiddlewareCall.FindAllStringIndex(active, -1) {
+		parenIdx := strings.IndexByte(active[loc[0]:], '(')
+		if parenIdx < 0 {
+			continue
+		}
+		block := extractBalancedParens(active, loc[0]+parenIdx, 600)
+		if !rePyAllowCredsTrue.MatchString(block) {
+			continue
+		}
+		if hasWildcardPyOrigins(block, active) {
+			return loc[0], compactWhitespace(block)
+		}
+	}
+	// Multi-line JS/TS cors({ ... }) inspection
+	for _, loc := range reJSCORSCall.FindAllStringIndex(active, -1) {
+		block := extractBalancedParens(active, loc[1]-1, 450)
+		if reJSOriginWild.MatchString(block) && reJSCredsTrue.MatchString(block) {
+			return loc[0], compactWhitespace(block)
+		}
+	}
+	return -1, ""
+}
+
+func detectWildcardCORSOnly(active string) (int, string) {
+	for _, loc := range rePyCORSMiddlewareCall.FindAllStringIndex(active, -1) {
+		parenIdx := strings.IndexByte(active[loc[0]:], '(')
+		if parenIdx < 0 {
+			continue
+		}
+		block := extractBalancedParens(active, loc[0]+parenIdx, 600)
+		if hasWildcardPyOrigins(block, active) {
+			return loc[0], compactWhitespace(block)
+		}
+	}
+	for _, loc := range reJSCORSCall.FindAllStringIndex(active, -1) {
+		block := extractBalancedParens(active, loc[1]-1, 450)
+		if reJSOriginWild.MatchString(block) {
+			return loc[0], compactWhitespace(block)
+		}
+	}
+	return -1, ""
+}
+
+func hasWildcardPyOrigins(block, fullActive string) bool {
+	if rePyAllowOriginsWild.MatchString(block) {
+		return true
+	}
+	if m := rePyAllowOriginsVar.FindStringSubmatch(block); len(m) >= 2 {
+		varName := m[1]
+		if varName != "" && varName != "None" && varName != "False" && varName != "True" {
+			return hasPyWildcardDefault(fullActive, varName)
+		}
+	}
+	return false
+}
+
+// hasPyWildcardDefault scans fullActive for assignments or annotated parameter defaults of `varName`
+// equal to `["*"]` / `['*']`, cleanly balancing arbitrarily nested Python type annotations such as
+// `cors_allow_origins: Annotated[Optional[List[str]], typer.Option(...)] = ["*"]`.
+func hasPyWildcardDefault(src, varName string) bool {
+	reVar := regexp.MustCompile(`\b` + regexp.QuoteMeta(varName) + `\b`)
+	reWildRHS := regexp.MustCompile(`^\s*\[\s*["']\*["']\s*\]`)
+	for _, loc := range reVar.FindAllStringIndex(src, -1) {
+		pos := loc[1]
+		limit := pos + 360
+		if limit > len(src) {
+			limit = len(src)
+		}
+		// Skip whitespace
+		for pos < limit && (src[pos] == ' ' || src[pos] == '\t') {
+			pos++
+		}
+		// Optional type annotation `: ...` with balanced brackets/parens
+		if pos < limit && src[pos] == ':' {
+			pos++
+			bracketDepth, parenDepth := 0, 0
+			var quote byte
+			for pos < limit {
+				c := src[pos]
+				if quote != 0 {
+					if c == '\\' && pos+1 < limit {
+						pos += 2
+						continue
+					}
+					if c == quote {
+						quote = 0
+					}
+					pos++
+					continue
+				}
+				if c == '"' || c == '\'' {
+					quote = c
+					pos++
+					continue
+				}
+				if c == '[' {
+					bracketDepth++
+				} else if c == ']' && bracketDepth > 0 {
+					bracketDepth--
+				} else if c == '(' {
+					parenDepth++
+				} else if c == ')' && parenDepth > 0 {
+					parenDepth--
+				} else if c == '=' && bracketDepth == 0 && parenDepth == 0 {
+					break
+				} else if (c == ',' || c == '\n') && bracketDepth == 0 && parenDepth == 0 {
+					break
+				}
+				pos++
+			}
+		}
+		// Check for `=` (not `==`) followed by `["*"]`
+		if pos < limit && src[pos] == '=' && (pos+1 >= limit || src[pos+1] != '=') {
+			rhsEnd := pos + 32
+			if rhsEnd > len(src) {
+				rhsEnd = len(src)
+			}
+			if reWildRHS.MatchString(src[pos+1 : rhsEnd]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func extractBalancedParens(s string, openIdx, maxLen int) string {
+	if openIdx < 0 || openIdx >= len(s) || s[openIdx] != '(' {
+		return ""
+	}
+	limit := openIdx + maxLen
+	if limit > len(s) {
+		limit = len(s)
+	}
+	depth := 0
+	var quote byte
+	for i := openIdx; i < limit; i++ {
+		c := s[i]
+		if quote != 0 {
+			if c == '\\' && i+1 < limit {
+				i++
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' || c == '`' {
+			quote = c
+			continue
+		}
+		if c == '(' {
+			depth++
+		} else if c == ')' {
+			depth--
+			if depth == 0 {
+				return s[openIdx : i+1]
+			}
+		}
+	}
+	return s[openIdx:limit]
+}
+
+func maskCommentsPreservingNewlines(s string, isPy bool) string {
+	b := []byte(s)
+	n := len(b)
+	var quote byte
+	for i := 0; i < n; i++ {
+		c := b[i]
+		if isPy && quote == 0 && i+2 < n && ((c == '"' && b[i+1] == '"' && b[i+2] == '"') || (c == '\'' && b[i+1] == '\'' && b[i+2] == '\'')) {
+			q := c
+			i += 3
+			for i < n {
+				if b[i] == '\\' && i+1 < n {
+					if b[i] != '\n' {
+						b[i] = ' '
+					}
+					if b[i+1] != '\n' {
+						b[i+1] = ' '
+					}
+					i += 2
+					continue
+				}
+				if i+2 < n && b[i] == q && b[i+1] == q && b[i+2] == q {
+					i += 2
+					break
+				}
+				if b[i] != '\n' {
+					b[i] = ' '
+				}
+				i++
+			}
+			continue
+		}
+		if c == '\n' {
+			if quote != '`' {
+				quote = 0
+			}
+			continue
+		}
+		if quote != 0 {
+			if c == '\\' && i+1 < n {
+				i++
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' || (!isPy && c == '`') {
+			quote = c
+			continue
+		}
+		if isPy && c == '#' {
+			for i < n && b[i] != '\n' {
+				b[i] = ' '
+				i++
+			}
+			continue
+		}
+		if !isPy && c == '/' && i+1 < n && b[i+1] == '/' {
+			if i > 0 && b[i-1] == ':' {
+				continue
+			}
+			for i < n && b[i] != '\n' {
+				b[i] = ' '
+				i++
+			}
+			continue
+		}
+		if !isPy && c == '/' && i+1 < n && b[i+1] == '*' {
+			b[i], b[i+1] = ' ', ' '
+			i += 2
+			for i < n {
+				if b[i] == '*' && i+1 < n && b[i+1] == '/' {
+					b[i], b[i+1] = ' ', ' '
+					i++
+					break
+				}
+				if b[i] != '\n' {
+					b[i] = ' '
+				}
+				i++
+			}
+		}
+	}
+	return string(b)
+}
+
+func compactWhitespace(s string) string {
+	return strings.Join(strings.Fields(s), " ")
 }
 
 func lineNumber(s string, byteIdx int) int {

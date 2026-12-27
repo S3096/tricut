@@ -1,0 +1,176 @@
+package ciagent
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/S3096/tricut/internal/model"
+)
+
+var (
+	// External untrusted GitHub Actions triggers (supports block map, sequence, scalar `on: ...`, and inline `on: [...]`)
+	rePRTargetTrigger    = regexp.MustCompile(`(?m)(?:^\s*(?:-\s*)?pull_request_target\s*(?::|$)|^\s*on\s*:\s*(?:\[[^\]]*\bpull_request_target\b[^\]]*\]|pull_request_target\s*$))`)
+	reExternalEvtTrigger = regexp.MustCompile(`(?m)(?:^\s*(?:-\s*)?(?:issue_comment|issues|discussion_comment|pull_request_review_comment)\s*(?::|$)|^\s*on\s*:\s*(?:\[[^\]]*\b(?:issue_comment|issues|discussion_comment|pull_request_review_comment)\b[^\]]*\]|(?:issue_comment|issues|discussion_comment|pull_request_review_comment)\s*$))`)
+
+	// AI Coding Agent / LLM execution inside CI workflow steps
+	reCIAgentStep = regexp.MustCompile(`(?i)(?:uses:\s*[^\n]*(?:claude[-_]?code|anthropics/claude|openai/codex|gemini[-_]?cli|aider|copilot[-_]?autofix|swe[-_]?agent|openhands|cursor|mcp|llm[-_]?review|ai[-_]?(?:agent|review|triage))|run:\s*[^\n]*\b(?:claude|codex|aider|gemini|opencode|goose|openclaw|crewai)\b|\b(?:ANTHROPIC_API_KEY|OPENAI_API_KEY|GEMINI_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|OPENROUTER_API_KEY)\b)`)
+
+	// Privileged CI capabilities: live API/deploy secrets, write permissions, or untrusted head checkout
+	reCISecretRef          = regexp.MustCompile(`\$\{\{\s*secrets\.[A-Za-z0-9_]+\s*\}\}`)
+	reCIWritePerm          = regexp.MustCompile(`(?im)^\s*(?:permissions\s*:\s*write-all\b|(?:contents|pull-requests|issues|id-token|packages|actions)\s*:\s*write\b)`)
+	reUntrustedHeadCheckot = regexp.MustCompile(`(?is)actions/checkout@[^\n]+(?:\n[ \t]+[^\n]+){0,12}ref\s*:\s*["']?(?:\$\{\{\s*github\.event\.pull_request\.head\.(?:sha|ref)\s*\}\}|refs/pull/\$\{\{\s*github\.event\.pull_request\.number\s*\}\}/(?:merge|head))["']?`)
+
+	// Implicit untrusted PR/issue content ingestion (even without direct ${{ github.event.*.body }} YAML interpolation)
+	reImplicitPRDataFetch = regexp.MustCompile(`(?i)(?:\bgh\s+(?:pr|issue)\s+(?:diff|view|comment|list)\b|github\.rest\.(?:pulls|issues)\.(?:get|listFiles|listComments|listReviewComments)|github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref|number)|claude-code-action|anthropics/claude)`)
+
+	// Explicit maintainer / same-repository authorization guard preventing untrusted fork execution
+	reMaintainerGuard = regexp.MustCompile(`(?i)(?:author_association\s*==\s*['"](?:OWNER|MEMBER|COLLABORATOR)['"]|contains\s*\(\s*fromJSON\s*\([^)]*(?:OWNER|MEMBER|COLLABORATOR)[^)]*\)\s*,\s*github\.event\.[^)]*author_association\s*\)|github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository|github\.event\.pull_request\.head\.repo\.fork\s*==\s*false|!\s*github\.event\.pull_request\.head\.repo\.fork)`)
+)
+
+// Analyze audits GitHub Actions AI Coding Agent workflows for cross-step CI-Agent Lethal Trifecta
+// taint chains:
+//  1. TRICUT-CIAGENT-001: Privileged `pull_request_target` + AI Coding Agent + untrusted PR head
+//     checkout or live secrets/write permissions without a maintainer/same-repo authorization gate.
+//  2. TRICUT-CIAGENT-002: Unauthenticated external issue/comment/review trigger feeding untrusted
+//     PR or thread content (including implicit `gh pr diff`/`gh issue view` fetches) into a
+//     secret-bearing AI coding agent without an `author_association` gate.
+func Analyze(asset model.Asset) []model.Finding {
+	if asset.Adapter != "cicd" || asset.Kind != model.AssetWorkflow {
+		return nil
+	}
+	content := asset.Content
+	if strings.TrimSpace(content) == "" {
+		return nil
+	}
+
+	active := maskYAMLCommentsPreservingLines(content)
+	if !reCIAgentStep.MatchString(active) {
+		return nil
+	}
+
+	hasMaintainerGate := reMaintainerGuard.MatchString(active)
+	hasSecrets := reCISecretRef.MatchString(active)
+	hasWritePerm := reCIWritePerm.MatchString(active)
+	hasUntrustedCheckout := reUntrustedHeadCheckot.MatchString(active)
+
+	var out []model.Finding
+
+	// TRICUT-CIAGENT-001: Privileged pull_request_target + AI coding agent Lethal Trifecta.
+	if loc := rePRTargetTrigger.FindStringIndex(active); loc != nil {
+		if !hasMaintainerGate && (hasUntrustedCheckout || hasSecrets || hasWritePerm) {
+			line := lineNumber(content, loc[0])
+			reasons := []string{"pull_request_target", "AI agent step"}
+			if hasUntrustedCheckout {
+				reasons = append(reasons, "untrusted PR head checkout")
+			}
+			if hasSecrets {
+				reasons = append(reasons, "secrets.* access")
+			}
+			if hasWritePerm {
+				reasons = append(reasons, "write permissions")
+			}
+			if !hasMaintainerGate {
+				reasons = append(reasons, "no maintainer/same-repo gate")
+			}
+			ev := strings.Join(reasons, " + ")
+			out = append(out, model.Finding{
+				ID:            fmt.Sprintf("TRICUT-CIAGENT-001:%s:%d", asset.ID, line),
+				RuleID:        "TRICUT-CIAGENT-001",
+				Title:         "CI-Agent Lethal Trifecta: pull_request_target Invokes Privileged AI Coding Agent on Untrusted Fork PRs",
+				TitleZH:       "CI 智能体致命三联链：pull_request_target 允许外部 Fork PR 触发高权限 AI 编程智能体",
+				Description:   "This GitHub Actions workflow runs an AI coding agent under `pull_request_target` with access to base-repository secrets, write permissions, or an untrusted PR head checkout without enforcing a maintainer/same-repo authorization gate. Any external GitHub user can open a fork PR containing indirect prompt injection (or poisoned `.claude`/`.mcp.json`/`SKILL.md` files) to steal secrets, hijack tool calls, or tamper with repository state.",
+				DescriptionZH: "该 GitHub Actions 工作流在 `pull_request_target` 下运行 AI 编程智能体，且同时持有仓库 Secrets、写权限或检出外部 PR 代码，却缺少维护者/同仓校验门禁。任意外部用户提交 Fork PR 即可通过间接提示词注入（或投毒 `.claude`/`.mcp.json`/`SKILL.md`）窃取密钥或篡改仓库。",
+				Severity:      model.SeverityCritical,
+				CVSS:          9.3,
+				OWASPASI:      []string{"ASI01", "ASI03", "ASI05"},
+				CWE:           []string{"CWE-732", "CWE-94"},
+				Adapter:       asset.Adapter,
+				AssetID:       asset.ID,
+				FilePath:      asset.Path,
+				Line:          line,
+				Evidence:      ev,
+				Remediation:   "Replace `pull_request_target` with isolated `pull_request` (or gate strictly on `github.event.pull_request.head.repo.full_name == github.repository` / maintainer `author_association`), never check out untrusted PR head refs alongside secrets, and scope `permissions` to read-only.",
+				RemediationZH: "将 `pull_request_target` 替换为隔离的 `pull_request`（或强制校验 `head.repo.full_name == github.repository` / 维护者 `author_association`），切勿在持有 Secrets 时检出外部 PR 代码，并将 `permissions` 收紧为只读。",
+				AutoFixID:     "gha-tighten-permissions",
+				FixCost:       1,
+			})
+			return out
+		}
+	}
+
+	// TRICUT-CIAGENT-002: Unauthenticated external issue/comment/review trigger feeding untrusted
+	// content (including implicit `gh pr diff`/`gh issue view` fetches) into a secret-bearing AI agent.
+	if loc := reExternalEvtTrigger.FindStringIndex(active); loc != nil && !hasMaintainerGate {
+		if hasSecrets && (hasWritePerm || reImplicitPRDataFetch.MatchString(active)) {
+			line := lineNumber(content, loc[0])
+			ev := fmt.Sprintf("untrusted trigger (%s) + AI agent + live secrets without author_association gate", strings.TrimSpace(active[loc[0]:loc[1]]))
+			out = append(out, model.Finding{
+				ID:            fmt.Sprintf("TRICUT-CIAGENT-002:%s:%d", asset.ID, line),
+				RuleID:        "TRICUT-CIAGENT-002",
+				Title:         "Unauthenticated External Issue/Comment Event Triggers Secret-Bearing CI AI Agent",
+				TitleZH:       "未鉴权的外部 Issue / 评论事件可直接触发持有密钥的 CI AI 智能体",
+				Description:   "An external issue, PR review, or comment trigger invokes an AI coding agent with live `secrets.*` access (and implicit PR/issue data ingestion via `gh`/API or agent actions) without verifying `author_association` (`OWNER`/`MEMBER`/`COLLABORATOR`). Any untrusted GitHub account can trigger indirect prompt injection, abuse LLM API quotas, or exfiltrate CI secrets.",
+				DescriptionZH: "工作流允许外部 Issue、PR 评审或评论事件在未校验 `author_association`（`OWNER`/`MEMBER`/`COLLABORATOR`）的情况下直接触发持有 `secrets.*` 的 AI 智能体（包含通过 `gh`/API 隐式拉取 PR/Issue 文本），任意外部账号均可发起间接提示词注入、盗刷 API 额度或窃取 CI 密钥。",
+				Severity:      model.SeverityHigh,
+				CVSS:          8.2,
+				OWASPASI:      []string{"ASI01", "ASI03"},
+				CWE:           []string{"CWE-94", "CWE-732"},
+				Adapter:       asset.Adapter,
+				AssetID:       asset.ID,
+				FilePath:      asset.Path,
+				Line:          line,
+				Evidence:      ev,
+				Remediation:   "Add an explicit maintainer check such as `if: contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.comment.author_association)` before invoking any secret-bearing AI agent step, and restrict `permissions` to minimal read scopes.",
+				RemediationZH: "在调用任何持有密钥的 AI 智能体步骤前强制校验维护者身份（如 `author_association` 为 `OWNER`/`MEMBER`/`COLLABORATOR`），并将工作流权限收紧为最小只读权限。",
+				FixCost:       1,
+			})
+		}
+	}
+
+	return out
+}
+
+func maskYAMLCommentsPreservingLines(s string) string {
+	b := []byte(s)
+	n := len(b)
+	var quote byte
+	for i := 0; i < n; i++ {
+		c := b[i]
+		if c == '\n' {
+			quote = 0
+			continue
+		}
+		if quote != 0 {
+			if c == '\\' && quote == '"' && i+1 < n {
+				i++
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			quote = c
+			continue
+		}
+		if c == '#' && (i == 0 || b[i-1] == ' ' || b[i-1] == '\t' || b[i-1] == '\n') {
+			for i < n && b[i] != '\n' {
+				b[i] = ' '
+				i++
+			}
+		}
+	}
+	return string(b)
+}
+
+func lineNumber(s string, byteIdx int) int {
+	if byteIdx <= 0 {
+		return 1
+	}
+	if byteIdx > len(s) {
+		byteIdx = len(s)
+	}
+	return strings.Count(s[:byteIdx], "\n") + 1
+}

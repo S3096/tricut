@@ -194,10 +194,33 @@ func (b *graphBuilder) bestAutoFix(assetID string) (string, string, string, int)
 }
 
 // findingDerivedCapabilities elevates hidden capabilities uncovered by deep static
-// analyzers (multi-hop MCP drift, de-obfuscation, and dynamic reflection analysis) into
-// the 5-tier Capability Attack Graph so obfuscated tools cannot evade Lethal Trifecta chains.
+// analyzers (multi-hop MCP drift, de-obfuscation, dynamic reflection, guard-asymmetry,
+// MCP HTTP bridge, HITL UI breakout, and CI-Agent taint analysis) into the 5-tier
+// Capability Attack Graph so source-level bypasses connect cleanly into Lethal Trifecta chains.
 func (b *graphBuilder) findingDerivedCapabilities(assetID string) (hasExec, hasExfil, hasPriv bool) {
 	for _, f := range b.findingByA[assetID] {
+		switch {
+		case f.RuleID == "TRICUT-ASYM-001":
+			hasExfil = true
+			hasPriv = true
+			continue
+		case f.RuleID == "TRICUT-ASYM-002" || f.RuleID == "TRICUT-TRANS-001" || f.RuleID == "TRICUT-TRANS-004":
+			hasExfil = true
+			hasPriv = true
+			continue
+		case f.RuleID == "TRICUT-ASYM-003" || f.RuleID == "TRICUT-XSS-002":
+			hasExec = true
+			continue
+		case f.RuleID == "TRICUT-CIAGENT-001":
+			hasExec = true
+			hasPriv = true
+			hasExfil = true
+			continue
+		case f.RuleID == "TRICUT-CIAGENT-002":
+			hasPriv = true
+			hasExfil = true
+			continue
+		}
 		if !strings.HasPrefix(f.RuleID, "TRICUT-DRIFT-") && !strings.HasPrefix(f.RuleID, "TRICUT-DEOBF-") {
 			continue
 		}

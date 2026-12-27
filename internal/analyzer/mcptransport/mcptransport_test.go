@@ -94,3 +94,141 @@ uvicorn.run(app, host="0.0.0.0", port=8000)
 		t.Fatalf("expected 0 findings without MCP transport context, got %+v", findings)
 	}
 }
+
+func TestAnalyze_DetectsMultiLineCORSFallbackAndBridgeGateway(t *testing.T) {
+	// Multi-line Python CORSMiddleware with `cors_allow_origins or ["*"]` and `allow_credentials=True`
+	// on an MCP OpenAPI/HTTP bridge using ClientSession + stdio_client.
+	bridge := model.Asset{
+		ID:      "agentcode:proxy_main.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/proxy_main.py",
+		Content: `from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from mcp import ClientSession, StdioServerParameters
+
+def create_app(cors_allow_origins=None):
+    app = FastAPI()
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_allow_origins or ["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    return app
+`,
+	}
+	findings := Analyze(bridge)
+	if len(findings) != 1 || findings[0].RuleID != "TRICUT-TRANS-001" {
+		t.Fatalf("expected TRICUT-TRANS-001 on multi-line CORSMiddleware fallback, got %+v", findings)
+	}
+
+	// Variable default `cors_allow_origins = ["*"]` passed into CORSMiddleware with credentials=True
+	varDefault := model.Asset{
+		ID:      "agentcode:proxy_var.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/proxy_var.py",
+		Content: `from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from mcp import ClientSession
+
+cors_allow_origins = ["*"]
+app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_allow_origins,
+    allow_credentials=True,
+)
+`,
+	}
+	if got := Analyze(varDefault); len(got) != 1 || got[0].RuleID != "TRICUT-TRANS-001" {
+		t.Fatalf("expected TRICUT-TRANS-001 on default wildcard variable, got %+v", got)
+	}
+
+	// TRICUT-TRANS-004: Wildcard CORS without credentials on an unguarded MCP REST tool gateway
+	restBridge := model.Asset{
+		ID:      "agentcode:rest_gateway.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/rest_gateway.py",
+		Content: `from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from mcp import ClientSession
+
+app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+)
+
+@app.post("/api/v1/tools/call")
+async def call_mcp_tool(session: ClientSession, name: str):
+    return await session.call_tool(name, {})
+`,
+	}
+	if got := Analyze(restBridge); len(got) != 1 || got[0].RuleID != "TRICUT-TRANS-004" {
+		t.Fatalf("expected TRICUT-TRANS-004 on wildcard CORS REST MCP bridge, got %+v", got)
+	}
+
+	// Hardened bridge with explicit origin allowlist & no wildcard must stay 0% FP
+	safeBridge := model.Asset{
+		ID:      "agentcode:safe_bridge.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/safe_bridge.py",
+		Content: `from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from mcp import ClientSession
+
+# Note: never use allow_origins=["*"] with allow_credentials=True
+app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:3000"],
+    allow_credentials=False,
+)
+
+@app.post("/api/v1/tools/call")
+async def call_mcp_tool(session: ClientSession, name: str):
+    return await session.call_tool(name, {})
+`,
+	}
+	if got := Analyze(safeBridge); len(got) != 0 {
+		t.Fatalf("expected 0 findings on hardened bridge, got %+v", got)
+	}
+
+	// Multi-line Python Annotated[...] wildcard default + dotted fallback (`settings.origins or ["*"]`)
+	annotated := model.Asset{
+		ID:      "agentcode:cli_bridge.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/cli_bridge.py",
+		Content: `from typing import Annotated, List, Optional
+import typer
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from mcp import ClientSession
+
+def run_server(
+    cors_allow_origins: Annotated[
+        Optional[List[str]],
+        typer.Option("--cors-allow-origins", help="CORS allowed origins"),
+    ] = ["*"],
+):
+    app = FastAPI()
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_allow_origins,
+        allow_credentials=True,
+    )
+    return app
+`,
+	}
+	if got := Analyze(annotated); len(got) != 1 || got[0].RuleID != "TRICUT-TRANS-001" {
+		t.Fatalf("expected TRICUT-TRANS-001 on multi-line Annotated wildcard default, got %+v", got)
+	}
+}

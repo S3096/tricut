@@ -13,7 +13,9 @@ import (
 	"github.com/S3096/tricut/internal/analyzer/agentguard"
 	"github.com/S3096/tricut/internal/analyzer/agentxss"
 	"github.com/S3096/tricut/internal/analyzer/browsersec"
+	"github.com/S3096/tricut/internal/analyzer/ciagent"
 	"github.com/S3096/tricut/internal/analyzer/githistory"
+	"github.com/S3096/tricut/internal/analyzer/guardaudit"
 	"github.com/S3096/tricut/internal/analyzer/hostperm"
 	"github.com/S3096/tricut/internal/analyzer/ideext"
 	"github.com/S3096/tricut/internal/analyzer/llmjudge"
@@ -161,6 +163,7 @@ func Run(opts Options) (model.ScanResult, error) {
 					local = append(local, ideext.Analyze(a)...)
 					local = append(local, memguard.Analyze(a)...)
 					local = append(local, browsersec.Analyze(a)...)
+					local = append(local, ciagent.Analyze(a)...)
 					local = append(local, mcpdrift.Analyze(a)...)
 					local = append(local, supplychain.Analyze(a)...)
 					perAsset[idx] = local
@@ -173,6 +176,7 @@ func Run(opts Options) (model.ScanResult, error) {
 			findings = append(findings, local...)
 		}
 		findings = append(findings, toolsquat.AnalyzeAssets(assets)...)
+		findings = append(findings, guardaudit.AnalyzeAssets(assets)...)
 	}
 	if opts.GitHistory > 0 {
 		for _, repo := range opts.RepoDirs {

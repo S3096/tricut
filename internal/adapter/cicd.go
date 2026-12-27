@@ -15,7 +15,12 @@ type CICDAdapter struct{}
 
 func (CICDAdapter) Name() string { return "cicd" }
 
-var reAIActionHint = regexp.MustCompile(`(?i)(?:uses:\s*[^\n]*(?:claude|anthropic|openai|gemini|codex|copilot|cursor|aider|openclaw|mcp|llm|ai[-_]agent)|run:[^\n]*(?:\b(?:claude|codex|gemini|aider|openclaw|opencode|goose)\b|mcp-server)|\b(?:anthropic|openai|gemini|claude|copilot)[-_](?:api[-_]?key|token)\b|github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)|pull_request_target)`)
+var (
+	reAIActionHint         = regexp.MustCompile(`(?i)(?:uses:\s*[^\n]*(?:claude|anthropic|openai|gemini|codex|copilot|cursor|aider|openclaw|mcp|llm|ai[-_]agent)|run:[^\n]*(?:\b(?:claude|codex|gemini|aider|openclaw|opencode|goose)\b|mcp-server)|\b(?:anthropic|openai|gemini|claude|copilot)[-_](?:api[-_]?key|token)\b|github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)|pull_request_target)`)
+	reUntrustedEventField  = regexp.MustCompile(`(?i)github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)`)
+	reCICDMaintainerGate   = regexp.MustCompile(`(?i)(?:author_association\s*==\s*['"](?:OWNER|MEMBER|COLLABORATOR)['"]|contains\s*\(\s*fromJSON\s*\([^)]*(?:OWNER|MEMBER|COLLABORATOR)[^)]*\)\s*,\s*github\.event\.[^)]*author_association\s*\)|github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository|github\.event\.pull_request\.head\.repo\.fork\s*==\s*false|!\s*github\.event\.pull_request\.head\.repo\.fork)`)
+	reCICDPRTargetActive   = regexp.MustCompile(`(?m)(?:^\s*(?:-\s*)?pull_request_target\s*(?::|$)|^\s*on\s*:\s*(?:\[[^\]]*\bpull_request_target\b[^\]]*\]|pull_request_target\s*$))`)
+)
 
 func (a CICDAdapter) Discover(ctx Context) ([]model.Asset, error) {
 	var assets []model.Asset
@@ -39,7 +44,10 @@ func (a CICDAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					return nil
 				}
 				capSet := map[model.Capability]bool{}
-				if strings.Contains(lower, "github.event.issue") || strings.Contains(lower, "github.event.pull_request") || strings.Contains(lower, "github.event.comment") || strings.Contains(lower, "pull_request_target") {
+				hasMaintainerGate := reCICDMaintainerGate.MatchString(content)
+				hasUntrustedPayload := reUntrustedEventField.MatchString(content)
+				hasUngatedPRTarget := reCICDPRTargetActive.MatchString(content) && !hasMaintainerGate
+				if hasUntrustedPayload || hasUngatedPRTarget {
 					capSet[model.CapUntrustedInput] = true
 					capSet[model.CapCodeExec] = true
 				}

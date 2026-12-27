@@ -10,6 +10,8 @@ import (
 	"github.com/S3096/tricut/internal/analyzer/agentguard"
 	"github.com/S3096/tricut/internal/analyzer/agentxss"
 	"github.com/S3096/tricut/internal/analyzer/browsersec"
+	"github.com/S3096/tricut/internal/analyzer/ciagent"
+	"github.com/S3096/tricut/internal/analyzer/guardaudit"
 	"github.com/S3096/tricut/internal/analyzer/hostperm"
 	"github.com/S3096/tricut/internal/analyzer/ideext"
 	"github.com/S3096/tricut/internal/analyzer/mcpdrift"
@@ -86,9 +88,11 @@ func RunInMemory(files []VirtualFile) (model.ScanResult, error) {
 		findings = append(findings, ideext.Analyze(a)...)
 		findings = append(findings, memguard.Analyze(a)...)
 		findings = append(findings, browsersec.Analyze(a)...)
+		findings = append(findings, ciagent.Analyze(a)...)
 		findings = append(findings, supplychain.Analyze(a)...)
 	}
 	findings = append(findings, toolsquat.AnalyzeAssets(assets)...)
+	findings = append(findings, guardaudit.AnalyzeAssets(assets)...)
 	findings = deduplicateFindings(findings)
 
 	gOut := graph.Analyze(assets, findings)

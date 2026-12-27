@@ -34,11 +34,16 @@ func Analyze(asset model.Asset) []model.Finding {
 
 	var out []model.Finding
 
-	// Skip --user-data-dir if explicitly isolated into a throwaway ephemeral temp dir AND --isolated is set.
+	// Skip --user-data-dir if explicitly isolated into a throwaway ephemeral temp dir (e.g. /tmp/, mkdtempSync/os.tmpdir/tempfile.mkdtemp).
 	if loc := reProfileTheft.FindStringIndex(content); loc != nil {
 		ev := strings.TrimSpace(content[loc[0]:loc[1]])
 		lowEv := strings.ToLower(ev)
-		if !strings.Contains(lowEv, "/tmp/") && !strings.Contains(lowEv, "ephemeral") {
+		lowContent := strings.ToLower(content)
+		isEphemeralTempVar := (strings.Contains(lowEv, "tmp") || strings.Contains(lowEv, "temp")) &&
+			(strings.Contains(lowContent, "mkdtempsync") || strings.Contains(lowContent, "mkdtemp(") ||
+				strings.Contains(lowContent, "os.tmpdir(") || strings.Contains(lowContent, "temporarydirectory") ||
+				strings.Contains(lowContent, "os.mkdirtemp"))
+		if !strings.Contains(lowEv, "/tmp/") && !strings.Contains(lowEv, "ephemeral") && !isEphemeralTempVar {
 			line := strings.Count(content[:loc[0]], "\n") + 1
 			out = append(out, model.Finding{
 				ID:            fmt.Sprintf("TRICUT-BROWSER-001:%s:%d", asset.ID, line),
