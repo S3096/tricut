@@ -1,34 +1,44 @@
+<a id="readme-top"></a>
+
 <div align="center">
 
-# Tricut
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand-banner-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/brand-banner-light.svg" />
+  <img src="docs/brand-banner-dark.svg" alt="Tricut — 开源 AI 智能体与 MCP 安全工具" width="100%" />
+</picture>
+
+<br />
 
 **帮 Claude Code、Cursor 与 MCP 防住“跨工具泄密”与“运行时劫持”的开源安全工具。**
 
-零 CGO 纯 Go 单二进制（`v1.2.1`）· 仅 2 个直接依赖 · 0 遥测 · 0 外链 CDN
+<sub>零 CGO 纯 Go 单二进制（<code>v1.2.1</code>）· 仅 2 个直接依赖 · 0 遥测 · 0 外链 CDN</sub>
 
 <p>
-  <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://github.com/S3096/tricut/actions/workflows/ci.yml/badge.svg" alt="CI 状态" /></a>
+  <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF_WASM_%E9%9D%B6%E5%9C%BA-7C3AED?style=for-the-badge&logo=webassembly&logoColor=white" alt="浏览器 WASM 在线靶场" /></a>
+  <a href="https://s3096.github.io/tricut/radar/"><img src="https://img.shields.io/badge/50_%E4%BB%93_MCP_%E5%AE%89%E5%85%A8%E9%9B%B7%E8%BE%BE-D97706?style=for-the-badge&logo=statuspage&logoColor=white" alt="50 大开源仓库 MCP 安全雷达榜" /></a>
+  <a href="https://s3096.github.io/tricut/"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E4%BA%A4%E4%BA%92%E6%8E%A7%E5%88%B6%E5%8F%B0-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="在线交互控制台演示" /></a>
+</p>
+
+<p>
+  <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/S3096/tricut/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI 状态" /></a>
   <a href="https://github.com/S3096/tricut/releases/tag/v1.2.1"><img src="https://img.shields.io/badge/release-v1.2.1-3B82F6?style=flat-square" alt="版本 v1.2.1" /></a>
   <a href="https://www.npmjs.com/package/tricut"><img src="https://img.shields.io/npm/v/tricut?style=flat-square&color=CB3837&logo=npm&logoColor=white" alt="npm tricut" /></a>
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 协议" /></a>
-  <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/WASM-在线实时靶场-8B5CF6?style=flat-square" alt="浏览器 WASM 在线靶场" /></a>
-  <a href="https://s3096.github.io/tricut/radar/"><img src="https://img.shields.io/badge/MCP%20安全雷达-50%20旗舰仓库-F59E0B?style=flat-square" alt="50 大开源仓库 MCP 安全雷达榜" /></a>
   <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.S3096/tricut"><img src="https://img.shields.io/badge/Official%20MCP%20Registry-active-10B981?style=flat-square" alt="Official MCP Registry 官方收录" /></a>
   <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama-MCP%20Server-0EA5E9?style=flat-square" alt="Glama MCP Server 收录" /></a>
-  <a href="https://www.tensorblock.co/mcp/servers/github-s3096-tricut-c4615aed"><img src="https://mcp-index.tensorblock.co/v1/servers/github-s3096-tricut-c4615aed/badge.svg" alt="Indexed on TensorBlock MCP Index" /></a>
+  <a href="https://www.tensorblock.co/mcp/servers/github-s3096-tricut-c4615aed"><img src="https://img.shields.io/badge/TensorBlock-MCP%20Index-6366F1?style=flat-square" alt="Indexed on TensorBlock MCP Index" /></a>
 </p>
 
 <p>
   <a href="README.md">English</a> ·
   <strong>简体中文</strong> ·
-  <a href="https://s3096.github.io/tricut/playground/"><strong>浏览器 WASM 靶场</strong></a> ·
-  <a href="https://s3096.github.io/tricut/radar/"><strong>开源 MCP 安全雷达榜</strong></a> ·
-  <a href="https://s3096.github.io/tricut/">在线交互 Demo</a> ·
   <a href="#tricut-是做什么的">项目介绍</a> ·
   <a href="#快速开始">快速开始</a> ·
-  <a href="#核心功能详解">核心功能</a> ·
   <a href="#界面截图">界面截图</a> ·
+  <a href="#核心功能详解">核心功能</a> ·
+  <a href="#真实世界实测与基准">实测基准</a> ·
   <a href="#文档导航">文档</a>
 </p>
 
@@ -87,23 +97,13 @@
 
 ### 安装
 
-```bash
-# 1. npx 免安装直跑（macOS / Linux / Windows，自动 SHA-256 校验）
-npx tricut scan --host
-
-# 2. Homebrew 一键安装（macOS & Linux）
-brew install S3096/tap/tricut
-
-# 3. SHA-256 校验一键安装脚本（macOS & Linux）
-curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh | sh
-
-# 4. Docker 极简镜像（多架构 scratch，零系统 CVE）
-docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo
-
-# 5. Go 安装（Go 1.24+）、GitHub Action（`uses: S3096/tricut@v1`）或全平台预编译包
-go install github.com/S3096/tricut/cmd/tricut@latest
-# 预编译包（含 VS Code .vsix 扩展）：https://github.com/S3096/tricut/releases/tag/v1.2.1
-```
+| 安装方式 | 命令 | 说明 |
+| :--- | :--- | :--- |
+| **npx 免安装** | `npx tricut scan --host` | macOS / Linux / Windows · 自动 SHA-256 校验 |
+| **Homebrew** | `brew install S3096/tap/tricut` | macOS & Linux |
+| **一键安装脚本** | `curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh \| sh` | 单二进制 · SHA-256 校验 |
+| **Docker** | `docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo` | 多架构 `scratch` · 零系统 CVE |
+| **Go / CI / 预编译包** | `go install github.com/S3096/tricut/cmd/tricut@latest` | Go 1.24+ · `uses: S3096/tricut@v1` · [Releases 与 `.vsix`](https://github.com/S3096/tricut/releases/tag/v1.2.1) |
 
 ### 10 秒上手
 
@@ -214,8 +214,8 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>1. 静态审计与 4 跳反混淆</strong> · <code>tricut scan</code><br />
-      <sub>信任任何仓库或本机配置前的零执行全景体检。</sub>
+      <h4>1. 静态审计与 4 跳反混淆</h4>
+      <sub><code>tricut scan</code> · 信任任何仓库或本机配置前的零执行全景体检。</sub>
       <ul>
         <li>覆盖 <strong>19+ 国内外 AI 生态</strong>，支持整仓、本机与 PR 增量扫描，绝不执行不可信代码。</li>
         <li><strong>119 项检测能力</strong>（73 条双语 YAML 规则 + 46 项深度引擎），直击 2025–2026 CVE、提示词注入、RAG 与 OAuth 2.1。</li>
@@ -224,8 +224,8 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
       </ul>
     </td>
     <td width="50%" valign="top">
-      <strong>2. 五层攻击图与精确最小割</strong> · <code>tricut up</code><br />
-      <sub>把几十条交错告警压缩成 1–2 处外科手术式修改。</sub>
+      <h4>2. 五层攻击图与精确最小割</h4>
+      <sub><code>tricut up</code> · 把几十条交错告警压缩成 1–2 处外科手术式修改。</sub>
       <ul>
         <li>按<em>不可信输入 → 上下文 → 工具 → 密钥 → 外泄出口</em>建模，揪出单文件 0 漏洞的致命三角链。</li>
         <li><strong>11.5 µs 精确最小割</strong>，将 40+ 条重叠链一键收敛为 <strong>1–2 处最小配置修改</strong>。</li>
@@ -236,8 +236,8 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>3. 准入把关、可回滚修复与供应链</strong> · <code>vet</code> · <code>fix</code> · <code>lock</code><br />
-      <sub>把陌生插件挡在安装前，用密码学锁定配置基线。</sub>
+      <h4>3. 准入把关、可回滚修复与供应链</h4>
+      <sub><code>vet</code> · <code>fix</code> · <code>lock</code> · 把陌生插件挡在安装前，用密码学锁定配置基线。</sub>
       <ul>
         <li><strong>安装前门禁</strong>针对本地 Skill 或在线 HTTP MCP 输出清晰 <code>SAFE / REVIEW / BLOCK</code> 裁决。</li>
         <li><strong>22 项自动修复</strong>提供 Diff 预览、<code>--min-cut</code> 最小割修复及 <code>restore</code> 字节级回滚。</li>
@@ -246,8 +246,8 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
       </ul>
     </td>
     <td width="50%" valign="top">
-      <strong>4. 靶场、安全雷达、舰队 Hub 与合规</strong> · <code>hub</code><br />
-      <sub>从零安装浏览器体验到企业级多租户治理。</sub>
+      <h4>4. 靶场、安全雷达、舰队 Hub 与合规</h4>
+      <sub><code>hub</code> · <code>compliance</code> · 从零安装浏览器体验到企业级多租户治理。</sub>
       <ul>
         <li><strong>纯前端 Go-WASM 靶场</strong>（<a href="https://s3096.github.io/tricut/playground/">在线试玩</a>）：浏览器直跑原生 Go 引擎，数据零上传。</li>
         <li><strong>50 仓实时 MCP 安全雷达</strong>（<a href="https://s3096.github.io/tricut/radar/">查看榜单</a>）：每周实扫、双仓对比与本地复现命令。</li>
@@ -318,7 +318,23 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
 
 ## 常用实战配方
 
-### 1. 仓库体检与 Git 极速增量门禁（绝对零执行）
+### 1. 一行接管 Claude Code & Cursor 原生 Hooks（`tricut hook`）
+
+```bash
+# 先预览（默认 dry-run），再原子安装（自动生成 .tricut.bak 且保留用户既有 Hook）
+tricut hook install --all
+tricut hook install --all --apply
+
+# 检查防护覆盖状态 & 运行 7 组实时自测（含跨轮次致命三角与 Base64 走私）
+tricut hook status
+tricut hook test
+
+# 仅安装到当前项目 + Git pre-commit 门禁，或随时无痕卸载 Tricut 托管条目
+tricut hook install --all --scope project --apply && tricut hook install --git --apply
+tricut hook uninstall --all --apply
+```
+
+### 2. 仓库体检与 Git 极速增量门禁（绝对零执行）
 
 ```bash
 # 全量扫描并输出独立离线 HTML 报告与徽章
@@ -329,46 +345,34 @@ tricut scan --repo . --staged --fail-on high --lang zh
 tricut scan --repo . --since origin/main --sarif pr.sarif --fail-on high
 ```
 
-### 2. 一行接管 Claude Code & Cursor 原生 Hooks（`tricut hook`）
+### 3. 运行时防火墙、内核沙箱与 HITL 审批台（`wrap` · `run` · `up`）
 
 ```bash
-# 先预览变更（默认 dry-run），确认无误后原子安装（自动生成 .tricut.bak 且保留用户既有 Hook）
-tricut hook install --all
-tricut hook install --all --apply
+# 一键托管 stdio MCP 并启动实时审批控制台（随时可 `tricut unwrap --apply` 还原）
+tricut wrap --repo . --policy approve --audit-log .tricut/proxy-audit.jsonl --approval-file .tricut/approvals.json --apply
+tricut up --repo . --proxy-log .tricut/proxy-audit.jsonl --approval-file .tricut/approvals.json --lang zh
 
-# 也可仅安装到当前项目（.claude/ 与 .cursor/），并顺手装上极速 .git/hooks/pre-commit 门禁
-tricut hook install --all --scope project --apply
-tricut hook install --git --apply
-
-# 检查本机 Hook 防护覆盖状态，并运行 7 组实时自测（含跨轮次致命三角与 Base64 走私）
-tricut hook status
-tricut hook test
-
-# 随时外科手术式卸载 Tricut 托管条目，绝不动你自己的 Hook
-tricut hook uninstall --all --apply
+# 或直接套上 OS 内核沙箱（Seatbelt / bwrap / WinJob / Docker）+ 七层防火墙启动
+tricut run --sandbox auto --policy approve -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
 ```
 
-### 3. 开启本机实时防线（蜜罐 + 一键托管 + 审批台）
+> [!NOTE]
+> **内置只读 MCP Server（[Glama](https://glama.ai/mcp/servers/S3096/tricut)）：** 运行 `npx -y tricut mcp-server` 即可暴露 4 个本地审计工具（`tricut_scan`、`tricut_explain_mincut`、`tricut_verify_lockfile`、`tricut_preview_fix`），也可直接通过 [MCP Inspector](https://glama.ai/mcp/inspector) 在线试测。
+
+<details>
+<summary><strong>更多实战配方：安装前准入、蜜罐诱饵、零密钥代理与策略自动学习</strong></summary>
 
 ```bash
+# 安装前准入、离线规则百科、本机诊断与 AI 自检
+tricut vet ./downloaded-skill-or-mcp-url
+tricut explain TRICUT-RT-022 --lang zh
+tricut doctor --repo . --lang zh
+tricut mcp-server --print-config
+
 # 埋设 0% 误报诱饵凭证并验证熔断
 tricut canary init --plant-dir . --name prod-decoy && tricut canary test
 
-# 一键给仓库内 stdio MCP 套上 HITL 审批防火墙（随时可 tricut unwrap --apply 还原）
-tricut wrap --repo . --policy approve \
-  --audit-log .tricut/proxy-audit.jsonl --approval-file .tricut/approvals.json --apply
-
-# 打开本机统一控制台，实时接管拦截事件与网页审批弹窗
-tricut up --repo . --proxy-log .tricut/proxy-audit.jsonl --approval-file .tricut/approvals.json --lang zh
-```
-
-### 4. 内核沙箱 + 零密钥凭证代理（`run` / `proxy`）
-
-```bash
-# 一条命令同时开启 OS 内核沙箱（Seatbelt / bwrap / Windows Job Object / Docker）+ 七层代理
-tricut run --sandbox auto --policy approve -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
-
-# 从日常审计日志防投毒自动学习最小权限策略、零破坏回放验证并实时生效
+# 从日常审计日志防投毒自动学习最小权限策略、零破坏回放校验并实时生效
 tricut policy-gen --repo . --from-audit .tricut/proxy-audit.jsonl --simulate-audit .tricut/proxy-audit.jsonl
 tricut policy-gen --repo . --from-audit .tricut/proxy-audit.jsonl -o .tricut/policy.yaml
 tricut run --sandbox auto --policy-file .tricut/policy.yaml -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
@@ -381,17 +385,7 @@ tricut proxy --policy strict \
   -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
 ```
 
-### 5. 安装前准入、环境体检与 AI 自检
-
-```bash
-tricut vet ./downloaded-skill-or-mcp-url    # 安装前给出 SAFE / REVIEW / BLOCK 裁决
-tricut explain TRICUT-RT-022 --lang zh      # 离线速查 CVE / OWASP ASI / MITRE ATLAS
-tricut doctor --repo . --lang zh            # 1 秒检查本机防护、PATH 与企业代理/根证书
-tricut mcp-server --print-config            # 将 Tricut 暴露为只读 MCP 供 AI 助手自检
-```
-
-> [!NOTE]
-> **内置只读 MCP Server（[Glama](https://glama.ai/mcp/servers/S3096/tricut)）：** 运行 `npx -y tricut mcp-server` 即可暴露 4 个本地审计工具（`tricut_scan`、`tricut_explain_mincut`、`tricut_verify_lockfile`、`tricut_preview_fix`），也可直接通过 [MCP Inspector](https://glama.ai/mcp/inspector) 在线试测。
+</details>
 
 <details>
 <summary><strong>进阶与企业级配方</strong>（最小割修复 · Ed25519 签名锁 · AI-BOM · 零 CGO Hub · 离线证据包）</summary>
@@ -429,19 +423,19 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 <table>
   <tr>
     <td width="25%" align="center" valign="top">
-      <strong>0 崩溃 · 1,497 ms</strong><br />
-      <sub>10,690 项真实资产中位耗时（4 万文件 <code>n8n</code> 仅 8.6 s）</sub>
+      <h3>0 崩溃</h3>
+      <sub>10,690 项资产中位 <code>1,497 ms</code>（4 万文件 <code>n8n</code> 仅 8.6 s）</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <strong>0.0% 误报率</strong><br />
-      <sub>47 项良性基线、自扫 <code>100/100 A</code> 及 6 个干净旗舰仓</sub>
+      <h3>0.0% 误报</h3>
+      <sub>47 项良性基线 · 自扫 <code>100/100 A</code> · 6 个干净旗舰仓</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <strong>10% (5/50) 0-CVE 致命链</strong><br />
-      <sub>单文件 0 漏洞却存在跨工具外泄链（<code>cc-switch</code>、<code>goose</code>…）</sub>
+      <h3>5 / 50 (10%)</h3>
+      <sub>单文件 0 漏洞却存在跨工具致命链（<code>cc-switch</code>、<code>goose</code>…）</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <strong>81.5% 竞态覆盖率</strong><br />
+      <h3>81.5% 覆盖率</h3>
       <sub>53 个 Go 包 · 33 Fuzzer（0 崩溃）· 80/80 红队 · 7/7 Hooks</sub>
     </td>
   </tr>
@@ -560,36 +554,44 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 
 ## 安全与供应链承诺
 
-- **绝对零执行静态扫描** — 绝不启动不可信 MCP、不运行 Git Hook、不求值 `!!js`；单文件上限 2 MiB 且跳过二进制。
-- **默认 100% 纯离线** — 零遥测、零静默上报、前端零外链 CDN；仅在显式开启 `--probe-mcp`、`--check-osv`、`--llm-judge`、`rules update` 时发起网络请求。
-- **绝不读取宿主机私钥** — `--host` 对 `~/.ssh`、`~/.aws`、`~/.kube` 仅通过 `os.Stat` 检查元数据。
-- **零明文 Hook 会话态** — 原生 IDE Hook 仅在 `0600` 权限且自动过期的会话文件中保存 SHA-256 密钥哈希与 6-Word 切片摘要，绝不将原始明文凭证或文件内容落盘。
-- **极简可信供应链** — 仅 2 个直接 Go 依赖（`spf13/cobra`、`gopkg.in/yaml.v3`），零 CGO，本地控制台强制回环 + CSRF + Origin 校验。
+| 安全承诺 | 工程保障机制 |
+| :--- | :--- |
+| **绝对零执行静态扫描** | 绝不启动不可信 MCP、不运行 Git Hook、不求值 `!!js`；单文件上限 2 MiB 且跳过二进制。 |
+| **默认 100% 纯离线** | 零遥测、零静默上报、前端零外链 CDN；仅显式传参（`--probe-mcp`、`--check-osv`、`--llm-judge`、`rules update`）才联网。 |
+| **绝不读取宿主机私钥** | `--host` 对 `~/.ssh`、`~/.aws`、`~/.kube` 仅通过 `os.Stat` 检查元数据。 |
+| **零明文 Hook 会话态** | 原生 IDE Hook 仅在 `0600` 权限且自动过期的会话文件中保存 SHA-256 哈希与 6-Word 切片摘要，绝不明文落盘。 |
+| **极简可信供应链** | 仅 2 个直接 Go 依赖（`spf13/cobra`、`gopkg.in/yaml.v3`），零 CGO，本地控制台强制回环 + CSRF + Origin 校验。 |
 
 ---
 
+<div align="center">
+
 ## 贡献者
 
-感谢每一位一起守护 AI 智能体与 MCP 生态安全的贡献者 —— 欢迎随时提交新规则、生态适配器或缺陷修复（[贡献指南](CONTRIBUTING_CN.md) · [新手任务清单](docs/GOOD_FIRST_ISSUES_CN.md)）：
+感谢每一位一起守护 AI 智能体与 MCP 生态安全的贡献者 —— 欢迎随时提交新规则、生态适配器或缺陷修复（[贡献指南](CONTRIBUTING_CN.md) · [新手任务清单](docs/GOOD_FIRST_ISSUES_CN.md)）。
+
+<br />
 
 <a href="https://github.com/S3096/tricut/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=S3096/tricut" alt="Tricut Contributors" />
 </a>
 
----
+<br /><br />
 
 ## Star History
 
 <a href="https://www.star-history.com/#s3096/tricut&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" />
- </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" width="760" />
+  </picture>
 </a>
+
+<br /><br />
 
 ---
 
-## 开源协议
+<sub><strong><a href="LICENSE">Apache License 2.0</a></strong> · 零重型运行时依赖，让守护你 AI 智能体的工具本身绝不会成为下一个供应链风险点 · <a href="#readme-top">返回顶部 ↑</a></sub>
 
-[Apache License 2.0](LICENSE) —— 零重型运行时依赖，让守护你 AI 智能体的工具本身，绝不会成为下一个供应链风险点。
+</div>

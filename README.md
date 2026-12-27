@@ -1,34 +1,44 @@
+<a id="readme-top"></a>
+
 <div align="center">
 
-# Tricut
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand-banner-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/brand-banner-light.svg" />
+  <img src="docs/brand-banner-dark.svg" alt="Tricut — Open-Source AI Agent & MCP Security" width="100%" />
+</picture>
+
+<br />
 
 **Find and stop secret leaks and hijacked tool calls in Claude Code, Cursor, and MCP.**
 
-Single zero-CGO Go binary (`v1.2.1`) · 2 direct dependencies · 0 telemetry · 0 CDN
+<sub>Single zero-CGO Go binary (<code>v1.2.1</code>) · 2 direct dependencies · 0 telemetry · 0 external CDN</sub>
 
 <p>
-  <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://github.com/S3096/tricut/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
+  <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/Live_WASM_Playground-7C3AED?style=for-the-badge&logo=webassembly&logoColor=white" alt="Live WASM Playground" /></a>
+  <a href="https://s3096.github.io/tricut/radar/"><img src="https://img.shields.io/badge/50--Repo_MCP_Radar-D97706?style=for-the-badge&logo=statuspage&logoColor=white" alt="Live 50-Repo MCP Security Radar" /></a>
+  <a href="https://s3096.github.io/tricut/"><img src="https://img.shields.io/badge/Interactive_Demo-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Interactive Web Console Demo" /></a>
+</p>
+
+<p>
+  <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/S3096/tricut/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status" /></a>
   <a href="https://github.com/S3096/tricut/releases/tag/v1.2.1"><img src="https://img.shields.io/badge/release-v1.2.1-3B82F6?style=flat-square" alt="Release v1.2.1" /></a>
   <a href="https://www.npmjs.com/package/tricut"><img src="https://img.shields.io/npm/v/tricut?style=flat-square&color=CB3837&logo=npm&logoColor=white" alt="npm tricut" /></a>
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 License" /></a>
-  <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/WASM-Live%20Playground-8B5CF6?style=flat-square" alt="Live WASM Playground" /></a>
-  <a href="https://s3096.github.io/tricut/radar/"><img src="https://img.shields.io/badge/MCP%20Radar-50%20Repos%20Audited-F59E0B?style=flat-square" alt="Live 50-Repo MCP Security Radar" /></a>
   <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.S3096/tricut"><img src="https://img.shields.io/badge/Official%20MCP%20Registry-active-10B981?style=flat-square" alt="Official MCP Registry" /></a>
   <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama-MCP%20Server-0EA5E9?style=flat-square" alt="Glama MCP Server" /></a>
-  <a href="https://www.tensorblock.co/mcp/servers/github-s3096-tricut-c4615aed"><img src="https://mcp-index.tensorblock.co/v1/servers/github-s3096-tricut-c4615aed/badge.svg" alt="Indexed on TensorBlock MCP Index" /></a>
+  <a href="https://www.tensorblock.co/mcp/servers/github-s3096-tricut-c4615aed"><img src="https://img.shields.io/badge/TensorBlock-MCP%20Index-6366F1?style=flat-square" alt="Indexed on TensorBlock MCP Index" /></a>
 </p>
 
 <p>
   <strong>English</strong> ·
   <a href="README_CN.md">简体中文</a> ·
-  <a href="https://s3096.github.io/tricut/playground/"><strong>Live WASM Playground</strong></a> ·
-  <a href="https://s3096.github.io/tricut/radar/"><strong>Live MCP Radar</strong></a> ·
-  <a href="https://s3096.github.io/tricut/">Interactive Demo</a> ·
   <a href="#what-is-tricut">What It Does</a> ·
   <a href="#quick-start">Quick Start</a> ·
-  <a href="#core-features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
+  <a href="#core-features">Features</a> ·
+  <a href="#real-world-benchmarks">Benchmarks</a> ·
   <a href="#documentation">Docs</a>
 </p>
 
@@ -87,23 +97,13 @@ AI coding assistants (**Claude Code, Cursor, Windsurf, OpenCode, DeepSeek, WorkB
 
 ### Install
 
-```bash
-# 1. Zero-install via npx (macOS / Linux / Windows, SHA-256 verified binary)
-npx tricut scan --host
-
-# 2. Homebrew (macOS & Linux)
-brew install S3096/tap/tricut
-
-# 3. One-line SHA-256 verified binary installer (macOS & Linux)
-curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh | sh
-
-# 4. Docker (multi-arch scratch image, 0 OS CVEs)
-docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo
-
-# 5. Go install (Go 1.24+), GitHub Action (`uses: S3096/tricut@v1`), or prebuilt zips
-go install github.com/S3096/tricut/cmd/tricut@latest
-# Releases (incl. VS Code .vsix): https://github.com/S3096/tricut/releases/tag/v1.2.1
-```
+| Method | Command | Notes |
+| :--- | :--- | :--- |
+| **npx (Zero-Install)** | `npx tricut scan --host` | macOS / Linux / Windows · SHA-256 verified |
+| **Homebrew** | `brew install S3096/tap/tricut` | macOS & Linux |
+| **Install Script** | `curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh \| sh` | Static binary · SHA-256 verified |
+| **Docker** | `docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo` | Multi-arch `scratch` · 0 OS CVEs |
+| **Go / CI / Prebuilt** | `go install github.com/S3096/tricut/cmd/tricut@latest` | Go 1.24+ · `uses: S3096/tricut@v1` · [Releases & `.vsix`](https://github.com/S3096/tricut/releases/tag/v1.2.1) |
 
 ### Run in 10 Seconds
 
@@ -214,8 +214,8 @@ One zero-CGO binary closes the full **Discover → Detect → Graph & Min-Cut �
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>1. Static Audit &amp; De-Obfuscation</strong> · <code>tricut scan</code><br />
-      <sub>Zero-execution discovery before you trust a repo or host.</sub>
+      <h4>1. Static Audit &amp; De-Obfuscation</h4>
+      <sub><code>tricut scan</code> · Zero-execution discovery before you trust a repo or host.</sub>
       <ul>
         <li>Scans <strong>19+ AI ecosystems</strong> across repos, hosts, or PR diffs without executing code.</li>
         <li><strong>119 detectors</strong> (73 bilingual YAML rules + 46 deep analyzers) covering 2025–2026 CVEs, prompt injection, RAG, and OAuth 2.1.</li>
@@ -224,8 +224,8 @@ One zero-CGO binary closes the full **Discover → Detect → Graph & Min-Cut �
       </ul>
     </td>
     <td width="50%" valign="top">
-      <strong>2. Attack Graph &amp; Exact Min-Cut</strong> · <code>tricut up</code><br />
-      <sub>Turn dozens of noisy alerts into 1–2 surgical edits.</sub>
+      <h4>2. Attack Graph &amp; Exact Min-Cut</h4>
+      <sub><code>tricut up</code> · Turn dozens of noisy alerts into 1–2 surgical edits.</sub>
       <ul>
         <li>Maps <em>Untrusted Input → Context → Tools → Secrets → Egress</em> to expose 0-CVE Lethal Trifecta chains.</li>
         <li><strong>11.5 µs exact Min-Cut</strong> compresses 40+ overlapping paths into the <strong>1–2 smallest config edits</strong>.</li>
@@ -236,8 +236,8 @@ One zero-CGO binary closes the full **Discover → Detect → Graph & Min-Cut �
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>3. Vet, Autofix &amp; Supply Chain</strong> · <code>vet</code> · <code>fix</code> · <code>lock</code><br />
-      <sub>Gate untrusted installs and prove posture cryptographically.</sub>
+      <h4>3. Vet, Autofix &amp; Supply Chain</h4>
+      <sub><code>vet</code> · <code>fix</code> · <code>lock</code> · Gate untrusted installs and prove posture cryptographically.</sub>
       <ul>
         <li><strong>Pre-install gate</strong> returns <code>SAFE / REVIEW / BLOCK</code> for local skills or remote HTTP MCP servers.</li>
         <li><strong>22 deterministic autofixers</strong> with diff previews, <code>--min-cut</code> mode, and byte-exact <code>restore</code> rollback.</li>
@@ -246,8 +246,8 @@ One zero-CGO binary closes the full **Discover → Detect → Graph & Min-Cut �
       </ul>
     </td>
     <td width="50%" valign="top">
-      <strong>4. Playground, Radar, Hub &amp; Compliance</strong> · <code>hub</code><br />
-      <sub>From zero-install browser testing to enterprise governance.</sub>
+      <h4>4. Playground, Radar, Hub &amp; Compliance</h4>
+      <sub><code>hub</code> · <code>compliance</code> · From zero-install browser testing to enterprise governance.</sub>
       <ul>
         <li><strong>Browser Go-WASM Playground</strong> (<a href="https://s3096.github.io/tricut/playground/">try live</a>): exact Go engine in Chrome/Safari with 0 uploads.</li>
         <li><strong>Live 50-Repo Radar</strong> (<a href="https://s3096.github.io/tricut/radar/">browse</a>): weekly benchmarks, side-by-side compare, and local repro commands.</li>
@@ -318,7 +318,23 @@ Static audits secure your setup before you start; **Native Hooks & Runtime Shiel
 
 ## Common Workflows
 
-### 1. Audit a Repo or PR Diff (Zero Execution)
+### 1. One-Line Native Claude Code & Cursor Hooks (`tricut hook`)
+
+```bash
+# Preview (dry-run by default), then atomically install (.tricut.bak backup, preserves user hooks)
+tricut hook install --all
+tricut hook install --all --apply
+
+# Verify live coverage & run 7 self-tests (incl. cross-turn Lethal Trifecta & Base64 IFC)
+tricut hook status
+tricut hook test
+
+# Project-local (.claude/ & .cursor/) + Git pre-commit gate, or surgical uninstall anytime
+tricut hook install --all --scope project --apply && tricut hook install --git --apply
+tricut hook uninstall --all --apply
+```
+
+### 2. Audit a Repo or PR Diff (Zero Execution)
 
 ```bash
 # Full repository audit with standalone HTML report & badge
@@ -329,51 +345,39 @@ tricut scan --repo . --staged --fail-on high
 tricut scan --repo . --since origin/main --sarif pr.sarif --fail-on high
 ```
 
-### 2. One-Line Native Claude Code & Cursor Hooks (`tricut hook`)
+### 3. Live Runtime Shield, OS Sandbox & HITL Console (`wrap` · `run` · `up`)
 
 ```bash
-# Preview first (dry-run by default), then atomically install (creates .tricut.bak, preserves user hooks)
-tricut hook install --all
-tricut hook install --all --apply
+# Wrap stdio MCP servers behind HITL approvals & launch live web console (revert via `tricut unwrap --apply`)
+tricut wrap --repo . --policy approve --audit-log .tricut/proxy-audit.jsonl --approval-file .tricut/approvals.json --apply
+tricut up --repo . --proxy-log .tricut/proxy-audit.jsonl --approval-file .tricut/approvals.json
 
-# Or install project-local (.claude/ & .cursor/) hooks + fast .git/hooks/pre-commit gate
-tricut hook install --all --scope project --apply
-tricut hook install --git --apply
-
-# Check active hook coverage & run 7 live self-tests (incl. cross-turn Lethal Trifecta & Base64 IFC)
-tricut hook status
-tricut hook test
-
-# Surgically remove Tricut-managed hooks anytime without touching your own hooks
-tricut hook uninstall --all --apply
+# Or launch directly inside an OS sandbox (Seatbelt / bwrap / WinJob / Docker) + Layer-7 firewall
+tricut run --sandbox auto --policy approve -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
 ```
 
-### 3. Protect a Live Workstation (`canary` + `wrap` + `up`)
+> [!NOTE]
+> **Built-in Read-Only MCP Server ([Glama](https://glama.ai/mcp/servers/S3096/tricut)):** Run `npx -y tricut mcp-server` to expose 4 local audit tools (`tricut_scan`, `tricut_explain_mincut`, `tricut_verify_lockfile`, `tricut_preview_fix`), or test it online via [MCP Inspector](https://glama.ai/mcp/inspector).
+
+<details>
+<summary><strong>More Workflows: Pre-Install Vetting, Canaries, Zero-Secret Broker &amp; Policy Learning</strong></summary>
 
 ```bash
+# Pre-install vetting, offline rule encyclopedia, workstation doctor & MCP self-audit
+tricut vet ./downloaded-skill-or-mcp-url
+tricut explain TRICUT-RT-022
+tricut doctor --repo .
+tricut mcp-server --print-config
+
 # Plant a 0%-FPR decoy canary and verify session quarantine
 tricut canary init --plant-dir . --name prod-decoy && tricut canary test
-
-# Wrap all stdio MCP servers behind Tricut HITL approvals (revert via `tricut unwrap --apply`)
-tricut wrap --repo . --policy approve \
-  --audit-log .tricut/proxy-audit.jsonl --approval-file .tricut/approvals.json --apply
-
-# Open the live web console connected to the proxy stream & approval queue
-tricut up --repo . --proxy-log .tricut/proxy-audit.jsonl --approval-file .tricut/approvals.json
-```
-
-### 4. Kernel Sandbox + Zero-Secret Proxy (`run` / `proxy`)
-
-```bash
-# Launch an MCP server inside OS sandbox (Seatbelt / bwrap / WinJob / Docker) + Layer-7 firewall
-tricut run --sandbox auto --policy approve -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
 
 # Learn a poison-resistant least-privilege policy from daily audit traffic & enforce live
 tricut policy-gen --repo . --from-audit .tricut/proxy-audit.jsonl --simulate-audit .tricut/proxy-audit.jsonl
 tricut policy-gen --repo . --from-audit .tricut/proxy-audit.jsonl -o .tricut/policy.yaml
 tricut run --sandbox auto --policy-file .tricut/policy.yaml -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
 
-# Or run with Intent Alignment + Zero-Secret Credential Broker + Ed25519 Action Receipts
+# Intent Alignment + Zero-Secret Credential Broker + Recipient Pinning
 tricut proxy --policy strict \
   --intent "Summarize README.md read-only" \
   --secret-broker "GITHUB_TOKEN=GITHUB_TOKEN@api.github.com" \
@@ -381,17 +385,7 @@ tricut proxy --policy strict \
   -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
 ```
 
-### 5. Pre-Install Vetting & MCP Self-Audit
-
-```bash
-tricut vet ./downloaded-skill-or-mcp-url   # SAFE / REVIEW / BLOCK before install
-tricut explain TRICUT-RT-022               # Offline CVE / OWASP ASI / MITRE ATLAS lookup
-tricut doctor --repo .                     # 1-second workstation & corporate proxy/CA check
-tricut mcp-server --print-config           # Let your AI agent audit itself (read-only MCP)
-```
-
-> [!NOTE]
-> **Built-in Read-Only MCP Server ([Glama](https://glama.ai/mcp/servers/S3096/tricut)):** Run `npx -y tricut mcp-server` to expose 4 local audit tools (`tricut_scan`, `tricut_explain_mincut`, `tricut_verify_lockfile`, `tricut_preview_fix`), or test it online via [MCP Inspector](https://glama.ai/mcp/inspector).
+</details>
 
 <details>
 <summary><strong>Enterprise &amp; Supply-Chain Recipes</strong> (Min-Cut Autofix · Ed25519 Lockfiles · AI-BOM · Zero-CGO Hub · Bundles)</summary>
@@ -429,19 +423,19 @@ Zero-execution empirical audit across **50 flagship GitHub AI Agent & MCP reposi
 <table>
   <tr>
     <td width="25%" align="center" valign="top">
-      <strong>0 Crashes · 1,497 ms</strong><br />
-      <sub>Median wall-time across 10,690 assets (40k-file <code>n8n</code> in 8.6 s)</sub>
+      <h3>0 Crashes</h3>
+      <sub><code>1,497 ms</code> median across 10,690 assets (40k-file <code>n8n</code> in 8.6 s)</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <strong>0.0% FPR</strong><br />
-      <sub>47 benign fixtures, self-scan <code>100/100 A</code> &amp; 6 clean flagship repos</sub>
+      <h3>0.0% FPR</h3>
+      <sub>47 benign fixtures · self-scan <code>100/100 A</code> · 6 clean flagship repos</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <strong>10% (5/50) 0-CVE Trifecta</strong><br />
-      <sub>Cross-tool chains despite 0 single-file CVEs (<code>cc-switch</code>, <code>goose</code>, <code>serena</code>…)</sub>
+      <h3>5 / 50 (10%)</h3>
+      <sub>0-CVE repos with active cross-tool Trifecta chains (<code>cc-switch</code>, <code>goose</code>…)</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <strong>81.5% Race Coverage</strong><br />
+      <h3>81.5% Race Cov</h3>
       <sub>53 Go pkgs · 33 fuzzers (0 crashes) · 80/80 Red-Team · 7/7 Hooks</sub>
     </td>
   </tr>
@@ -560,36 +554,44 @@ Start with these **10 core commands**:
 
 ## Security Commitments
 
-- **Zero Arbitrary Execution** — Static scans never spawn MCP servers, run hooks, or evaluate `!!js` tags; file reads cap at 2 MiB and skip binaries.
-- **Offline by Default** — Zero telemetry, zero phone-home, zero external CDNs. Network access occurs only with explicit flags (`--probe-mcp`, `--check-osv`, `--llm-judge`, `rules update`).
-- **Never Reads Private Keys** — `--host` checks `~/.ssh`, `~/.aws`, and `~/.kube` strictly via `os.Stat` metadata.
-- **Zero-Plaintext Hook State** — Native IDE hooks persist only SHA-256 secret digests and 6-word shingle hashes inside `0600` TTL-pruned session files; raw credentials and file contents are never written to disk.
-- **Minimal Supply Chain** — Only 2 direct Go dependencies (`spf13/cobra`, `gopkg.in/yaml.v3`), zero CGO, loopback-only CSRF + Origin-hardened web consoles.
+| Guarantee | How Tricut Enforces It |
+| :--- | :--- |
+| **Zero Arbitrary Execution** | Static scans never spawn MCP servers, run hooks, or evaluate `!!js` tags; file reads cap at 2 MiB and skip binaries. |
+| **Offline by Default** | Zero telemetry, zero phone-home, zero external CDNs; network calls require explicit flags (`--probe-mcp`, `--check-osv`, `--llm-judge`, `rules update`). |
+| **Never Reads Private Keys** | `--host` inspects `~/.ssh`, `~/.aws`, and `~/.kube` strictly via `os.Stat` metadata. |
+| **Zero-Plaintext Hook State** | Native IDE hooks store only SHA-256 secret digests and 6-word shingle hashes in `0600` TTL-pruned session files. |
+| **Minimal Supply Chain** | Only 2 direct Go dependencies (`spf13/cobra`, `gopkg.in/yaml.v3`), zero CGO, and loopback-only CSRF + Origin-hardened web consoles. |
 
 ---
 
+<div align="center">
+
 ## Contributors
 
-Thanks to everyone helping secure the AI agent & MCP ecosystem — new rules, adapters, and fixes are always welcome ([Contributing Guide](CONTRIBUTING.md) · [Good First Issues](docs/GOOD_FIRST_ISSUES.md)):
+Thanks to everyone helping secure the AI agent & MCP ecosystem — new rules, adapters, and fixes are always welcome ([Contributing Guide](CONTRIBUTING.md) · [Good First Issues](docs/GOOD_FIRST_ISSUES.md)).
+
+<br />
 
 <a href="https://github.com/S3096/tricut/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=S3096/tricut" alt="Tricut Contributors" />
 </a>
 
----
+<br /><br />
 
 ## Star History
 
 <a href="https://www.star-history.com/#s3096/tricut&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" />
- </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s3096/tricut&type=Date" width="760" />
+  </picture>
 </a>
+
+<br /><br />
 
 ---
 
-## License
+<sub><strong><a href="LICENSE">Apache License 2.0</a></strong> · Built with zero runtime bloat so the tool guarding your AI agents never becomes your next supply-chain risk · <a href="#readme-top">Back to top ↑</a></sub>
 
-[Apache License 2.0](LICENSE) — built with zero runtime bloat so the tool guarding your AI agents never becomes your next supply-chain risk.
+</div>
