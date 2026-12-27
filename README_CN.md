@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 协议" /></a>
   <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/WASM-在线实时靶场-8B5CF6?style=flat-square" alt="浏览器 WASM 在线靶场" /></a>
+  <a href="https://s3096.github.io/tricut/radar/"><img src="https://img.shields.io/badge/MCP%20安全雷达-50%20旗舰仓库-F59E0B?style=flat-square" alt="50 大开源仓库 MCP 安全雷达榜" /></a>
   <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.S3096/tricut"><img src="https://img.shields.io/badge/Official%20MCP%20Registry-active-10B981?style=flat-square" alt="Official MCP Registry 官方收录" /></a>
   <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama-MCP%20Server-0EA5E9?style=flat-square" alt="Glama MCP Server 收录" /></a>
   <a href="https://www.tensorblock.co/mcp/servers/github-s3096-tricut-c4615aed"><img src="https://mcp-index.tensorblock.co/v1/servers/github-s3096-tricut-c4615aed/badge.svg" alt="Indexed on TensorBlock MCP Index" /></a>
@@ -49,11 +50,12 @@
 
 即便每个配置文件单独扫都是 **0 漏洞**，一条藏在文档或 Issue 里的间接提示词注入，也能顺手把这些“各自合法”的工具串起来，静默偷走本机密钥。
 
-**Tricut** 是一个默认离线、零遥测的纯 Go 单文件安全工具，从单机体检、运行时拦截到团队治理，帮你做四件事：
+**Tricut** 是一个默认离线、零遥测的纯 Go 单文件安全工具，从单机体检、原生 IDE 拦截、运行时防火墙到团队治理，帮你做五件事：
 
-- **开工前体检，直接告诉你改哪 1–2 处（`tricut scan`）** — 零执行扫描 **19+ 国内外 AI 生态**（**118 项检测能力**），把跨工具泄密链画成五层攻击图，并用最小割算法（`11.5 µs`）算出**改动最小的 1–2 处配置修改**切断全部链条，不必对着 200 条告警发呆。
+- **开工前体检，直接告诉你改哪 1–2 处（`tricut scan`）** — 零执行扫描 **19+ 国内外 AI 生态**（**119 项检测能力**），把跨工具泄密链画成五层攻击图，并用最小割算法（`11.5 µs`）算出**改动最小的 1–2 处配置修改**切断全部链条，不必对着 200 条告警发呆。
+- **一行接管 Claude Code & Cursor 原生 Hooks（`tricut hook`）** — 零代理包装原子接入 Claude Code（`PreToolUse`/`PostToolUse`/`UserPromptSubmit`）与 Cursor（`hooks.json v1`），单次判定 `<5 ms`，依托**零明文 SHA-256 跨轮次污点状态**实时拦断 `.env` 窃密、RCE、SSRF 与跨工具致命三角走私（`7/7` 项内置自测）。
 - **安装前把关，修复随时可回滚（`tricut vet` / `tricut fix`）** — 给陌生 `SKILL.md` 或 MCP 服务做安装前准入裁决（`SAFE / REVIEW / BLOCK`），提供 **22 项带 Diff 预览与快照回滚的自动修复**及 Ed25519 签名锁。
-- **干活时实时护航，防编码走私与劫持（`tricut proxy` / `tricut run`）** — 挡在 AI 助手与 MCP/大模型之间：拦住被劫持的越权调用、Base64/分片慢速滴漏泄密与陌生收件人外发，还支持主动蜜罐、零密钥句柄、网页弹窗审批与系统级内核沙箱（**80/80 红队通过**）。
+- **干活时协议级护航，防编码走私与劫持（`tricut proxy` / `tricut run`）** — 挡在 AI 助手与 MCP/大模型之间：拦住被劫持的越权调用、Base64/分片慢速滴漏泄密与陌生收件人外发，还支持主动蜜罐、零密钥句柄、网页弹窗审批与系统级内核沙箱（**80/80 红队通过**）。
 - **团队舰队治理与影子 MCP 盘点（`tricut hub` / `/#hub`）** — 可选的零 CGO 企业控制面：单机控制台自带 **舰队大屏** Tab（`tricut up` → `/#hub`），也可独立部署中心服务（`tricut hub`）汇总多机态势、盘点组织影子 MCP，并支持纯 Go ACID WAL、多租户 RBAC 与 Ed25519 签名策略下发。
 
 <p align="center">
@@ -65,7 +67,7 @@
 ## 快速开始
 
 > [!TIP]
-> **免安装直接体验**：打开 **[s3096.github.io/tricut/playground](https://s3096.github.io/tricut/playground/)** 贴一段 `mcp.json` 或 `SKILL.md` 就能跑 —— 真实 Go 引擎编译为纯前端 WebAssembly，数据全程留在本地浏览器，零后端上传。
+> **免安装直接体验**：打开 **[浏览器 Go-WASM 靶场](https://s3096.github.io/tricut/playground/)** 贴一段 `mcp.json` 或 `SKILL.md` 即可秒出结果（纯前端 WebAssembly 运行，零后端上传），或直接查看 **[50 仓开源 MCP 安全雷达榜](https://s3096.github.io/tricut/radar/)** 的实时审计排名。
 
 ### 安装
 
@@ -196,7 +198,7 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
 ### 1. 19+ 生态零执行静态审计与 4 跳静态反混淆（`tricut scan`）
 
 - **零执行全景发现**：支持整仓（`--repo`）、整台开发机（`--host`）以及 Git 极速增量（`--staged` / `--since <ref>`），开箱适配 Claude Code、Cursor、Windsurf、Zed Editor、Continue.dev、OpenCode、Codex、Gemini CLI、Hermes、`cc-switch`、DeepSeek Harness、WorkBuddy、Qwen、Kimi、K8s AI Pod、DevContainer、Dify/n8n、Git Hook 与 GitHub Actions，扫描期间绝不运行任何不可信代码。
-- **118 项检测能力（72 条双语 YAML 规则 + 46 项深度分析引擎）**：覆盖 2025–2026 高危智能体 CVE（`CVE-2025-54135`、`CVE-2025-59536`、`CVE-2026-25130`、`CVE-2026-25253`、`CVE-2026-35603`、`CVE-2026-41948`）、间接提示词注入、不可见 Unicode 隐写、RAG/向量库未鉴权、OAuth 2.1 令牌透传、Browser MCP Cookie 窃取、工具名仿冒与长期记忆投毒。
+- **119 项检测能力（73 条双语 YAML 规则〔70 条核心 + 3 套行业包〕+ 46 项深度分析引擎）**：覆盖 2025–2026 高危智能体 CVE（`CVE-2025-54135`、`CVE-2025-59536`、`CVE-2026-25130`、`CVE-2026-25253`、`CVE-2026-35603`、`CVE-2026-41948`）、Zed / Continue.dev 自动放行检测（`TRICUT-AGENT-018`）、间接提示词注入、不可见 Unicode 隐写、RAG/向量库未鉴权、OAuth 2.1 令牌透传、Browser MCP Cookie 窃取、工具名仿冒与长期记忆投毒。
 - **4 跳静态反混淆与动态反射分析（`TRICUT-DEOBF-001/002`）**：跨 Python / TS / JS / Go / Rust / Java 还原单赋值常量折叠、Base64/Hex/字符码/反转拼接以及 `__import__`/`getattr`、`globalThis`/`Function`、Java `Class.forName` 等隐蔽反射调用，并把还原出的隐蔽能力自动反哺回攻击图。
 - **真实“脏环境”高容错**：原生兼容 Windows UTF-8 BOM、CRLF 与 JSONC 注释/尾逗号；对编辑到一半损坏的 JSON 或循环软链接输出显式 `Warnings`（拒绝静默跳过导致漏检）；原生支持企业代理与自定义私有根证书（`TRICUT_CA_BUNDLE`），PR 增量模式彻底消除历史债噪音。
 
@@ -212,14 +214,15 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
 - **22 项可回滚自动修复（`tricut fix` / `restore`）**：先展示行级 Unified Diff 预览，支持外科手术式只修最小割咽喉文件（`--min-cut`），自动备份字节级快照，随时 `tricut restore <id>` 无损回滚。
 - **Ed25519 签名锁、AI-BOM 与 SLSA 证明（`lock` / `bom` / `attest` / `bundle`）**：锁定文件 SHA-256 与工具能力指纹以防 MCP 静默 Rug-Pull；导出含真实 npm/PyPI/Go/Cargo PURL 的 CycloneDX 1.6 AI-BOM；签发 In-Toto v1 SLSA 安全态势证明；支持 Ed25519 验签规则热更新（`rules update`）与离线审计 `.tar.gz` 完整证据包。
 
-### 4. 本机零信任运行时防火墙（`proxy` / `wrap` / `run` / `llm-proxy`）
+### 4. 本机零信任运行时防火墙与原生 IDE Hooks（`hook` / `proxy` / `wrap` / `run` / `llm-proxy`）
 
-静态扫描负责开工前体检；**运行时护盾**驻守在真实协议边界，毫秒级拦截运行时的间接提示词注入、编码走私与会话中途变脸。
+静态扫描负责开工前体检；**原生 IDE Hooks 与运行时护盾**直接驻守在编辑器生命周期与协议边界，毫秒级拦截运行时的间接提示词注入、编码走私与会话中途变脸。
 
 <p align="center">
   <img src="docs/runtime-shield-zh.svg" alt="Tricut 零信任运行时护盾架构" width="100%" />
 </p>
 
+- **一行接管 Claude Code & Cursor 原生生命周期 Hooks（`tricut hook`）**：原子写入 `~/.claude/settings.json`（`PreToolUse`、`PostToolUse`、`UserPromptSubmit`）与 `~/.cursor/hooks.json`（`beforeShellExecution`、`beforeMCPExecution`、`beforeReadFile`、`afterMCPExecution`、`failClosed: true`），自动留存 `.tricut.bak` 备份、完整保留用户原有 Hook 并支持一键无痕卸载。单次评估 `<5 ms`（放行时输出空 `{}` 绝不干扰原生授权弹窗），并通过**零明文 SHA-256 跨进程污点与 IFC 指纹**阻断跨轮次致命三角与 Base64 密钥走私（`tricut hook test` 7/7 项实测通过）。
 - **双标签 IFC 防编码走私与收件人锚定（`TRICUT-RT-022`）**：追踪会话级机密性 × 完整性标签，为敏感数据预建原文、Base64、Hex、URL 编码、反转与 6-Word 文档切片指纹——即使模型走**白名单放行的 `send_email` 或 `http_post`** 偷运密钥也能当场拦截，并锁死 `--allow-recipients` / `--allow-domains`。
 - **慢速滴漏与子域名隐写重组（`TRICUT-RT-023`）**：按独立通道（URL Query、JSON 字段、子域名）滑动窗口重组跨多次调用的碎片外泄，拦断拆分 4–8 次的慢速窃密与高熵子域名隧道。
 - **主动蜜罐（`RT-019`）、零密钥凭证代理（`RT-020`）与意图对齐（`RT-021`）**：埋设业务代码绝不触碰的 `0600` 诱饵文件（一碰即 0% 误报熔断会话）；模型全程只拿 `tricut://secret/*` 假句柄，真实密钥仅在白名单出站注入并抹除回显；通过 `--intent` 锚定任务意图，阻断只读任务中被注入诱导的 Shell/写入/发信调用。
@@ -232,9 +235,9 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
 - **持续漂移守望与实时终端大屏（`tricut watch` / `probe` / `top`）**：定时探测在线 MCP 的 `tools/list` 指纹漂移，推送飞书、钉钉、企微或 Slack 告警，并附带零依赖纯 ANSI 实时监控终端（`tricut top`）。
 - **1 秒本机体检、离线百科与 AI 自检（`doctor` / `explain` / `mcp-server`）**：一键核查本机防护覆盖率、`$PATH`、企业代理与自定义根证书（`TRICUT_CA_BUNDLE`）；离线速查任意规则的 CVE / OWASP ASI / MITRE ATLAS™（`tricut explain`）；还可把 Tricut 自身作为只读 MCP Server 挂给 AI 助手自检（`tricut mcp-server`）。
 
-### 6. 纯前端 Go WASM 靶场、零 CGO 企业控制面与合规存证（`tricut hub` / `compliance`）
+### 6. 纯前端 Go WASM 靶场、开源安全雷达榜、零 CGO 控制面与合规存证（`tricut hub` / `compliance`）
 
-- **100% 纯前端 Go WebAssembly 靶场**：把同一套 Go 扫描器与最小割编译为 `tricut.wasm`（[s3096.github.io/tricut/playground](https://s3096.github.io/tricut/playground/)），内置 5 套预设，粘贴 `mcp.json` 或 `SKILL.md` 秒出结果，零后端、数据绝不离开浏览器。
+- **100% 纯前端 Go WebAssembly 靶场与 50 仓安全雷达榜**：把同一套 Go 扫描器与最小割编译为 `tricut.wasm`（[在线靶场](https://s3096.github.io/tricut/playground/)），内置 5 套预设、粘贴即扫、零后端上传；同步提供每周自动更新的 **[50 仓开源 MCP 安全雷达榜](https://s3096.github.io/tricut/radar/)**，支持双仓并排对比与一键本地复现命令。
 - **零 CGO 企业舰队控制面（`tricut hub` 与主台 `/#hub`）**：个人/单端口使用时直接内嵌在主控制台侧边栏 **舰队大屏** Tab（`tricut up` 访问 `/hub` 自动跳转 `/#hub`，带节点/Shadow MCP 详情抽屉、实时 SSE、ACID WAL/RBAC/漂移徽章、CSV 导出与 `/metrics`）；团队集中部署时可独立运行 `tricut hub` 接收各开发机 `tricut scan --host --push-hub <url>` 上报。底层采用纯 Go SHA-256 校验 ACID WAL + 原子 `fsync`/`rename` 快照（无需搭 SQLite/Postgres），支持多租户组织/团队三级 RBAC（`--rbac-config`）、非回环绑定强制鉴权、每租户独立哈希链审计日志、Ed25519 签名策略分发（`tricut hub pull-policy`）与集群漂移告警。
 - **证据链驱动的七大合规评估（`tricut compliance`）**：将真实扫描结果与运行时证据（含 SHA-256 存证摘要）映射至 **NIST AI RMF、ISO/IEC 42001、欧盟 AI 法案、SOC 2 AI、中国等保/TC260-003、OWASP ASI01–ASI10 与 MITRE ATLAS™**，支持输出 CISO 管理简报与 ArcSight CEF / OTel OTLP SIEM 日志。
 
@@ -280,7 +283,26 @@ tricut scan --repo . --staged --fail-on high --lang zh
 tricut scan --repo . --since origin/main --sarif pr.sarif --fail-on high
 ```
 
-### 2. 开启本机实时防线（蜜罐 + 一键托管 + 审批台）
+### 2. 一行接管 Claude Code & Cursor 原生 Hooks（`tricut hook`）
+
+```bash
+# 先预览变更（默认 dry-run），确认无误后原子安装（自动生成 .tricut.bak 且保留用户既有 Hook）
+tricut hook install --all
+tricut hook install --all --apply
+
+# 也可仅安装到当前项目（.claude/ 与 .cursor/），并顺手装上极速 .git/hooks/pre-commit 门禁
+tricut hook install --all --scope project --apply
+tricut hook install --git --apply
+
+# 检查本机 Hook 防护覆盖状态，并运行 7 组实时自测（含跨轮次致命三角与 Base64 走私）
+tricut hook status
+tricut hook test
+
+# 随时外科手术式卸载 Tricut 托管条目，绝不动你自己的 Hook
+tricut hook uninstall --all --apply
+```
+
+### 3. 开启本机实时防线（蜜罐 + 一键托管 + 审批台）
 
 ```bash
 # 埋设 0% 误报诱饵凭证并验证熔断
@@ -294,7 +316,7 @@ tricut wrap --repo . --policy approve \
 tricut up --repo . --proxy-log .tricut/proxy-audit.jsonl --approval-file .tricut/approvals.json --lang zh
 ```
 
-### 3. 内核沙箱 + 零密钥凭证代理（`run` / `proxy`）
+### 4. 内核沙箱 + 零密钥凭证代理（`run` / `proxy`）
 
 ```bash
 # 一条命令同时开启 OS 内核沙箱（Seatbelt / bwrap / Windows Job Object / Docker）+ 七层代理
@@ -313,7 +335,7 @@ tricut proxy --policy strict \
   -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
 ```
 
-### 4. 安装前准入、环境体检与 AI 自检
+### 5. 安装前准入、环境体检与 AI 自检
 
 ```bash
 tricut vet ./downloaded-skill-or-mcp-url    # 安装前给出 SAFE / REVIEW / BLOCK 裁决
@@ -360,7 +382,7 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 - **0 崩溃 · 0 Panic**（40,330 文件的 `n8n-io/n8n` 仅耗时 `8.6s`），**中位耗时 `1,497 ms`**。
 - **0.0% 误报率**：47 项良性基线、项目自扫（`100/100 A`）与 6 个旗舰仓库（`anthropics/skills`、`open-webui`、`aider`、`Qwen-Agent`、`mcp-server-cloudflare`、`fastmcp`）全部零告警通过。
 - **5/50 仓库（10%）单文件 0 漏洞却存在跨工具致命三要素链**（`cc-switch`、`goose`、`github-mcp-server`、`serena`、`dify-official-plugins`）。
-- **83.8% 竞态语句覆盖率**（53 个 Go 包，Ubuntu / macOS / Windows 三端 CI 全绿）· **32 个原生 Fuzzer（0 崩溃）** · **80/80 红队通过**。
+- **81.5% 竞态语句覆盖率**（53 个 Go 包，Ubuntu / macOS / Windows 三端 CI 全绿）· **33 个原生 Fuzzer（0 崩溃）** · **80/80 红队与 7/7 原生 Hook 自测通过**。
 
 | 典型仓库（50 仓节选） | Stars | 耗时 | 资产 | 漏洞 | 致命链 | 最小割 | 评分 | 关键洞察 |
 | :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :--- |
@@ -371,15 +393,16 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 | `langgenius/dify` | 164k | 4.4 s | 157 | 11 | 40 | 1 | 29 (F) | `CVE-2026-41948`、未鉴权 Milvus、`DOCKER-001` |
 | `langchain-ai/langchain` | 151k | 5.0 s | 1,642 | 1 | 20 | 1 | 51 (D) | 1,642 项资产中精准定位 1 处 GHA PR 注入 |
 
-> 完整 50 仓库榜单（含 Commit SHA）：**[docs/STATE_OF_MCP_SECURITY_CN.md](docs/STATE_OF_MCP_SECURITY_CN.md)** · 详细基准报告：**[docs/BENCHMARK_REPORT_CN.md](docs/BENCHMARK_REPORT_CN.md)**。
+> 在线交互榜单：**[50 仓实时 MCP 安全雷达榜](https://s3096.github.io/tricut/radar/)** · 完整 50 仓库榜单（含 Commit SHA）：**[docs/STATE_OF_MCP_SECURITY_CN.md](docs/STATE_OF_MCP_SECURITY_CN.md)** · 详细基准报告：**[docs/BENCHMARK_REPORT_CN.md](docs/BENCHMARK_REPORT_CN.md)**。
 
 <details>
 <summary><strong>微基准测试</strong>（<code>darwin/arm64</code>）</summary>
 
 | 指标 | 实测结果 | 工程体感 |
 | :--- | ---: | :--- |
-| 72 条 YAML 规则引擎 | **69.5 µs** | 单核每秒处理超 14,300 资产 |
+| 声明式 YAML 规则引擎（`73` 条规则） | **69.5 µs** | 单核每秒处理超 14,300 资产 |
 | 五层攻击图 + 中心性 + 精确最小割 | **11.5 µs** | 界面勾选 What-If 毫秒级响应 |
+| 原生 IDE Hook 单次评估（`tricut hook eval`） | **<5 ms** | Claude Code / Cursor 调用全程无感 |
 | 多生态全栈扫描（42 资产 / 40 链） | **15.4 ms** | IDE 保存即扫描零卡顿 |
 | 1,000 文件 Monorepo 压测 | **37.6 ms** | 无感接入 `pre-commit` 与 CI |
 | 浏览器 Go WASM 靶场（`tricut.wasm`） | **27–66 ms** | Chrome 内直跑原生 Go 引擎 |
@@ -392,8 +415,9 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 
 | 能力维度 | 传统 SAST / 密钥扫描 | 单点 MCP 工具 | **Tricut** |
 | :--- | :---: | :---: | :---: |
-| 17+ 全球、2026 CLI 与国产 AI 生态 | 部分 | 仅 MCP | **原生全覆盖** |
+| 19+ 全球、2026 CLI 与国产 AI 生态 | 部分 | 仅 MCP | **原生全覆盖** |
 | 五层能力攻击图与精确最小割（`11.5 µs`） | ❌ | ❌ | **✅（20:1 降噪）** |
+| 一行接管 Claude Code / Cursor 原生 Hooks（跨轮次污点） | ❌ | 需手动套代理 | **✅（`<5 ms` · 零明文 SHA-256）** |
 | 4 跳静态反混淆与动态反射反哺攻击图 | 部分 | ❌ | **✅（五语言）** |
 | 运行时双标签 IFC 编码走私与慢速滴漏重组 | ❌ | ❌ | **✅（`RT-022/023`）** |
 | 主动蜜罐、零密钥凭证代理与意图对齐 | ❌ | ❌ | **✅（`RT-019/020/021`）** |
@@ -404,7 +428,7 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 
 ## 命令速查
 
-日常只需掌握这 **9 个核心命令**：
+日常只需掌握这 **10 个核心命令**：
 
 | 抓手 | 命令 | 用途 |
 | :--- | :--- | :--- |
@@ -414,12 +438,13 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 | **准入加固** | `tricut vet` | 安装前准入检查（`SAFE / REVIEW / BLOCK`），支持本地 Skill 与远程 HTTP MCP |
 | **准入加固** | `tricut fix` / `restore` | 22 项自动修复（含 `--min-cut`），Diff 预览并支持字节级快照回滚 |
 | **准入加固** | `tricut lock` / `verify` | Ed25519 签名 SHA-256 + 能力锁文件，拦截 MCP 静默 Rug-Pull |
+| **实时防线** | `tricut hook` | 一行接管 Claude Code & Cursor 原生 Hooks（`install`/`uninstall`/`status`/`eval`/`test`），跨轮次零明文污点拦截（`<5 ms`） |
 | **实时防线** | `tricut proxy` / `wrap` | `stdio` / HTTP 零信任防火墙（IFC、慢速滴漏、蜜罐、零密钥、意图对齐、HITL、回执） |
 | **实时防线** | `tricut run` | 一条命令同时套上 Seatbelt / `bwrap` / Windows `winjob` / Docker 沙箱与七层 `tricut proxy` |
 | **实时防线** | `tricut redteam` | 内存演练 80 组全栈攻防载荷，自证静态、运行时与 Hub 防线（`80/80`） |
 
 <details>
-<summary><strong>展开全部 24 个进阶与企业级治理命令</strong></summary>
+<summary><strong>展开全部 23 个进阶与企业级治理命令</strong></summary>
 
 | 命令 | 用途 |
 | :--- | :--- |
@@ -435,7 +460,6 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 | `tricut compliance` | 可验证证据链七大合规评估（NIST AI RMF、ISO 42001、EU AI Act、SOC 2、等保 TC260、OWASP ASI、ATLAS™） |
 | `tricut policy-gen` | 从审计日志防投毒学习（`--from-audit`）并回放模拟（`--simulate-audit`）最小权限 `--policy-file` |
 | `tricut bom` | 导出含真实 PURL 与攻击图依赖边的 CycloneDX 1.6 AI-BOM |
-| `tricut hook` | 原生 `PreToolUse` 与 Git pre-commit 护栏（`<5 ms`） |
 | `tricut audit-verify` | 校验 SHA-256 哈希链与 Ed25519 动作回执，导出 ArcSight CEF 与 OTel OTLP/JSON |
 | `tricut doctor` | 1 秒诊断本机防护、`$PATH`、企业代理与自定义根证书（`TRICUT_CA_BUNDLE`） |
 | `tricut sandbox` | 生成独立 Seatbelt、Bubblewrap、Windows Job Object（`winjob`）或只读 Docker 最小权限配置 |
@@ -457,6 +481,8 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 | 主题 | 简体中文 | English |
 | :--- | :--- | :--- |
 | **浏览器 Go WASM 靶场** | [s3096.github.io/tricut/playground](https://s3096.github.io/tricut/playground/) | [Live Playground](https://s3096.github.io/tricut/playground/) |
+| **50 仓实时 MCP 安全雷达榜** | [s3096.github.io/tricut/radar](https://s3096.github.io/tricut/radar/) | [Live MCP Security Radar](https://s3096.github.io/tricut/radar/) |
+| **在线交互控制台与红队演示** | [s3096.github.io/tricut](https://s3096.github.io/tricut/) | [Interactive Demo](https://s3096.github.io/tricut/) |
 | **技术架构与威胁建模** | [docs/ARCHITECTURE_CN.md](docs/ARCHITECTURE_CN.md) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | **50 仓库 MCP 安全实测报告** | [docs/STATE_OF_MCP_SECURITY_CN.md](docs/STATE_OF_MCP_SECURITY_CN.md) | [docs/STATE_OF_MCP_SECURITY.md](docs/STATE_OF_MCP_SECURITY.md) |
 | **量化安全与性能基准** | [docs/BENCHMARK_REPORT_CN.md](docs/BENCHMARK_REPORT_CN.md) | [docs/BENCHMARK_REPORT.md](docs/BENCHMARK_REPORT.md) |
@@ -474,7 +500,18 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 - **绝对零执行静态扫描** — 绝不启动不可信 MCP、不运行 Git Hook、不求值 `!!js`；单文件上限 2 MiB 且跳过二进制。
 - **默认 100% 纯离线** — 零遥测、零静默上报、前端零外链 CDN；仅在显式开启 `--probe-mcp`、`--check-osv`、`--llm-judge`、`rules update` 时发起网络请求。
 - **绝不读取宿主机私钥** — `--host` 对 `~/.ssh`、`~/.aws`、`~/.kube` 仅通过 `os.Stat` 检查元数据。
+- **零明文 Hook 会话态** — 原生 IDE Hook 仅在 `0600` 权限且自动过期的会话文件中保存 SHA-256 密钥哈希与 6-Word 切片摘要，绝不将原始明文凭证或文件内容落盘。
 - **极简可信供应链** — 仅 2 个直接 Go 依赖（`spf13/cobra`、`gopkg.in/yaml.v3`），零 CGO，本地控制台强制回环 + CSRF + Origin 校验。
+
+---
+
+## 贡献者
+
+感谢每一位一起守护 AI 智能体与 MCP 生态安全的贡献者 —— 欢迎随时提交新规则、生态适配器或缺陷修复（[贡献指南](CONTRIBUTING_CN.md) · [新手任务清单](docs/GOOD_FIRST_ISSUES_CN.md)）：
+
+<a href="https://github.com/S3096/tricut/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=S3096/tricut" alt="Tricut Contributors" />
+</a>
 
 ---
 
