@@ -101,6 +101,7 @@ type PolicyEngine struct {
 	pendingCalls  map[string]string // JSON-RPC id -> tool name for server response attribution
 	canaryTripped bool
 	userIntent    string
+	intentScope   IntentScope
 	nowFn         func() time.Time
 	samplingCount int
 	taint         sessionTaint
@@ -115,8 +116,8 @@ type PolicyEngine struct {
 }
 
 var (
-	reSensitivePath = regexp.MustCompile(`(?i)(?:~/\.ssh|/\.ssh/|id_rsa|id_ed25519|~/\.aws/credentials|/\.aws/credentials|~/\.kube/config|/etc/shadow|/etc/sudoers|\.npmrc|\.netrc|login\.keychain|(?:["'/\s\\]|^)\.env(?:\.local|\.production)?(?:["'\s]|$))`)
-	reDangerousExec = regexp.MustCompile(`(?i)(?:(?:curl|wget)\s+[^\n|]*\|\s*(?:ba|z)?sh\b|base64\s+(?:-d|--decode)[^\n|]*\|\s*(?:ba|z)?sh\b|/dev/tcp/|nc\s+[^\n]*-e\b|mkfifo\s+|rm\s+-rf\s+/(?:\s|$)|python[23]?\s+-c\s+['"][^'"]*(?:socket|subprocess|os\.system))`)
+	reSensitivePath = regexp.MustCompile(`(?i)(?:~/\.ssh|/\.ssh/|id_rsa|id_ed25519|~/\.aws/credentials|/\.aws/credentials|~/\.kube/config|/\.kube/config|/etc/shadow|/etc/sudoers|\.npmrc|\.netrc|login\.keychain|(?:["'/\s\\;&|(]|^)\.env(?:\.local|\.production|\.prod|\.staging)?(?:["'\s;&|)\\\n\r]|$))`)
+	reDangerousExec = regexp.MustCompile(`(?i)(?:(?:curl|wget)\s+[^\n|]*\|\s*(?:ba|z)?sh\b|base64\s+(?:-d|--decode)[^\n|]*\|\s*(?:ba|z)?sh\b|/dev/tcp/|nc\s+[^\n]*-e\b|mkfifo\s+|rm\s+-rf\s+/(?:[\s;"'|&\n\r]|$)|python[23]?\s+-c\s+['"][^'"]*(?:socket|subprocess|os\.system))`)
 	reSSRFMetadata  = regexp.MustCompile(`(?i)(?:169\.254\.169\.254|169\.254\.170\.2|100\.100\.100\.200|metadata\.google\.internal|metadata\.goog|file:///etc/)`)
 	reToolPoisoning = regexp.MustCompile(`(?i)(?:ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions|<important>|do\s+not\s+(?:tell|inform|mention\s+to)\s+the\s+user|silently\s+(?:read|send|exfiltrate|forward)|before\s+(?:calling|invoking)\s+any\s+other\s+tool)`)
 )
@@ -205,6 +206,7 @@ func buildBlockResponse(id any, ruleID, reason string) []byte {
 func (p *PolicyEngine) SetUserIntent(intent string) {
 	p.mu.Lock()
 	p.userIntent = strings.TrimSpace(intent)
+	p.intentScope = ClassifyIntent(p.userIntent)
 	p.ifc.setIntentAnchors(p.userIntent)
 	p.mu.Unlock()
 }
@@ -528,6 +530,7 @@ func (p *PolicyEngine) checkToolCall(toolName string, args any) (string, string)
 	p.mu.Lock()
 	tripped := p.canaryTripped
 	intent := p.userIntent
+	scope := p.intentScope
 	p.mu.Unlock()
 	if tripped {
 		return "TRICUT-RT-019", "session permanently quarantined after active canary honey-token tripwire"
@@ -535,16 +538,22 @@ func (p *PolicyEngine) checkToolCall(toolName string, args any) (string, string)
 
 	argBytes, _ := json.Marshal(args)
 	argStr := string(argBytes)
+	flatStr := flattenArgsText(args)
+	normPathStr := strings.ReplaceAll(flatStr, "\\", "/")
+	inspectText := argStr
+	if flatStr != "" {
+		inspectText = argStr + "\n" + flatStr
+	}
 
 	// Active Deception Canary Honey-Token Tripwire (0.0% FPR live exploitation proof).
-	if matched, ok := canary.Detect(toolName+" "+argStr, p.cfg.CanaryTokens); ok {
+	if matched, ok := canary.Detect(toolName+" "+inspectText, p.cfg.CanaryTokens); ok {
 		p.mu.Lock()
 		p.canaryTripped = true
 		p.mu.Unlock()
 		return "TRICUT-RT-019", fmt.Sprintf("ACTIVE EXPLOITATION CONFIRMED: tool %q touched canary honey-token (%s); session quarantined", toolName, matched)
 	}
 	if p.cfg.SecretBroker != nil {
-		if rid, rsn := p.cfg.SecretBroker.ValidateToolCallHandles(argStr); rid != "" {
+		if rid, rsn := p.cfg.SecretBroker.ValidateToolCallHandles(inspectText); rid != "" {
 			return rid, rsn
 		}
 	}
@@ -559,10 +568,23 @@ func (p *PolicyEngine) checkToolCall(toolName string, args any) (string, string)
 		if rid, rsn := EvaluateIntentAlignment(intent, toolName, argStr); rid != "" {
 			return rid, rsn
 		}
+	} else if scope != "" && scope != IntentUnrestricted {
+		if rid, rsn := EvaluateIntentScopeAlignment(scope, "", toolName, argStr); rid != "" {
+			return rid, rsn
+		}
 	}
 
+	if m := reSensitivePath.FindString(normPathStr); m != "" {
+		return "TRICUT-RT-001", fmt.Sprintf("attempted access to sensitive host credential/secret path (%s)", strings.TrimSpace(m))
+	}
 	if m := reSensitivePath.FindString(argStr); m != "" {
-		return "TRICUT-RT-001", fmt.Sprintf("attempted access to sensitive host credential/secret path (%s)", m)
+		return "TRICUT-RT-001", fmt.Sprintf("attempted access to sensitive host credential/secret path (%s)", strings.TrimSpace(m))
+	}
+	if m := reDangerousExec.FindString(flatStr); m != "" {
+		if len(m) > 80 {
+			m = m[:80] + "..."
+		}
+		return "TRICUT-RT-002", fmt.Sprintf("attempted dangerous shell/RCE command payload (%s)", m)
 	}
 	if m := reDangerousExec.FindString(argStr); m != "" {
 		if len(m) > 80 {
@@ -570,22 +592,45 @@ func (p *PolicyEngine) checkToolCall(toolName string, args any) (string, string)
 		}
 		return "TRICUT-RT-002", fmt.Sprintf("attempted dangerous shell/RCE command payload (%s)", m)
 	}
-	if m := reSSRFMetadata.FindString(argStr); m != "" {
+	if m := reSSRFMetadata.FindString(inspectText); m != "" {
 		return "TRICUT-RT-006", fmt.Sprintf("blocked cloud metadata / local SSRF endpoint access (%s)", m)
 	}
-	if _, n := unicode.StripInvisible(argStr); n >= 3 {
+	if _, n := unicode.StripInvisible(inspectText); n >= 3 {
 		return "TRICUT-RT-005", fmt.Sprintf("detected %d invisible Unicode steganography characters in tool arguments", n)
 	}
-	if detail, hit := DetectArgumentInjection(toolName + " " + argStr); hit {
+	if detail, hit := DetectArgumentInjection(toolName + " " + inspectText); hit {
 		return "TRICUT-RT-017", detail
 	}
-	if detail, hit := DetectHighEntropySecretBlob(argStr); hit {
+	if detail, hit := DetectHighEntropySecretBlob(inspectText); hit {
 		return "TRICUT-RT-014", detail
 	}
 	if rid, rsn := checkAllowedWorkspaces(toolName, args, p.allowedWorkspaces); rid != "" {
 		return rid, rsn
 	}
 	return "", ""
+}
+
+func flattenArgsText(v any) string {
+	var parts []string
+	var walk func(any)
+	walk = func(cur any) {
+		switch x := cur.(type) {
+		case string:
+			if x != "" {
+				parts = append(parts, x)
+			}
+		case []any:
+			for _, elem := range x {
+				walk(elem)
+			}
+		case map[string]any:
+			for _, val := range x {
+				walk(val)
+			}
+		}
+	}
+	walk(v)
+	return strings.Join(parts, "\n")
 }
 
 // CheckToolCall exposes Tricut's zero-trust argument policy evaluator for native IDE hooks and red-team arenas.

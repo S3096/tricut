@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,10 @@ import (
 	"github.com/S3096/tricut/internal/proxy"
 	"github.com/S3096/tricut/internal/semanticguard"
 )
+
+// defaultHookSemanticGuard reuses a single offline fast-path SemanticGuard instance
+// across native IDE hook evaluations (zero network calls, thread-safe, no transport leaks).
+var defaultHookSemanticGuard = semanticguard.New(semanticguard.Options{Enabled: true})
 
 // HookClient identifies the host AI IDE wire protocol for `tricut hook eval`.
 type HookClient string
@@ -54,6 +59,7 @@ type HookVerdict struct {
 type EvalHookOptions struct {
 	Client            HookClient
 	Policy            HookPolicy
+	ExplicitPolicy    bool
 	PolicyFile        string
 	AuditLogPath      string
 	StateDir          string
@@ -63,6 +69,7 @@ type EvalHookOptions struct {
 	DisableTaint      bool
 	DisableIFC        bool
 	FailOpen          bool
+	Oversize          bool
 	Webhook           proxy.WebhookConfig
 }
 
@@ -85,11 +92,47 @@ func EvalHookPayloadWithOptions(raw []byte, opts EvalHookOptions) HookVerdict {
 	policy := normalizeHookPolicy(opts.Policy)
 	rawClean := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF}))
 
-	if len(rawClean) == 0 {
+	if opts.Oversize {
+		client := normalizeHookClient(opts.Client)
+		if client == HookClientAuto {
+			client = HookClientGeneric
+		}
+		if opts.FailOpen || policy == HookPolicyAudit {
+			return HookVerdict{
+				Allowed:  true,
+				Decision: "audit",
+				Client:   client,
+				RuleID:   "TRICUT-RT-000",
+				Reason:   "oversize hook JSON payload (>2 MiB) bypassed (fail-open/audit)",
+			}
+		}
 		return HookVerdict{
-			Allowed:  true,
-			Decision: "allow",
-			Client:   normalizeHookClient(opts.Client),
+			Allowed:  false,
+			Decision: "block",
+			Client:   client,
+			RuleID:   "TRICUT-RT-000",
+			Reason:   "[Tricut Hook Guard TRICUT-RT-000] Blocked oversize hook JSON payload (>2 MiB, fail-closed)",
+		}
+	}
+
+	if len(rawClean) == 0 {
+		client := normalizeHookClient(opts.Client)
+		if client == HookClientAuto {
+			client = HookClientGeneric
+		}
+		if opts.FailOpen || policy == HookPolicyAudit {
+			return HookVerdict{
+				Allowed:  true,
+				Decision: "allow",
+				Client:   client,
+			}
+		}
+		return HookVerdict{
+			Allowed:  false,
+			Decision: "block",
+			Client:   client,
+			RuleID:   "TRICUT-RT-000",
+			Reason:   "[Tricut Hook Guard TRICUT-RT-000] Blocked empty hook JSON payload (fail-closed)",
 		}
 	}
 
@@ -128,14 +171,24 @@ func EvalHookPayloadWithOptions(raw []byte, opts EvalHookOptions) HookVerdict {
 		AllowedWorkspaces: opts.AllowedWorkspaces,
 		DisableTaint:      opts.DisableTaint,
 		DisableIFC:        opts.DisableIFC,
-		SemanticGuard:     semanticguard.New(semanticguard.Options{}),
+		SemanticGuard:     defaultHookSemanticGuard,
 	}
 	if policy == HookPolicyAudit {
 		cfg.Mode = proxy.ModeAudit
 	}
 	if strings.TrimSpace(opts.PolicyFile) != "" {
 		if pol, err := proxy.LoadPolicyFile(opts.PolicyFile); err == nil {
-			proxy.ApplyPolicyFile(&cfg, pol, opts.Policy != "")
+			proxy.ApplyPolicyFile(&cfg, pol, opts.ExplicitPolicy)
+			if !opts.ExplicitPolicy {
+				switch cfg.Mode {
+				case proxy.ModeAudit:
+					policy = HookPolicyAudit
+				case proxy.ModeApprove:
+					policy = HookPolicyAsk
+				default:
+					policy = HookPolicyStrict
+				}
+			}
 		} else if !opts.FailOpen && policy != HookPolicyAudit {
 			return HookVerdict{
 				Allowed:   false,
@@ -149,8 +202,9 @@ func EvalHookPayloadWithOptions(raw []byte, opts EvalHookOptions) HookVerdict {
 		}
 	}
 
+	persistSession := sessionID != "" && !(cfg.DisableTaint && cfg.DisableIFC)
 	eng := proxy.NewPolicyEngine(cfg)
-	if sessionID != "" && !opts.DisableTaint {
+	if persistSession {
 		if snap, ok := loadHookSessionState(opts.StateDir, sessionID); ok {
 			eng.ImportSessionState(snap)
 		}
@@ -191,7 +245,7 @@ func EvalHookPayloadWithOptions(raw []byte, opts EvalHookOptions) HookVerdict {
 			)
 		}
 	default: // "pre"
-		toolName, toolInput := extractPreToolEvent(client, eventName, payload)
+		toolName, toolInput, readContent := extractPreToolEvent(client, eventName, payload)
 		ruleID, reason := eng.CheckHookToolCall(toolName, toolInput)
 		verdict = HookVerdict{
 			Allowed:   true,
@@ -217,10 +271,14 @@ func EvalHookPayloadWithOptions(raw []byte, opts EvalHookOptions) HookVerdict {
 				verdict.Decision = "block"
 				verdict.Reason = fmt.Sprintf("[Tricut PreToolUse Guard %s] Blocked unsafe %q call: %s", ruleID, toolName, reason)
 			}
+		} else if readContent != "" {
+			// Cursor `beforeReadFile` supplies the file body; fingerprint secrets/taint via output
+			// inspection without false-blocking benign scripts/lockfiles on argument-level shell regexes.
+			_, _ = eng.InspectHookToolOutput(toolName, readContent)
 		}
 	}
 
-	if sessionID != "" && !opts.DisableTaint {
+	if persistSession {
 		_ = saveHookSessionState(opts.StateDir, sessionID, eng.ExportSessionState())
 	}
 
@@ -230,7 +288,7 @@ func EvalHookPayloadWithOptions(raw []byte, opts EvalHookOptions) HookVerdict {
 	} else {
 		loggedEv = buildHookAuditEvent(proxy.GenesisHash, verdict, cfg.Mode)
 	}
-	if (!verdict.Allowed || verdict.Decision == "warn") && strings.TrimSpace(opts.Webhook.URL) != "" {
+	if (!verdict.Allowed || verdict.Decision == "warn" || (verdict.Decision == "audit" && verdict.RuleID != "")) && strings.TrimSpace(opts.Webhook.URL) != "" {
 		wh := opts.Webhook
 		wh.Sync = true
 		_ = proxy.SendWebhook(context.Background(), wh, loggedEv)
@@ -282,7 +340,9 @@ func FormatHookResponse(v HookVerdict) ([]byte, int) {
 	case HookClientCursor:
 		// Cursor hooks.json v1 expects `{"permission": "allow"|"deny"|"ask", "user_message", "agent_message"}` on exit 0.
 		switch v.Event {
-		case "afterMCPExecution", "afterShellExecution", "beforeSubmitPrompt":
+		case "beforeSubmitPrompt":
+			return []byte(`{"continue":true}`), 0
+		case "afterMCPExecution", "afterShellExecution":
 			return []byte("{}"), 0
 		default: // beforeShellExecution, beforeMCPExecution, beforeReadFile
 			if !v.Allowed {
@@ -413,7 +473,7 @@ func defaultEventName(client HookClient, eventName, phase string) string {
 	}
 }
 
-func extractPreToolEvent(client HookClient, eventName string, payload map[string]any) (string, any) {
+func extractPreToolEvent(client HookClient, eventName string, payload map[string]any) (string, any, string) {
 	evLow := strings.ToLower(strings.TrimSpace(eventName))
 	if evLow == "beforeshellexecution" || (client == HookClientCursor && firstString(payload, "command") != "" && firstString(payload, "tool_name") == "") {
 		cmdStr := firstString(payload, "command")
@@ -421,15 +481,13 @@ func extractPreToolEvent(client HookClient, eventName string, payload map[string
 		if cwd := firstString(payload, "cwd"); cwd != "" {
 			args["cwd"] = cwd
 		}
-		return "Bash", args
+		return "Bash", args, ""
 	}
 	if evLow == "beforereadfile" || (client == HookClientCursor && firstString(payload, "file_path") != "" && firstString(payload, "tool_name") == "") {
 		fp := firstString(payload, "file_path")
 		args := map[string]any{"file_path": fp}
-		if content := firstString(payload, "content"); content != "" {
-			args["content"] = content
-		}
-		return "Read", args
+		content := firstString(payload, "content")
+		return "Read", args, content
 	}
 
 	toolName := firstString(payload, "tool_name", "tool", "name")
@@ -451,7 +509,7 @@ func extractPreToolEvent(client HookClient, eventName string, payload map[string
 	if toolInput == nil {
 		toolInput = payload
 	}
-	return toolName, toolInput
+	return toolName, toolInput, ""
 }
 
 func extractPostToolEvent(payload map[string]any) (string, string) {
@@ -506,25 +564,67 @@ func buildHookAuditEvent(prevHash string, v HookVerdict, mode proxy.Mode) proxy.
 }
 
 func appendChainedHookAudit(logPath string, v HookVerdict, mode proxy.Mode) (proxy.AuditEvent, error) {
-	prevHash := proxy.GenesisHash
-	if st, err := proxy.VerifyAuditChain(logPath); err == nil && st.Entries > 0 && st.HeadHash != "" {
-		prevHash = st.HeadHash
-	}
-	ev := buildHookAuditEvent(prevHash, v, mode)
-	b, err := json.Marshal(ev)
-	if err != nil {
-		return ev, err
-	}
 	if dir := filepath.Dir(logPath); dir != "" && dir != "." {
 		_ = os.MkdirAll(dir, 0o700)
 	}
-	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	var ev proxy.AuditEvent
+	err := withFileLock(logPath+".lock", func() error {
+		prevHash := readLastAuditEntryHash(logPath)
+		ev = buildHookAuditEvent(prevHash, v, mode)
+		b, err := json.Marshal(ev)
+		if err != nil {
+			return err
+		}
+		f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		_, err = f.Write(append(b, '\n'))
+		return err
+	})
+	return ev, err
+}
+
+// readLastAuditEntryHash reads only the tail chunk of logPath in O(1) to extract the
+// previous entry's entry_hash without re-hashing the entire JSONL file on every hook call.
+func readLastAuditEntryHash(logPath string) string {
+	f, err := os.Open(logPath)
 	if err != nil {
-		return ev, err
+		return proxy.GenesisHash
 	}
 	defer f.Close()
-	_, err = f.Write(append(b, '\n'))
-	return ev, err
+	info, err := f.Stat()
+	if err != nil || info.Size() == 0 {
+		return proxy.GenesisHash
+	}
+	const tailWindow int64 = 64 * 1024
+	offset := info.Size() - tailWindow
+	if offset < 0 {
+		offset = 0
+	}
+	if _, err := f.Seek(offset, io.SeekStart); err != nil {
+		return proxy.GenesisHash
+	}
+	buf, err := io.ReadAll(f)
+	if err != nil || len(buf) == 0 {
+		return proxy.GenesisHash
+	}
+	lines := bytes.Split(bytes.TrimRight(buf, "\r\n"), []byte{'\n'})
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := bytes.TrimSpace(lines[i])
+		if len(line) == 0 {
+			continue
+		}
+		var ev struct {
+			EntryHash string `json:"entry_hash"`
+		}
+		if json.Unmarshal(line, &ev) == nil && strings.TrimSpace(ev.EntryHash) != "" {
+			return strings.TrimSpace(ev.EntryHash)
+		}
+		break
+	}
+	return proxy.GenesisHash
 }
 
 func firstString(m map[string]any, keys ...string) string {

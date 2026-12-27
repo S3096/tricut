@@ -1601,7 +1601,7 @@ function fileDotColor(path) {
 }
 
 function scoreColor(s) {
-  return s >= 90 ? "var(--ok)" : s >= 80 ? "var(--info)" : s >= 70 ? "var(--warn)" : s >= 45 ? "var(--orange)" : "var(--danger)";
+  return s >= 90 ? "var(--ok)" : s >= 80 ? "var(--info)" : s >= 65 ? "var(--warn)" : s >= 45 ? "var(--orange)" : "var(--danger)";
 }
 
 function applyTheme(persist = false) {
@@ -1763,10 +1763,11 @@ function sharePlaygroundURL() {
       url = `${base}?preset=${encodeURIComponent(activePreset)}#code=${b64}`;
     }
     const done = () => showToast(lang === "zh" ? "已复制可分享靶场链接" : "Shareable Playground link copied");
+    const fail = () => showToast(lang === "zh" ? "剪贴板复制失败，请手动复制地址栏链接" : "Clipboard blocked — copy URL manually");
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(done).catch(done);
+      navigator.clipboard.writeText(url).then(done).catch(fail);
     } else {
-      done();
+      fail();
     }
   } catch {
     showToast(lang === "zh" ? "当前配置过大，请使用 JSON 导出" : "Workspace too large for URL — use JSON export");
@@ -1827,10 +1828,11 @@ function copyCurrentFile() {
     showToast(lang === "zh" ? `已复制 ${f.path}` : `Copied ${f.path}`);
     setTimeout(() => { btn.textContent = I18N[lang].copy; }, 1400);
   };
+  const fail = () => showToast(lang === "zh" ? "剪贴板复制失败，请手动复制代码" : "Clipboard blocked — copy code manually");
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(f.content || "").then(done).catch(done);
+    navigator.clipboard.writeText(f.content || "").then(done).catch(fail);
   } else {
-    done();
+    fail();
   }
 }
 
@@ -1998,7 +2000,15 @@ function renderFindingsList(fs) {
   const filtered = activeSev === "all" ? fs : fs.filter((f) => (f.severity || "medium").toLowerCase() === activeSev);
   const list = document.getElementById("finding-list");
   if (fs.length === 0) {
-    list.innerHTML = `<div class="clean-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg><span>${esc(T.cleanMsg)}</span></div>`;
+    const chains = ((lastPayload && lastPayload.result && lastPayload.result.trifecta_paths) || []).length;
+    if (chains > 0) {
+      const warnMsg = lang === "zh"
+        ? `单文件 0 告警，但检测到 ${chains} 条跨工具致命三连攻击链 — 请查看上方攻击图与最小割方案`
+        : `0 single-file findings, but ${chains} compositional Lethal Trifecta chain(s) detected — inspect Attack Graph & Min-Cut Plan above`;
+      list.innerHTML = `<div class="clean-box" style="border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);color:var(--warn);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>${esc(warnMsg)}</span></div>`;
+    } else {
+      list.innerHTML = `<div class="clean-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg><span>${esc(T.cleanMsg)}</span></div>`;
+    }
     return;
   }
   list.innerHTML = filtered.map((f, idx) => {
@@ -2142,9 +2152,15 @@ function runScan() {
   const raw = globalThis.tricutScan(JSON.stringify(files));
   if (typeof raw !== "string" || !raw.trim()) return;
   lastMs = Math.max(0.1, performance.now() - t0).toFixed(1);
-  const parsed = JSON.parse(raw);
-  if (!parsed.ok) {
-    document.getElementById("finding-list").innerHTML = `<div style="color:var(--danger);padding:12px;">Error: ${esc(parsed.error)}</div>`;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    document.getElementById("finding-list").innerHTML = `<div style="color:var(--danger);padding:12px;">Error parsing WASM output: ${esc(err)}</div>`;
+    return;
+  }
+  if (!parsed || !parsed.ok) {
+    document.getElementById("finding-list").innerHTML = `<div style="color:var(--danger);padding:12px;">Error: ${esc((parsed && parsed.error) || "Unknown error")}</div>`;
     return;
   }
   renderResult(parsed);
@@ -2496,7 +2512,7 @@ async function bootWASM() {
   try {
     const go = new Go();
     let inst;
-    const resp = await fetch("./tricut.wasm?v=1.2.1", { cache: "no-cache" });
+    const resp = await fetch("./tricut.wasm?v=1.2.2", { cache: "no-cache" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status} loading tricut.wasm`);
     if (WebAssembly.instantiateStreaming) {
       try {
@@ -2509,7 +2525,20 @@ async function bootWASM() {
       const bytes = await resp.arrayBuffer();
       inst = (await WebAssembly.instantiate(bytes, go.importObject)).instance;
     }
-    go.run(inst);
+    go.run(inst).catch((runErr) => {
+      wasmReady = false;
+      wasmError = true;
+      pill.classList.remove("loading");
+      pill.classList.add("err");
+      document.getElementById("wasm-status-txt").textContent = I18N[lang].loadErr;
+      document.getElementById("finding-list").innerHTML = `<div style="color:var(--danger);padding:12px;">WASM runtime exited: ${esc(runErr)}</div>`;
+    });
+    for (let i = 0; i < 60 && typeof globalThis.tricutScan !== "function"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    if (typeof globalThis.tricutScan !== "function") {
+      throw new Error("tricutScan export did not initialize");
+    }
     wasmReady = true;
     wasmError = false;
     pill.classList.remove("loading", "err");

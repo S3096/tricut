@@ -86,12 +86,14 @@ func TestHubStoreAndHTTP_ConcurrentRaceStressAndExport(t *testing.T) {
 		{http.MethodGet, "/", "", "", http.StatusOK, "<html"},
 		{http.MethodGet, "/hub", "", "", http.StatusOK, "<html"},
 		{http.MethodGet, "/not-found-route", "", "", http.StatusNotFound, ""},
-		{http.MethodGet, "/api/hub/overview", "", "", http.StatusOK, `"total_nodes":8`},
-		{http.MethodGet, "/api/hub/trends", "", "", http.StatusOK, `"trends"`},
-		{http.MethodGet, "/api/hub/export?format=csv", "", "", http.StatusOK, "node,team,env,score"},
-		{http.MethodGet, "/api/hub/export?format=csv&team=alpha", "", "", http.StatusOK, "alpha"},
-		{http.MethodGet, "/api/hub/export?format=json&team=beta", "", "", http.StatusOK, `"total_nodes":4`},
-		{http.MethodGet, "/api/hub/stream?once=1", "", "", http.StatusOK, "data: "},
+		{http.MethodGet, "/api/hub/overview", "", "", http.StatusUnauthorized, ""},
+		{http.MethodGet, "/api/hub/overview", "secret-fleet-key", "", http.StatusOK, `"total_nodes":8`},
+		{http.MethodGet, "/api/hub/trends", "secret-fleet-key", "", http.StatusOK, `"trends"`},
+		{http.MethodGet, "/api/hub/export?format=csv", "", "", http.StatusUnauthorized, ""},
+		{http.MethodGet, "/api/hub/export?format=csv", "secret-fleet-key", "", http.StatusOK, "node,team,env,score"},
+		{http.MethodGet, "/api/hub/export?format=csv&team=alpha", "secret-fleet-key", "", http.StatusOK, "alpha"},
+		{http.MethodGet, "/api/hub/export?format=json&team=beta", "secret-fleet-key", "", http.StatusOK, `"total_nodes":4`},
+		{http.MethodGet, "/api/hub/stream?once=1", "secret-fleet-key", "", http.StatusOK, "data: "},
 		{http.MethodGet, "/api/hub/ingest/scan", "secret-fleet-key", "", http.StatusMethodNotAllowed, ""},
 		{http.MethodPost, "/api/hub/ingest/scan", "wrong-key", `{"node":"x"}`, http.StatusUnauthorized, ""},
 		{http.MethodPost, "/api/hub/ingest/scan", "secret-fleet-key", `{bad-json`, http.StatusBadRequest, ""},
@@ -118,7 +120,9 @@ func TestHubStoreAndHTTP_ConcurrentRaceStressAndExport(t *testing.T) {
 
 	// Verify CSV output does not leak beta nodes when filtered by team=alpha
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/hub/export?format=json&team=alpha", nil))
+	expReq := httptest.NewRequest(http.MethodGet, "/api/hub/export?format=json&team=alpha", nil)
+	expReq.Header.Set("X-Tricut-Hub-Key", "secret-fleet-key")
+	h.ServeHTTP(rec, expReq)
 	var exp struct {
 		TotalNodes int           `json:"total_nodes"`
 		Nodes      []FleetReport `json:"nodes"`

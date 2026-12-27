@@ -37,7 +37,7 @@
     </div>
 
     <div class="appbar-actions">
-      {{if .DemoMode}}
+      {{if and .DemoMode (not .LiveMode)}}
       <nav class="suite-switcher" aria-label="TRICUT Suite">
         <a class="suite-pill active" href="./" aria-current="page" data-route-idx="0">
           <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2L4 5.5v6.1C4 16.5 7.4 20.1 12 21.5c4.6-1.4 8-5 8-9.9V5.5L12 2z"/></svg>
@@ -603,7 +603,7 @@
   </section>
   {{end}}
 
-  <!-- TAB 5: Interactive 17-Scenario Red-Team Attack Arena -->
+  <!-- TAB 5: Interactive 80-Scenario Red-Team Attack Arena -->
   <section class="tab-panel" id="panel-redteam">
     <div class="prism-card" style="margin-bottom:18px;">
       <div class="prism-card-inner aurora-spot">

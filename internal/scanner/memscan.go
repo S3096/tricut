@@ -69,7 +69,7 @@ func RunInMemory(files []VirtualFile) (model.ScanResult, error) {
 		assets = append(assets, classifyVirtualFile(agentID, p, vf.Content)...)
 	}
 
-	var findings []model.Finding
+	findings := []model.Finding{}
 	findings = append(findings, eng.Evaluate(assets)...)
 	for _, a := range assets {
 		findings = append(findings, unicode.Analyze(a)...)
@@ -89,6 +89,7 @@ func RunInMemory(files []VirtualFile) (model.ScanResult, error) {
 		findings = append(findings, supplychain.Analyze(a)...)
 	}
 	findings = append(findings, toolsquat.AnalyzeAssets(assets)...)
+	findings = deduplicateFindings(findings)
 
 	gOut := graph.Analyze(assets, findings)
 	res := model.ScanResult{
@@ -129,9 +130,11 @@ func classifyVirtualFile(agentID, rel, content string) []model.Asset {
 		}}
 	}
 
-	// 2. MCP JSON config files (Claude / Cursor / Windsurf / WorkBuddy / Cline / VS Code)
+	// 2. MCP JSON config files (Claude / Cursor / Windsurf / Zed / Continue / Gemini / WorkBuddy / Cline / VS Code)
 	if strings.HasSuffix(base, ".json") && (strings.Contains(base, "mcp") || strings.Contains(lowRel, ".cursor/") ||
 		strings.Contains(lowRel, ".claude/") || strings.Contains(lowRel, ".workbuddy/") || strings.Contains(lowRel, ".cline/") ||
+		strings.Contains(lowRel, ".zed/") || strings.HasPrefix(lowRel, "zed/") || strings.Contains(lowRel, "/zed/") ||
+		strings.Contains(lowRel, ".continue/") || strings.Contains(lowRel, ".gemini/") ||
 		base == "openclaw.json" || base == "opencode.json" || base == "cc-switch.json" || strings.Contains(lowRel, ".cc-switch/") ||
 		base == "devcontainer.json" || base == "settings.json") {
 		eco := "agents"
@@ -140,6 +143,10 @@ func classifyVirtualFile(agentID, rel, content string) []model.Asset {
 			eco = "cursor"
 		case strings.Contains(lowRel, ".claude"):
 			eco = "claudecode"
+		case strings.Contains(lowRel, ".zed/") || strings.HasPrefix(lowRel, "zed/") || strings.Contains(lowRel, "/zed/"):
+			eco = "zed"
+		case strings.Contains(lowRel, ".continue/"):
+			eco = "continue"
 		case strings.Contains(lowRel, ".workbuddy"):
 			eco = "cn-agents"
 		case base == "openclaw.json":
@@ -163,7 +170,14 @@ func classifyVirtualFile(agentID, rel, content string) []model.Asset {
 			Content:      content,
 			ParentID:     agentID,
 		})
-		adapter.AddMCPAssetsFromConfig(&out, eco, "repo", agentID, rel, content)
+		switch eco {
+		case "zed":
+			adapter.AddNormalizedMCPAssets(&out, eco, "repo", agentID, rel, adapter.ParseZedContextServers(content))
+		case "continue":
+			adapter.AddNormalizedMCPAssets(&out, eco, "repo", agentID, rel, adapter.ParseContinueMCPServers(rel, content))
+		default:
+			adapter.AddMCPAssetsFromConfig(&out, eco, "repo", agentID, rel, content)
+		}
 		return out
 	}
 
@@ -192,11 +206,13 @@ func classifyVirtualFile(agentID, rel, content string) []model.Asset {
 		}}
 	}
 
-	// 4. YAML configs (DeepSeek Harness cordis.patch.yml, Hermes, Aider, Docker Compose, GitHub Actions)
+	// 4. YAML configs (Continue.dev, DeepSeek Harness cordis.patch.yml, Hermes, Aider, Docker Compose, GitHub Actions)
 	if strings.HasSuffix(base, ".yml") || strings.HasSuffix(base, ".yaml") {
 		eco := "agents"
 		kind := model.AssetConfig
 		switch {
+		case strings.Contains(lowRel, ".continue/"):
+			eco = "continue"
 		case strings.Contains(base, "cordis"):
 			eco = "cn-agents"
 		case strings.Contains(lowRel, "hermes") || strings.Contains(lowRel, "aider") || strings.Contains(lowRel, "goose"):
@@ -206,10 +222,32 @@ func classifyVirtualFile(agentID, rel, content string) []model.Asset {
 		case strings.Contains(lowRel, ".github/workflows"):
 			eco, kind = "cicd", model.AssetWorkflow
 		}
-		return []model.Asset{{
+		out := []model.Asset{{
 			ID:           adapter.SafeID(eco, rel),
 			Kind:         kind,
 			Adapter:      eco,
+			Name:         rel,
+			Path:         rel,
+			Scope:        "repo",
+			TrustLevel:   model.TrustProject,
+			Capabilities: inferVirtualCaps(content),
+			RawHash:      hash,
+			Content:      content,
+			ParentID:     agentID,
+		}}
+		if eco == "continue" {
+			adapter.AddNormalizedMCPAssets(&out, eco, "repo", agentID, rel, adapter.ParseContinueMCPServers(rel, content))
+		}
+		return out
+	}
+
+	// 4b. TOML agent configs (OpenAI Codex CLI .codex/config.toml)
+	if strings.HasSuffix(base, ".toml") && (strings.Contains(lowRel, ".codex/") || strings.HasPrefix(lowRel, "codex/") ||
+		strings.Contains(lowRel, "/codex/") || base == "config.toml") {
+		return []model.Asset{{
+			ID:           adapter.SafeID("agents", "cfg", rel),
+			Kind:         model.AssetConfig,
+			Adapter:      "agents",
 			Name:         rel,
 			Path:         rel,
 			Scope:        "repo",

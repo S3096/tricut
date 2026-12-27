@@ -743,17 +743,32 @@ function renderRiskHeatmap() {
   const t = T();
   const all = DATA.findings || [];
   if (!all.length) {
+    const triCount = (DATA.trifecta_paths || []).length;
+    const score = typeof DATA.score === "number" ? DATA.score : 100;
+    const grade = DATA.grade || "A";
+    const isClean = triCount === 0 && score >= 90;
+    const badgeCls = isClean ? "sev-ok" : (score >= 65 ? "sev-medium" : "sev-high");
+    const headline = isClean
+      ? t.cleanTitle
+      : (LANG === "zh"
+        ? `单文件 0 告警，但检测到 ${triCount} 条跨工具致命三连攻击链`
+        : `0 Single-File Findings — ${triCount} Compositional Lethal Trifecta Chain(s) Active`);
+    const subline = isClean
+      ? t.cleanSub
+      : (LANG === "zh"
+        ? "每个文件单独静态扫描均为 0 CVE，但跨工具组合后形成了完整外泄路径，请在攻击图与最小割面板中阻断。"
+        : "Each file passed single-file static rules individually, yet cross-tool composition forms active exfiltration chains. Sever them in the Attack Graph & Min-Cut tab.");
     wrap.innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
-        <span class="chip sev-ok">100/100 · Grade A</span>
-        <strong>${esc(t.cleanTitle)}</strong>
+        <span class="chip ${badgeCls}">${esc(String(score))}/100 · Grade ${esc(grade)}</span>
+        <strong>${esc(headline)}</strong>
       </div>
-      <div class="brand-sub">${esc(t.cleanSub)}</div>
+      <div class="brand-sub">${esc(subline)}</div>
       <div class="clean-hero-grid">
-        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');selectToolkitTab('probe');}else{switchTab('assets');}">
+        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');selectToolkitTab('probe');}else{switchTab('${triCount > 0 ? "graph" : "assets"}');}">
           <strong style="font-size:13px;">${esc(t.cleanActProbe)}</strong>
           <span class="brand-sub" style="font-size:11.5px;">${esc(t.cleanActProbeDesc)}</span>
         </button>
-        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('redteam');}else{switchTab('owasp');}">
+        <button class="clean-action-card" onclick="switchTab('redteam')">
           <strong style="font-size:13px;">${esc(t.cleanActRedteam)}</strong>
           <span class="brand-sub" style="font-size:11.5px;">${esc(t.cleanActRedteamDesc)}</span>
         </button>

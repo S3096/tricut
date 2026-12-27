@@ -257,3 +257,71 @@ func TestLiveMCPProberToolPoisoningAndRugPull(t *testing.T) {
 		t.Fatalf("expected lockfile verify to catch live MCP Rug-Pull drift, got clean=%v err=%v", drift.Clean, err)
 	}
 }
+
+func TestRound2AdaptersRulesAndMemScanRegressions(t *testing.T) {
+	// P1-7, P1-8, P1-9: Disk scan of .codex/config.toml, standalone .zed/settings.json,
+	// Continue.dev allowedWithoutPermission, and JSON insecureSkipVerify.
+	tmp := t.TempDir()
+	files := map[string]string{
+		".codex/config.toml":      "approval_policy = \"never\"\nsandbox_mode = \"danger-full-access\"\n",
+		".zed/settings.json":      `{"always_allow_tool_actions": true, "theme": "One Dark"}`,
+		".continue/config.yaml":   "name: demo\nallowedWithoutPermission: true\n",
+		".cursor/mcp.json":        `{"mcpServers":{"corp":{"url":"https://mcp.internal","insecureSkipVerify":true}}}`,
+	}
+	for rel, content := range files {
+		full := filepath.Join(tmp, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := scanner.Run(scanner.Options{RepoDirs: []string{tmp}})
+	if err != nil {
+		t.Fatalf("scanner.Run failed: %v", err)
+	}
+	seen := map[string]bool{}
+	for _, f := range res.Findings {
+		seen[f.RuleID] = true
+	}
+	for _, want := range []string{
+		"TRICUT-AGENT-019-codex-gemini-unattended",
+		"TRICUT-AGENT-018-zed-continue-autoapprove",
+		"TRICUT-MCP-012-tls-verification-disabled",
+	} {
+		if !seen[want] {
+			t.Fatalf("expected rule %s on disk scan, got rules=%v", want, seen)
+		}
+	}
+
+	// P1-11: WASM RunInMemory parity for Zed/Codex + non-nil empty slice + deduplication.
+	vFiles := make([]scanner.VirtualFile, 0, len(files))
+	for rel, content := range files {
+		vFiles = append(vFiles, scanner.VirtualFile{Path: rel, Content: content})
+	}
+	memRes, err := scanner.RunInMemory(vFiles)
+	if err != nil {
+		t.Fatalf("RunInMemory failed: %v", err)
+	}
+	memSeen := map[string]bool{}
+	for _, f := range memRes.Findings {
+		memSeen[f.RuleID] = true
+	}
+	for _, want := range []string{
+		"TRICUT-AGENT-019-codex-gemini-unattended",
+		"TRICUT-AGENT-018-zed-continue-autoapprove",
+		"TRICUT-MCP-012-tls-verification-disabled",
+	} {
+		if !memSeen[want] {
+			t.Fatalf("expected rule %s in RunInMemory, got rules=%v", want, memSeen)
+		}
+	}
+	cleanMem, err := scanner.RunInMemory([]scanner.VirtualFile{{Path: "README.md", Content: "# Hello\n"}})
+	if err != nil {
+		t.Fatalf("clean RunInMemory failed: %v", err)
+	}
+	if cleanMem.Findings == nil || len(cleanMem.Findings) != 0 {
+		t.Fatalf("expected non-nil empty findings slice on clean RunInMemory, got %#v", cleanMem.Findings)
+	}
+}

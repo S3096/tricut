@@ -16,6 +16,7 @@ import (
 const (
 	hookSessionTTL      = 4 * time.Hour
 	hookSessionMaxFiles = 128
+	hookTmpOrphanTTL    = 5 * time.Minute
 )
 
 func defaultHookStateDir() string {
@@ -26,7 +27,7 @@ func defaultHookStateDir() string {
 	if err != nil || strings.TrimSpace(cacheDir) == "" {
 		home, herr := os.UserHomeDir()
 		if herr != nil || strings.TrimSpace(home) == "" {
-			return filepath.Join(os.TempDir(), "tricut-hook-sessions")
+			return defaultTempHookStateDir()
 		}
 		cacheDir = filepath.Join(home, ".cache")
 	}
@@ -47,6 +48,16 @@ func loadHookSessionState(stateDir, sessionID string) (proxy.SessionStateSnapsho
 		return proxy.SessionStateSnapshot{}, false
 	}
 	p := hookSessionFilePath(stateDir, sessionID)
+	var snap proxy.SessionStateSnapshot
+	var ok bool
+	_ = withFileLock(p+".lock", func() error {
+		snap, ok = readHookSessionFileUnlocked(p)
+		return nil
+	})
+	return snap, ok
+}
+
+func readHookSessionFileUnlocked(p string) (proxy.SessionStateSnapshot, bool) {
 	raw, err := os.ReadFile(p)
 	if err != nil || len(raw) == 0 {
 		return proxy.SessionStateSnapshot{}, false
@@ -71,36 +82,62 @@ func saveHookSessionState(stateDir, sessionID string, snap proxy.SessionStateSna
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	b, err := json.Marshal(snap)
-	if err != nil {
-		return err
-	}
-	var rnd [4]byte
-	_, _ = rand.Read(rnd[:])
-	tmp := p + "." + hex.EncodeToString(rnd[:]) + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, p); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	pruneExpiredHookSessions(dir)
-	return nil
+	return withFileLock(p+".lock", func() error {
+		merged := snap
+		if existing, ok := readHookSessionFileUnlocked(p); ok {
+			merged = proxy.MergeSessionStates(existing, snap)
+		}
+		b, err := json.Marshal(merged)
+		if err != nil {
+			return err
+		}
+		var rnd [4]byte
+		_, _ = rand.Read(rnd[:])
+		tmp := p + "." + hex.EncodeToString(rnd[:]) + ".tmp"
+		f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err != nil {
+			return err
+		}
+		if _, werr := f.Write(b); werr != nil {
+			_ = f.Close()
+			_ = os.Remove(tmp)
+			return werr
+		}
+		if cerr := f.Close(); cerr != nil {
+			_ = os.Remove(tmp)
+			return cerr
+		}
+		if err := os.Rename(tmp, p); err != nil {
+			_ = os.Remove(tmp)
+			return err
+		}
+		pruneExpiredHookSessions(dir)
+		return nil
+	})
 }
 
 func pruneExpiredHookSessions(dir string) {
 	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) <= hookSessionMaxFiles {
+	if err != nil {
 		return
 	}
 	now := time.Now()
+	pruneJSON := len(entries) > hookSessionMaxFiles
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+		if e.IsDir() {
 			continue
 		}
-		if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > hookSessionTTL {
-			_ = os.Remove(filepath.Join(dir, e.Name()))
+		name := e.Name()
+		if strings.HasSuffix(name, ".tmp") {
+			if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > hookTmpOrphanTTL {
+				_ = os.Remove(filepath.Join(dir, name))
+			}
+			continue
+		}
+		if pruneJSON && (strings.HasSuffix(name, ".json") || strings.HasSuffix(name, ".json.lock")) {
+			if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > hookSessionTTL {
+				_ = os.Remove(filepath.Join(dir, name))
+			}
 		}
 	}
 }

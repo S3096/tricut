@@ -825,14 +825,17 @@ async function applyLiveFix() {
     const payload = await resp.json();
     if (payload.report) {
       DATA = payload.report;
-      if (payload.compliance) COMPLIANCE_DATA = payload.compliance;
+      applyDerivedArtifacts(payload);
       TOOLKIT_CACHE = {};
       simChecked.clear();
       selectedPathIdx = -1;
       renderAll();
     }
     const snapID = payload.fix && payload.fix.snapshot_id;
-    showSnackbar(t.fixApplied(snapID || "-"), snapID ? t.fixUndo : "", snapID ? () => restoreLiveSnapshot(snapID) : null);
+    const msg = payload.rescan_error
+      ? `${t.fixApplied(snapID || "-")} (rescan warning: ${payload.rescan_error})`
+      : t.fixApplied(snapID || "-");
+    showSnackbar(msg, snapID ? t.fixUndo : "", snapID ? () => restoreLiveSnapshot(snapID) : null);
   } finally { pulseProgress(450); }
 }
 
@@ -849,13 +852,13 @@ async function restoreLiveSnapshot(snapID) {
     const payload = await resp.json();
     if (payload.report) {
       DATA = payload.report;
-      if (payload.compliance) COMPLIANCE_DATA = payload.compliance;
+      applyDerivedArtifacts(payload);
       TOOLKIT_CACHE = {};
       simChecked.clear();
       selectedPathIdx = -1;
       renderAll();
     }
-    showSnackbar(t.fixRestored);
+    showSnackbar(payload.rescan_error ? `${t.fixRestored} (rescan warning: ${payload.rescan_error})` : t.fixRestored);
   } finally { pulseProgress(400); }
 }
 
@@ -870,7 +873,10 @@ async function triggerRescan() {
     if (resp.ok) {
       DATA = await resp.json();
       TOOLKIT_CACHE = {};
-      fetch("/api/compliance").then(r => r.ok ? r.json() : null).then(c => { if (c) { COMPLIANCE_DATA = c; renderComplianceMatrix(); } }).catch(() => {});
+      fetch("/api/report/artifacts")
+        .then(r => r.ok ? r.json() : null)
+        .then(art => { if (art) { applyDerivedArtifacts(art); renderComplianceMatrix(); } })
+        .catch(() => {});
       simChecked.clear();
       selectedPathIdx = -1;
       renderAll();

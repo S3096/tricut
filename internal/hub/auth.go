@@ -187,16 +187,15 @@ func (a *rbacAuthorizer) authenticate(r *http.Request, requiredRoles ...Role) (P
 		return Principal{}, false
 	}
 
-	// Legacy single-key / localhost solo mode:
-	// - Write/admin-only endpoints (where RoleViewer is NOT permitted) require legacyKey if set;
-	// - Read-only viewer endpoints remain open on localhost solo mode when full RBAC is not configured.
-	isWriteOrAdminOnly := !roleAllowed(RoleViewer, requiredRoles)
-	if a.legacyKey != "" && isWriteOrAdminOnly {
+	// Single-key mode: when legacyKey is configured, require it on ALL routes (read & write)
+	// so `tricut hub --listen 0.0.0.0:8780 --api-key <secret>` never exposes read endpoints publicly.
+	if a.legacyKey != "" {
 		if subtle.ConstantTimeCompare([]byte(rawKey), []byte(a.legacyKey)) != 1 {
 			return Principal{}, false
 		}
 		return Principal{Name: "api-key", Role: RoleAdmin, Org: "*", Authenticated: true}, true
 	}
+	// Unauthenticated solo mode is reachable only when neither RBAC nor legacyKey is configured (loopback-only).
 	return Principal{Name: "local-solo", Role: RoleAdmin, Org: "*", Authenticated: false}, true
 }
 

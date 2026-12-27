@@ -600,13 +600,19 @@ Persists zero-plaintext SHA-256 session taint & IFC fingerprints across hook inv
 		Use:   "eval",
 		Short: "Evaluate a Claude Code, Cursor, or generic hook JSON payload from stdin in <5ms",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			raw, err := io.ReadAll(io.LimitReader(cmd.InOrStdin(), 2*1024*1024))
+			const maxHookStdin = 2 * 1024 * 1024
+			raw, err := io.ReadAll(io.LimitReader(cmd.InOrStdin(), maxHookStdin+1))
 			if err != nil {
 				return err
+			}
+			oversize := len(raw) > maxHookStdin
+			if oversize {
+				raw = raw[:maxHookStdin]
 			}
 			v := guard.EvalHookPayloadWithOptions(raw, guard.EvalHookOptions{
 				Client:            guard.HookClient(evalClient),
 				Policy:            guard.HookPolicy(evalPolicy),
+				ExplicitPolicy:    cmd.Flags().Changed("policy"),
 				PolicyFile:        evalPolicyFile,
 				AuditLogPath:      evalAuditLog,
 				StateDir:          evalStateDir,
@@ -615,6 +621,7 @@ Persists zero-plaintext SHA-256 session taint & IFC fingerprints across hook inv
 				AllowedWorkspaces: evalWorkspaces,
 				DisableTaint:      evalDisableTaint,
 				FailOpen:          evalFailOpen,
+				Oversize:          oversize,
 				Webhook: proxy.WebhookConfig{
 					URL:    strings.TrimSpace(evalWebhookURL),
 					Format: proxy.WebhookFormat(strings.ToLower(strings.TrimSpace(evalWebhookFormat))),
@@ -709,9 +716,14 @@ Persists zero-plaintext SHA-256 session taint & IFC fingerprints across hook inv
 				return fmt.Errorf("--file can only be used with a single client (--claude-code or --cursor)")
 			}
 
-			scope := guard.ScopeUser
-			if strings.EqualFold(strings.TrimSpace(instScope), "project") {
+			var scope guard.NativeHookScope
+			switch strings.ToLower(strings.TrimSpace(instScope)) {
+			case "", "user":
+				scope = guard.ScopeUser
+			case "project":
 				scope = guard.ScopeProject
+			default:
+				return fmt.Errorf("invalid --scope %q (must be \"user\" or \"project\")", instScope)
 			}
 			results, err := guard.InstallNativeHooks(guard.NativeHookInstallOptions{
 				Clients:           clients,
@@ -801,9 +813,14 @@ Persists zero-plaintext SHA-256 session taint & IFC fingerprints across hook inv
 			if strings.TrimSpace(unFile) != "" && len(clients) > 1 {
 				return fmt.Errorf("--file can only be used with a single client (--claude-code or --cursor)")
 			}
-			scope := guard.ScopeUser
-			if strings.EqualFold(strings.TrimSpace(unScope), "project") {
+			var scope guard.NativeHookScope
+			switch strings.ToLower(strings.TrimSpace(unScope)) {
+			case "", "user":
+				scope = guard.ScopeUser
+			case "project":
 				scope = guard.ScopeProject
+			default:
+				return fmt.Errorf("invalid --scope %q (must be \"user\" or \"project\")", unScope)
 			}
 			results, err := guard.UninstallNativeHooks(guard.NativeHookInstallOptions{
 				Clients:    clients,

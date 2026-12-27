@@ -71,7 +71,7 @@ runs:
           --fail-on "${INPUT_FAIL_ON}"
 
     - name: Generate PR Security Review Comment
-      if: always() && inputs.pr-comment-file != ''
+      if: ${{ !cancelled() && inputs.pr-comment-file != '' }}
       shell: bash
       env:
         RUNNER_OS_NAME: ${{ runner.os }}
@@ -81,6 +81,10 @@ runs:
       run: |
         EXT=""
         if [ "$RUNNER_OS_NAME" = "Windows" ]; then EXT=".exe"; fi
+        if [ ! -x "${RUNNER_TEMP}/tricut${EXT}" ]; then
+          echo "Skipping PR comment generation: tricut binary was not built."
+          exit 0
+        fi
         if [ -n "${INPUT_BASELINE_FILE}" ]; then
           "${RUNNER_TEMP}/tricut${EXT}" pr-comment --repo "${INPUT_REPO_PATH}" --baseline "${INPUT_BASELINE_FILE}" -o "${INPUT_PR_COMMENT_FILE}"
         else
@@ -97,4 +101,8 @@ runs:
       run: |
         EXT=""
         if [ "$RUNNER_OS_NAME" = "Windows" ]; then EXT=".exe"; fi
+        if [ ! -x "${RUNNER_TEMP}/tricut${EXT}" ]; then
+          echo "Skipping lockfile verification: tricut binary was not built."
+          exit 0
+        fi
         "${RUNNER_TEMP}/tricut${EXT}" verify --repo "${INPUT_REPO_PATH}" --lock "${INPUT_VERIFY_LOCK}"

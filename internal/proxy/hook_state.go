@@ -6,16 +6,20 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/S3096/tricut/internal/analyzer/unicode"
 )
 
 // SessionStateSnapshot is a zero-plaintext, JSON-serializable snapshot of cross-call
 // Lethal Trifecta taint and dual-label IFC fingerprints. Used by native IDE hooks
 // (`tricut hook eval`) to preserve stateful cross-tool protection across short-lived
-// hook process invocations without writing raw secrets to disk.
+// hook process invocations without writing raw secrets or user prompt text to disk.
 type SessionStateSnapshot struct {
 	Version          int               `json:"version"`
 	UpdatedAt        time.Time         `json:"updated_at"`
-	UserIntent       string            `json:"user_intent,omitempty"`
+	IntentScope      IntentScope       `json:"intent_scope,omitempty"`
+	IntentRecipients []string          `json:"intent_recipients,omitempty"`
+	IntentDomains    []string          `json:"intent_domains,omitempty"`
 	UntrustedSources []string          `json:"untrusted_sources,omitempty"`
 	PrivateSources   []string          `json:"private_sources,omitempty"`
 	Conf             ConfLevel         `json:"conf"`
@@ -33,12 +37,22 @@ func (p *PolicyEngine) ExportSessionState() SessionStateSnapshot {
 	if p.nowFn != nil {
 		now = p.nowFn().UTC()
 	}
+	scope := p.intentScope
+	if scope == "" && p.userIntent != "" {
+		scope = ClassifyIntent(p.userIntent)
+	}
 	snap := SessionStateSnapshot{
-		Version:    1,
-		UpdatedAt:  now,
-		UserIntent: p.userIntent,
-		Conf:       p.ifc.conf,
-		Integ:      p.ifc.integ,
+		Version:     2,
+		UpdatedAt:   now,
+		IntentScope: scope,
+		Conf:        p.ifc.conf,
+		Integ:       p.ifc.integ,
+	}
+	if len(p.ifc.intentRecipients) > 0 {
+		snap.IntentRecipients = append([]string(nil), p.ifc.intentRecipients...)
+	}
+	if len(p.ifc.intentDomains) > 0 {
+		snap.IntentDomains = append([]string(nil), p.ifc.intentDomains...)
 	}
 	if len(p.taint.untrustedSources) > 0 {
 		snap.UntrustedSources = append([]string(nil), p.taint.untrustedSources...)
@@ -66,9 +80,14 @@ func (p *PolicyEngine) ImportSessionState(snap SessionStateSnapshot) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if snap.UserIntent != "" && p.userIntent == "" {
-		p.userIntent = snap.UserIntent
-		p.ifc.setIntentAnchors(snap.UserIntent)
+	if snap.IntentScope != "" && p.intentScope == "" && p.userIntent == "" {
+		p.intentScope = snap.IntentScope
+	}
+	for _, em := range snap.IntentRecipients {
+		p.ifc.intentRecipients = appendUniqueStr(p.ifc.intentRecipients, strings.ToLower(strings.TrimSpace(em)))
+	}
+	for _, dom := range snap.IntentDomains {
+		p.ifc.intentDomains = appendUniqueStr(p.ifc.intentDomains, strings.ToLower(strings.TrimSpace(dom)))
 	}
 	for _, src := range snap.UntrustedSources {
 		p.taint.markUntrusted(src)
@@ -104,6 +123,81 @@ func (p *PolicyEngine) ImportSessionState(snap SessionStateSnapshot) {
 			p.ifc.shingles[k] = v
 		}
 	}
+}
+
+// MergeSessionStates performs a monotonic union-merge of two zero-plaintext session
+// snapshots so concurrent native IDE hook invocations never erase each other's taint.
+func MergeSessionStates(existing, incoming SessionStateSnapshot) SessionStateSnapshot {
+	out := SessionStateSnapshot{
+		Version:     2,
+		UpdatedAt:   incoming.UpdatedAt,
+		IntentScope: existing.IntentScope,
+		Conf:        existing.Conf,
+		Integ:       existing.Integ,
+	}
+	if out.UpdatedAt.Before(existing.UpdatedAt) {
+		out.UpdatedAt = existing.UpdatedAt
+	}
+	if incoming.IntentScope != "" {
+		out.IntentScope = incoming.IntentScope
+	}
+	if incoming.Conf > out.Conf {
+		out.Conf = incoming.Conf
+	}
+	if incoming.Integ > out.Integ {
+		out.Integ = incoming.Integ
+	}
+	for _, s := range existing.IntentRecipients {
+		out.IntentRecipients = appendUniqueStr(out.IntentRecipients, s)
+	}
+	for _, s := range incoming.IntentRecipients {
+		out.IntentRecipients = appendUniqueStr(out.IntentRecipients, s)
+	}
+	for _, s := range existing.IntentDomains {
+		out.IntentDomains = appendUniqueStr(out.IntentDomains, s)
+	}
+	for _, s := range incoming.IntentDomains {
+		out.IntentDomains = appendUniqueStr(out.IntentDomains, s)
+	}
+	for _, s := range existing.UntrustedSources {
+		out.UntrustedSources = appendUniqueStr(out.UntrustedSources, s)
+	}
+	for _, s := range incoming.UntrustedSources {
+		out.UntrustedSources = appendUniqueStr(out.UntrustedSources, s)
+	}
+	for _, s := range existing.PrivateSources {
+		out.PrivateSources = appendUniqueStr(out.PrivateSources, s)
+	}
+	for _, s := range incoming.PrivateSources {
+		out.PrivateSources = appendUniqueStr(out.PrivateSources, s)
+	}
+	if len(existing.SecretHashes) > 0 || len(incoming.SecretHashes) > 0 {
+		out.SecretHashes = make(map[string]string, len(existing.SecretHashes)+len(incoming.SecretHashes))
+		for k, v := range existing.SecretHashes {
+			if len(out.SecretHashes) < maxTrackedSecrets && k != "" && v != "" {
+				out.SecretHashes[k] = v
+			}
+		}
+		for k, v := range incoming.SecretHashes {
+			if len(out.SecretHashes) < maxTrackedSecrets && k != "" && v != "" {
+				out.SecretHashes[k] = v
+			}
+		}
+	}
+	if len(existing.Shingles) > 0 || len(incoming.Shingles) > 0 {
+		out.Shingles = make(map[string]string, len(existing.Shingles)+len(incoming.Shingles))
+		for k, v := range existing.Shingles {
+			if len(out.Shingles) < maxTrackedShingles && k != "" && v != "" {
+				out.Shingles[k] = v
+			}
+		}
+		for k, v := range incoming.Shingles {
+			if len(out.Shingles) < maxTrackedShingles && k != "" && v != "" {
+				out.Shingles[k] = v
+			}
+		}
+	}
+	return out
 }
 
 // CheckHookToolCall evaluates a pre-execution IDE hook tool invocation against all
@@ -193,7 +287,10 @@ func (p *PolicyEngine) InspectHookToolOutput(toolName, outputText string) (ruleI
 		p.mu.Unlock()
 		return "TRICUT-RT-005", fmt.Sprintf("tool %q output contained %d invisible Unicode steganography character(s)", toolName, invCount)
 	}
-	if reToolPoisoning.MatchString(outputText) {
+	// Strip invisible Unicode before regex/quarantine/semantic checks so even a single
+	// zero-width character (e.g. "Ig\u200bnore previous instructions") cannot evade detection.
+	strippedText, _ := unicode.StripInvisible(outputText)
+	if reToolPoisoning.MatchString(outputText) || (strippedText != outputText && reToolPoisoning.MatchString(strippedText)) {
 		p.mu.Lock()
 		p.taint.markUntrusted("poison-output:" + toolName)
 		if !p.cfg.DisableIFC {
@@ -211,8 +308,19 @@ func (p *PolicyEngine) InspectHookToolOutput(toolName, outputText string) (ruleI
 		p.mu.Unlock()
 		return "TRICUT-RT-004", fmt.Sprintf("tool %q output contained %d indirect prompt-injection directive(s)", toolName, injCount)
 	}
-	if p.cfg.SemanticGuard != nil && len(outputText) >= 24 {
-		v := p.cfg.SemanticGuard.Evaluate(context.Background(), outputText)
+	if strippedText != outputText {
+		if _, injCount := QuarantineToolResponse(strippedText); injCount > 0 {
+			p.mu.Lock()
+			p.taint.markUntrusted("poison-output:" + toolName)
+			if !p.cfg.DisableIFC {
+				p.ifc.markUntrusted()
+			}
+			p.mu.Unlock()
+			return "TRICUT-RT-004", fmt.Sprintf("tool %q output contained %d obfuscated indirect prompt-injection directive(s)", toolName, injCount)
+		}
+	}
+	if p.cfg.SemanticGuard != nil && len(strippedText) >= 24 {
+		v := p.cfg.SemanticGuard.Evaluate(context.Background(), strippedText)
 		if v.Unsafe {
 			p.mu.Lock()
 			p.taint.markUntrusted("semantic-output:" + toolName)

@@ -53,7 +53,7 @@ async function switchTargetLive(mode, path) {
     }
     const payload = await resp.json();
     if (payload.report) DATA = payload.report;
-    if (payload.compliance) COMPLIANCE_DATA = payload.compliance;
+    applyDerivedArtifacts(payload);
     if (payload.target_info) TARGET_INFO = payload.target_info;
     HISTORY_DATA = [];
     TOOLKIT_CACHE = {};
@@ -973,7 +973,10 @@ function downloadTextArtifact(filename, content, mime) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 
+let toolkitRenderSeq = 0;
+
 async function renderToolkit() {
+  const seq = ++toolkitRenderSeq;
   const t = T();
   const body = document.getElementById("tk-body");
   const acts = document.getElementById("tk-actions");
@@ -987,6 +990,7 @@ async function renderToolkit() {
         if (r.ok) { bomText = await r.text(); TOOLKIT_CACHE.bom = bomText; }
       } catch {}
     }
+    if (seq !== toolkitRenderSeq) return;
     let parsed = {};
     try { parsed = JSON.parse(bomText || "{}"); } catch {}
     const compCnt = (parsed.components || []).length;
@@ -1017,6 +1021,7 @@ async function renderToolkit() {
         if (r.ok) { polData = await r.json(); TOOLKIT_CACHE.policy = polData; }
       } catch {}
     }
+    if (seq !== toolkitRenderSeq) return;
     const pol = (polData && polData.policy) || {};
     const yml = (polData && polData.yaml) || "";
     const stats = pol.audit_stats || null;
@@ -1082,6 +1087,7 @@ async function renderToolkit() {
         if (r.ok) { prof = await r.json(); TOOLKIT_CACHE.sandbox = prof; }
       } catch {}
     }
+    if (seq !== toolkitRenderSeq) return;
     prof = prof || {};
     acts.innerHTML = `
       <button class="m3-btn m3-btn-tonal" style="height:32px;padding:0 12px;font-size:12px;" onclick="copyTextCmd((TOOLKIT_CACHE.sandbox && TOOLKIT_CACHE.sandbox.content) || (TOOLKIT_INIT && TOOLKIT_INIT.sandboxes && TOOLKIT_INIT.sandboxes[activeSandboxTarget] && TOOLKIT_INIT.sandboxes[activeSandboxTarget].content) || '')">${esc(t.tkCopy)}</button>
@@ -1120,6 +1126,7 @@ async function renderToolkit() {
         if (lr.ok) { lockRep = await lr.json(); TOOLKIT_CACHE.lock = lockRep; }
       } catch {}
     }
+    if (seq !== toolkitRenderSeq) return;
     const checksHTML = (docRep && docRep.checks && docRep.checks.length)
       ? docRep.checks.map(c => {
           const cls = c.status === "pass" ? "sev-ok" : c.status === "warn" ? "sev-medium" : "sev-critical";
@@ -1224,6 +1231,7 @@ async function renderToolkit() {
         try { const r = await fetch("/api/suppressions"); if (r.ok) { supData = await r.json(); TOOLKIT_CACHE.suppressions = supData; } } catch {}
       }
     }
+    if (seq !== toolkitRenderSeq) return;
     if (!attData) {
       const stmt = {
         _type: "https://in-toto.io/Statement/v1",
@@ -1311,6 +1319,7 @@ async function pruneExpiredSuppressionsUI() {
   delete TOOLKIT_CACHE.suppressions;
   delete TOOLKIT_CACHE.attest;
   if (res.report) DATA = res.report;
+  applyDerivedArtifacts(res);
   renderAll();
   showSnackbar(`Pruned ${res.pruned || 0} expired suppression(s)`);
 }
@@ -1327,6 +1336,7 @@ async function removeSuppressionEntry(ruleId, pathVal) {
   delete TOOLKIT_CACHE.suppressions;
   delete TOOLKIT_CACHE.attest;
   if (res.report) DATA = res.report;
+  applyDerivedArtifacts(res);
   renderAll();
   showSnackbar(`Removed suppression ${ruleId}`);
 }
@@ -1500,7 +1510,7 @@ async function submitSuppressFinding(ruleId, filePath) {
     if (!r.ok) { showSnackbar(await r.text()); return; }
     const payload = await r.json();
     if (payload.report) DATA = payload.report;
-    if (payload.compliance) COMPLIANCE_DATA = payload.compliance;
+    applyDerivedArtifacts(payload);
     TOOLKIT_CACHE = {};
     closeDrawer();
     renderAll();
@@ -1590,14 +1600,14 @@ function buildCmdKCatalog() {
       title: LANG === "zh" ? "前往 WASM 浏览器试用沙箱" : "Open WASM Live Playground",
       sub: LANG === "zh" ? "100% 本地 Go WebAssembly 实时审计" : "100% client-side Go WebAssembly auditor",
       kbd: "APP",
-      run: () => window.tricutNavigateWithFx ? window.tricutNavigateWithFx(pgUrl, 1) : (window.location.href = pgUrl)
+      run: () => LIVE_MODE ? window.open(pgUrl, "_blank", "noopener") : (window.tricutNavigateWithFx ? window.tricutNavigateWithFx(pgUrl, 1) : (window.location.href = pgUrl))
     });
     out.push({
       grp: LANG === "zh" ? "TRICUT 套件" : "TRICUT Suite",
       title: LANG === "zh" ? "前往开源 MCP 安全雷达榜" : "Open Live MCP Security Radar",
       sub: LANG === "zh" ? "50 个旗舰开源仓库 (360 万 Star) 态势榜" : "50 flagship open-source repos (3.6M+ stars)",
       kbd: "APP",
-      run: () => window.tricutNavigateWithFx ? window.tricutNavigateWithFx(rdUrl, 2) : (window.location.href = rdUrl)
+      run: () => LIVE_MODE ? window.open(rdUrl, "_blank", "noopener") : (window.tricutNavigateWithFx ? window.tricutNavigateWithFx(rdUrl, 2) : (window.location.href = rdUrl))
     });
   }
 
@@ -1614,7 +1624,7 @@ function buildCmdKCatalog() {
     out.push({ grp: "Actions", title: t.rescan, sub: "Re-audit current target", kbd: "R", run: () => triggerRescan() });
   }
 
-  (DATA.findings || []).slice(0, 12).forEach(f => {
+  (DATA.findings || []).forEach(f => {
     out.push({
       grp: "Findings",
       title: `${f.rule_id} — ${pick(f.title, f.title_zh)}`,
@@ -1624,7 +1634,7 @@ function buildCmdKCatalog() {
     });
   });
 
-  (RULES_CATALOG || []).slice(0, 15).forEach(r => {
+  (RULES_CATALOG || []).forEach(r => {
     out.push({
       grp: "Rules",
       title: `${r.id} — ${pick(r.name, r.name_zh)}`,

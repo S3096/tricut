@@ -21,7 +21,6 @@ concurrency:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   test-and-benchmark:
@@ -81,6 +80,6 @@ jobs:
         run: |
           EXT=""
           if [ "${{ runner.os }}" = "Windows" ]; then EXT=".exe"; fi
-          ./bin/tricut${EXT} scan --repo . --sarif tricut.sarif --fail-on low
+          ./bin/tricut${EXT} scan --repo . --fail-on low
           ./bin/tricut${EXT} scan --repo ./benchmarks/benign-fixtures --fail-on low
           ./bin/tricut${EXT} redteam

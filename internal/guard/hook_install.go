@@ -150,14 +150,19 @@ func InstallNativeHooks(opts NativeHookInstallOptions) ([]NativeHookResult, erro
 		if err != nil {
 			return results, err
 		}
+		if scope == ScopeProject && strings.TrimSpace(opts.TargetFile) == "" {
+			if err := ensurePathWithinDir(opts.RepoDir, target); err != nil {
+				return results, err
+			}
+		}
 		cmdStr := buildHookEvalCommand(bin, client, policy, opts.PolicyFile, opts.AllowedWorkspaces, opts.AuditLog)
 
 		var r NativeHookResult
 		switch client {
 		case HookClientCursor:
-			r, err = installCursorHooks(target, scope, cmdStr, policy, opts.Force, opts.DryRun)
+			r, err = installCursorHooks(target, scope, opts.RepoDir, cmdStr, policy, opts.Force, opts.DryRun)
 		default:
-			r, err = installClaudeCodeHooks(target, scope, cmdStr, opts.Force, opts.DryRun)
+			r, err = installClaudeCodeHooks(target, scope, opts.RepoDir, cmdStr, opts.Force, opts.DryRun)
 		}
 		if err != nil {
 			return results, err
@@ -185,12 +190,17 @@ func UninstallNativeHooks(opts NativeHookInstallOptions) ([]NativeHookResult, er
 		if err != nil {
 			return results, err
 		}
+		if scope == ScopeProject && strings.TrimSpace(opts.TargetFile) == "" {
+			if err := ensurePathWithinDir(opts.RepoDir, target); err != nil {
+				return results, err
+			}
+		}
 		var r NativeHookResult
 		switch client {
 		case HookClientCursor:
-			r, err = uninstallCursorHooks(target, scope, opts.DryRun)
+			r, err = uninstallCursorHooks(target, scope, opts.RepoDir, opts.DryRun)
 		default:
-			r, err = uninstallClaudeCodeHooks(target, scope, opts.DryRun)
+			r, err = uninstallClaudeCodeHooks(target, scope, opts.RepoDir, opts.DryRun)
 		}
 		if err != nil {
 			return results, err
@@ -392,7 +402,7 @@ func RunHookSelfTest(stateDir string) HookSelfTestReport {
 	return report
 }
 
-func installClaudeCodeHooks(target string, scope NativeHookScope, cmdStr string, force, dryRun bool) (NativeHookResult, error) {
+func installClaudeCodeHooks(target string, scope NativeHookScope, repoDir, cmdStr string, force, dryRun bool) (NativeHookResult, error) {
 	events := []string{"PreToolUse", "PostToolUse", "UserPromptSubmit"}
 	res := NativeHookResult{
 		Client:     HookClientClaudeCode,
@@ -408,7 +418,7 @@ func installClaudeCodeHooks(target string, scope NativeHookScope, cmdStr string,
 	}
 
 	existingEvents, _ := extractTricutHookEntries(HookClientClaudeCode, root)
-	if len(existingEvents) == len(events) && !force {
+	if containsAllEvents(existingEvents, events) && !force {
 		res.AlreadySet = true
 		return res, nil
 	}
@@ -422,7 +432,7 @@ func installClaudeCodeHooks(target string, scope NativeHookScope, cmdStr string,
 	for _, ev := range events {
 		list, _ := hooksMap[ev].([]any)
 		// Strip old Tricut-managed entries when upgrading or completing partial installs.
-		cleaned := filterOutTricutClaudeMatchers(list)
+		cleaned, _ := filterOutTricutClaudeMatchers(list)
 		entry := map[string]any{
 			"hooks": []any{
 				map[string]any{
@@ -443,7 +453,7 @@ func installClaudeCodeHooks(target string, scope NativeHookScope, cmdStr string,
 		res.Updated = hadExisting
 		return res, nil
 	}
-	bak, err := writeJSONConfigAtomic(target, root, rawOrig)
+	bak, err := writeJSONConfigAtomic(target, root, rawOrig, scope, repoDir)
 	if err != nil {
 		return res, err
 	}
@@ -453,7 +463,7 @@ func installClaudeCodeHooks(target string, scope NativeHookScope, cmdStr string,
 	return res, nil
 }
 
-func uninstallClaudeCodeHooks(target string, scope NativeHookScope, dryRun bool) (NativeHookResult, error) {
+func uninstallClaudeCodeHooks(target string, scope NativeHookScope, repoDir string, dryRun bool) (NativeHookResult, error) {
 	res := NativeHookResult{
 		Client:     HookClientClaudeCode,
 		Scope:      scope,
@@ -478,8 +488,8 @@ func uninstallClaudeCodeHooks(target string, scope NativeHookScope, dryRun bool)
 		if !ok {
 			continue
 		}
-		filtered := filterOutTricutClaudeMatchers(list)
-		if len(filtered) != len(list) {
+		filtered, removed := filterOutTricutClaudeMatchers(list)
+		if removed {
 			removedEvents = append(removedEvents, ev)
 			if len(filtered) == 0 {
 				delete(hooksMap, ev)
@@ -501,7 +511,7 @@ func uninstallClaudeCodeHooks(target string, scope NativeHookScope, dryRun bool)
 	if dryRun {
 		return res, nil
 	}
-	bak, err := writeJSONConfigAtomic(target, root, rawOrig)
+	bak, err := writeJSONConfigAtomic(target, root, rawOrig, scope, repoDir)
 	if err != nil {
 		return res, err
 	}
@@ -510,7 +520,7 @@ func uninstallClaudeCodeHooks(target string, scope NativeHookScope, dryRun bool)
 	return res, nil
 }
 
-func installCursorHooks(target string, scope NativeHookScope, cmdStr string, policy HookPolicy, force, dryRun bool) (NativeHookResult, error) {
+func installCursorHooks(target string, scope NativeHookScope, repoDir, cmdStr string, policy HookPolicy, force, dryRun bool) (NativeHookResult, error) {
 	events := []string{
 		"beforeShellExecution",
 		"beforeMCPExecution",
@@ -531,7 +541,7 @@ func installCursorHooks(target string, scope NativeHookScope, cmdStr string, pol
 		return res, err
 	}
 	existingEvents, _ := extractTricutHookEntries(HookClientCursor, root)
-	if len(existingEvents) == len(events) && !force {
+	if containsAllEvents(existingEvents, events) && !force {
 		res.AlreadySet = true
 		return res, nil
 	}
@@ -564,7 +574,7 @@ func installCursorHooks(target string, scope NativeHookScope, cmdStr string, pol
 		res.Updated = hadExisting
 		return res, nil
 	}
-	bak, err := writeJSONConfigAtomic(target, root, rawOrig)
+	bak, err := writeJSONConfigAtomic(target, root, rawOrig, scope, repoDir)
 	if err != nil {
 		return res, err
 	}
@@ -574,7 +584,7 @@ func installCursorHooks(target string, scope NativeHookScope, cmdStr string, pol
 	return res, nil
 }
 
-func uninstallCursorHooks(target string, scope NativeHookScope, dryRun bool) (NativeHookResult, error) {
+func uninstallCursorHooks(target string, scope NativeHookScope, repoDir string, dryRun bool) (NativeHookResult, error) {
 	res := NativeHookResult{
 		Client:     HookClientCursor,
 		Scope:      scope,
@@ -618,7 +628,7 @@ func uninstallCursorHooks(target string, scope NativeHookScope, dryRun bool) (Na
 	if dryRun {
 		return res, nil
 	}
-	bak, err := writeJSONConfigAtomic(target, root, rawOrig)
+	bak, err := writeJSONConfigAtomic(target, root, rawOrig, scope, repoDir)
 	if err != nil {
 		return res, err
 	}
@@ -627,13 +637,30 @@ func uninstallCursorHooks(target string, scope NativeHookScope, dryRun bool) (Na
 	return res, nil
 }
 
+func containsAllEvents(existing, required []string) bool {
+	if len(required) == 0 {
+		return true
+	}
+	have := make(map[string]bool, len(existing))
+	for _, e := range existing {
+		have[e] = true
+	}
+	for _, r := range required {
+		if !have[r] {
+			return false
+		}
+	}
+	return true
+}
+
 func isTricutHookCommand(cmd string) bool {
 	low := strings.ToLower(strings.TrimSpace(cmd))
 	return strings.Contains(low, "hook eval") && strings.Contains(low, "tricut")
 }
 
-func filterOutTricutClaudeMatchers(list []any) []any {
+func filterOutTricutClaudeMatchers(list []any) ([]any, bool) {
 	out := make([]any, 0, len(list))
+	removed := false
 	for _, item := range list {
 		m, ok := item.(map[string]any)
 		if !ok {
@@ -643,6 +670,7 @@ func filterOutTricutClaudeMatchers(list []any) []any {
 		subHooks, ok := m["hooks"].([]any)
 		if !ok {
 			if cmd, _ := m["command"].(string); isTricutHookCommand(cmd) {
+				removed = true
 				continue
 			}
 			out = append(out, item)
@@ -653,6 +681,7 @@ func filterOutTricutClaudeMatchers(list []any) []any {
 			hm, ok := h.(map[string]any)
 			if ok {
 				if cmd, _ := hm["command"].(string); isTricutHookCommand(cmd) {
+					removed = true
 					continue
 				}
 			}
@@ -668,7 +697,7 @@ func filterOutTricutClaudeMatchers(list []any) []any {
 		cloned["hooks"] = kept
 		out = append(out, cloned)
 	}
-	return out
+	return out, removed
 }
 
 func filterOutTricutCursorHooks(list []any) []any {
@@ -762,16 +791,115 @@ func readJSONConfigStrict(path string) (map[string]any, []byte, error) {
 	return root, raw, nil
 }
 
-func writeJSONConfigAtomic(path string, root map[string]any, origRaw []byte) (string, error) {
+func writeFileNoFollowAtomic(dst string, data []byte, perm os.FileMode) error {
+	if fi, err := os.Lstat(dst); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("refusing to overwrite symlink %s", dst)
+	}
+	var rnd [4]byte
+	_, _ = rand.Read(rnd[:])
+	tmp := dst + "." + hex.EncodeToString(rnd[:]) + ".tmp"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
+	if err != nil {
+		return err
+	}
+	if _, werr := f.Write(data); werr != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return werr
+	}
+	if cerr := f.Close(); cerr != nil {
+		_ = os.Remove(tmp)
+		return cerr
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+// ensurePathWithinDir prevents symlink-escape writes when modifying files inside a
+// project repository (`--scope project`, `tricut wrap --repo`, `tricut hook install --git`).
+func ensurePathWithinDir(rootDir, targetPath string) error {
+	if strings.TrimSpace(rootDir) == "" {
+		var err error
+		rootDir, err = os.Getwd()
+		if err != nil {
+			return err
+		}
+	}
+	absRoot, err := filepath.Abs(rootDir)
+	if err != nil {
+		return err
+	}
+	realRoot := absRoot
+	if resolved, err := filepath.EvalSymlinks(absRoot); err == nil {
+		realRoot = resolved
+	}
+	absTarget, err := filepath.Abs(targetPath)
+	if err != nil {
+		return err
+	}
+	// Reject if target itself is a symlink (even a dangling symlink pointing outside the repo).
+	if fi, err := os.Lstat(absTarget); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("refusing to write through repository symlink %s", targetPath)
+	}
+	// Resolve deepest existing ancestor to catch symlinked parent directories (e.g. .claude -> /etc).
+	cur := absTarget
+	for {
+		if _, err := os.Lstat(cur); err == nil {
+			realCur, err := filepath.EvalSymlinks(cur)
+			if err != nil {
+				return fmt.Errorf("refusing unsafe symlink path %s: %w", targetPath, err)
+			}
+			rel, err := filepath.Rel(realRoot, realCur)
+			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+				return fmt.Errorf("refusing to write outside repository root %s (resolved %s)", realRoot, realCur)
+			}
+			break
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		cur = parent
+	}
+	return nil
+}
+
+func writeJSONConfigAtomic(path string, root map[string]any, origRaw []byte, scope NativeHookScope, repoDir string) (string, error) {
+	if scope == ScopeProject && strings.TrimSpace(repoDir) != "" {
+		if err := ensurePathWithinDir(repoDir, path); err != nil {
+			return "", err
+		}
+	}
 	if dir := filepath.Dir(path); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return "", err
 		}
 	}
+	writeTarget := path
+	// In user scope, preserve legitimate dotfiles symlinks (e.g. ~/.claude/settings.json -> ~/dotfiles/...)
+	// by writing atomically to the resolved target instead of replacing the symlink itself.
+	if scope == ScopeUser {
+		if fi, err := os.Lstat(path); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+			resolved, rerr := filepath.EvalSymlinks(path)
+			if rerr != nil {
+				return "", fmt.Errorf("refusing dangling symlink %s: %w", path, rerr)
+			}
+			writeTarget = resolved
+		}
+	}
+
 	backupFile := ""
 	if len(origRaw) > 0 {
-		backupFile = path + ".tricut.bak"
-		if err := os.WriteFile(backupFile, origRaw, 0o600); err != nil {
+		backupFile = writeTarget + ".tricut.bak"
+		if scope == ScopeProject && strings.TrimSpace(repoDir) != "" {
+			if err := ensurePathWithinDir(repoDir, backupFile); err != nil {
+				return "", fmt.Errorf("unsafe backup target %s: %w", backupFile, err)
+			}
+		}
+		if err := writeFileNoFollowAtomic(backupFile, origRaw, 0o600); err != nil {
 			return "", fmt.Errorf("write backup %s: %w", backupFile, err)
 		}
 	}
@@ -781,14 +909,7 @@ func writeJSONConfigAtomic(path string, root map[string]any, origRaw []byte) (st
 	}
 	out = append(out, '\n')
 
-	var rnd [4]byte
-	_, _ = rand.Read(rnd[:])
-	tmp := path + "." + hex.EncodeToString(rnd[:]) + ".tmp"
-	if err := os.WriteFile(tmp, out, 0o600); err != nil {
-		return backupFile, err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+	if err := writeFileNoFollowAtomic(writeTarget, out, 0o600); err != nil {
 		return backupFile, err
 	}
 	return backupFile, nil
@@ -846,12 +967,20 @@ func resolveHookBinary(explicit string) string {
 	if s := strings.TrimSpace(explicit); s != "" {
 		return s
 	}
-	if _, err := exec.LookPath("tricut"); err == nil {
-		return "tricut"
+	// Resolve an absolute path so GUI-launched IDEs (e.g. macOS Cursor from Dock/Finder)
+	// that do not inherit interactive shell $PATH never fail with exit 127 under failClosed.
+	if found, err := exec.LookPath("tricut"); err == nil && found != "" {
+		if abs, aerr := filepath.Abs(found); aerr == nil {
+			return abs
+		}
+		return found
 	}
 	if exe, err := os.Executable(); err == nil && exe != "" {
 		low := strings.ToLower(exe)
 		if !strings.Contains(low, "go-build") && !strings.HasSuffix(low, ".test") && !strings.HasSuffix(low, ".test.exe") {
+			if abs, aerr := filepath.Abs(exe); aerr == nil {
+				return abs
+			}
 			return exe
 		}
 	}
@@ -884,12 +1013,49 @@ func shellQuoteHookArg(s string) string {
 	if s == "" {
 		return `""`
 	}
-	needsQuote := strings.ContainsAny(s, " \t\n\"'$`\\;&|<>()*?[]{}!#~")
+	needsQuote := strings.ContainsAny(s, " \t\r\n\"'$`\\;&|<>()*?[]{}!#~%^")
 	if !needsQuote {
 		return s
 	}
 	if runtime.GOOS == "windows" {
-		return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
+		// Sanitize control chars and safely escape double quotes, percent expansion, and
+		// trailing backslashes so cmd.exe & CommandLineToArgvW cannot be corrupted or injected.
+		clean := strings.NewReplacer("\r", "", "\n", "").Replace(s)
+		var b strings.Builder
+		b.WriteByte('"')
+		bs := 0
+		for i := 0; i < len(clean); i++ {
+			c := clean[i]
+			switch c {
+			case '\\':
+				bs++
+			case '"':
+				// Double any preceding backslashes and emit "" (escaped in cmd.exe + argv).
+				for k := 0; k < bs*2; k++ {
+					b.WriteByte('\\')
+				}
+				bs = 0
+				b.WriteString(`\"`)
+			case '%':
+				for k := 0; k < bs; k++ {
+					b.WriteByte('\\')
+				}
+				bs = 0
+				b.WriteString("%%")
+			default:
+				for k := 0; k < bs; k++ {
+					b.WriteByte('\\')
+				}
+				bs = 0
+				b.WriteByte(c)
+			}
+		}
+		// Double trailing backslashes so they don't escape the closing quote.
+		for k := 0; k < bs*2; k++ {
+			b.WriteByte('\\')
+		}
+		b.WriteByte('"')
+		return b.String()
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
@@ -909,28 +1075,66 @@ func checkHookCommandBinary(cmd string) bool {
 	if trimmed == "" {
 		return false
 	}
-	var bin string
-	if strings.HasPrefix(trimmed, "'") {
-		if end := strings.Index(trimmed[1:], "'"); end >= 0 {
-			bin = trimmed[1 : end+1]
-		}
-	} else if strings.HasPrefix(trimmed, `"`) {
-		if end := strings.Index(trimmed[1:], `"`); end >= 0 {
-			bin = trimmed[1 : end+1]
-		}
-	} else {
-		fields := strings.Fields(trimmed)
-		if len(fields) > 0 {
-			bin = fields[0]
-		}
-	}
+	bin := extractFirstShellToken(trimmed)
 	if bin == "" {
 		return false
 	}
 	if filepath.IsAbs(bin) {
 		info, err := os.Stat(bin)
-		return err == nil && !info.IsDir()
+		if err != nil || info.IsDir() {
+			return false
+		}
+		if runtime.GOOS != "windows" && info.Mode()&0o111 == 0 {
+			return false
+		}
+		return true
 	}
 	_, err := exec.LookPath(bin)
 	return err == nil
+}
+
+// extractFirstShellToken unquotes the leading executable token, handling POSIX
+// single-quoted escape sequences ('foo'\''bar') as well as double-quoted Windows paths.
+func extractFirstShellToken(s string) string {
+	var b strings.Builder
+	inSingle := false
+	inDouble := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case inSingle:
+			if c == '\'' {
+				inSingle = false
+			} else {
+				b.WriteByte(c)
+			}
+		case inDouble:
+			if c == '\\' && i+1 < len(s) && (s[i+1] == '"' || s[i+1] == '\\') {
+				i++
+				b.WriteByte(s[i])
+			} else if c == '"' {
+				inDouble = false
+			} else {
+				b.WriteByte(c)
+			}
+		default:
+			if c == ' ' || c == '\t' || c == '\r' || c == '\n' {
+				if b.Len() > 0 {
+					return b.String()
+				}
+				continue
+			}
+			if c == '\'' {
+				inSingle = true
+			} else if c == '"' {
+				inDouble = true
+			} else if c == '\\' && i+1 < len(s) {
+				i++
+				b.WriteByte(s[i])
+			} else {
+				b.WriteByte(c)
+			}
+		}
+	}
+	return b.String()
 }

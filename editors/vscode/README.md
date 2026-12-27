@@ -10,8 +10,8 @@ Lightweight, zero-runtime-dependency IDE integration powered by your local `tric
 - **Inline Diagnostics on Save** — Highlights OWASP Agentic Top 10 (`ASI01–ASI10`), 2025–2026 CVEs, DeepSeek Harness / WorkBuddy / Claude Code / Cursor / OpenClaw misconfigurations, Unicode steganography, and MCP drift directly inside `.mcp.json`, `cordis.patch.yml`, `SKILL.md`, and `docker-compose.yml`.
 - **Activity Bar TreeView Sidebar** — Custom Tricut vector icon in the Activity Bar with live posture summary, grouped findings by severity, and click-to-jump navigation to the exact file and line.
 - **Inline CodeLens Action Strip** — Renders inline `Tricut: Critical/High — Preview Fix | Attack Graph` actions directly above flagged MCP servers, skills, and workflow definitions.
-- **One-Click Quick Fixes (`Lightbulb`)** — Preview rollback-safe Min-Cut Unified Diff fixes (`tricut fix`) or jump straight into the Google M3 Interactive Attack Graph (`tricut ui`).
-- **In-Memory Red-Team Arena** — Run `Tricut: Run 17-Scenario In-Memory Red-Team Arena` directly from the Command Palette.
+- **One-Click Quick Fixes (`Lightbulb`)** — Preview rollback-safe Min-Cut Unified Diff fixes (`tricut fix`) or jump straight into the Google M3 Interactive Attack Graph (`tricut up`).
+- **In-Memory Red-Team Arena** — Run `Tricut: Run 80-Scenario In-Memory Red-Team Arena` directly from the Command Palette.
 
 ## Local Build & Development
 

@@ -70,11 +70,15 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!filePath) {
         return;
       }
-      const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(filePath));
-      const editor = await vscode.window.showTextDocument(doc);
-      const pos = new vscode.Position(Math.max(0, (lineNum || 1) - 1), 0);
-      editor.selection = new vscode.Selection(pos, pos);
-      editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
+      try {
+        const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(filePath));
+        const editor = await vscode.window.showTextDocument(doc);
+        const pos = new vscode.Position(Math.max(0, (lineNum || 1) - 1), 0);
+        editor.selection = new vscode.Selection(pos, pos);
+        editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
+      } catch (err) {
+        void vscode.window.showWarningMessage(`Tricut could not open "${filePath}": ${String(err)}`);
+      }
     }),
     vscode.languages.registerCodeActionsProvider(
       [{ scheme: 'file' }],
@@ -110,13 +114,17 @@ function getPrimaryWorkspacePath(): string | undefined {
   return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 }
 
-function execTricut(binary: string, args: string[], cwd: string): Promise<{ stdout: string; stderr: string; code: number }> {
+function execTricut(
+  binary: string,
+  args: string[],
+  cwd: string
+): Promise<{ stdout: string; stderr: string; code: number; errnoCode?: string }> {
   return new Promise((resolve) => {
     cp.execFile(binary, args, { cwd, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
-      const exitCode = err && typeof (err as NodeJS.ErrnoException & { code?: number }).code === 'number'
-        ? ((err as NodeJS.ErrnoException & { code?: number }).code ?? 1)
-        : err ? 1 : 0;
-      resolve({ stdout: stdout ?? '', stderr: stderr ?? '', code: exitCode });
+      const rawCode = err ? (err as NodeJS.ErrnoException & { code?: number | string }).code : undefined;
+      const errnoCode = typeof rawCode === 'string' ? rawCode : undefined;
+      const exitCode = typeof rawCode === 'number' ? rawCode : err ? 1 : 0;
+      resolve({ stdout: stdout ?? '', stderr: stderr ?? '', code: exitCode, errnoCode });
     });
   });
 }
@@ -131,12 +139,22 @@ async function scanActiveWorkspace(notifyUser: boolean): Promise<void> {
 
   const res = await execTricut(binary, ['scan', '--repo', rootPath, '--format', 'json', '--lang', lang], rootPath);
   if (!res.stdout.trim()) {
-    statusBarItem.text = '$(warning) Tricut CLI Missing';
-    statusBarItem.tooltip = `Install tricut or set tricut.binaryPath (${res.stderr.trim() || 'binary not found'})`;
-    if (notifyUser) {
-      void vscode.window.showWarningMessage(
-        `Tricut binary "${binary}" not found. Set "tricut.binaryPath" in settings or install tricut.`
-      );
+    if (res.errnoCode === 'ENOENT') {
+      statusBarItem.text = '$(warning) Tricut CLI Missing';
+      statusBarItem.tooltip = `Install tricut or set tricut.binaryPath (${res.stderr.trim() || 'binary not found'})`;
+      if (notifyUser) {
+        void vscode.window.showWarningMessage(
+          `Tricut binary "${binary}" not found. Set "tricut.binaryPath" in settings or install tricut.`
+        );
+      }
+    } else {
+      const errDetail = res.stderr.trim() || `exit code ${res.code}`;
+      outputChannel.appendLine(`[tricut] Scan failed (${res.errnoCode ?? res.code}): ${errDetail}`);
+      statusBarItem.text = '$(error) Tricut Scan Failed';
+      statusBarItem.tooltip = `Tricut scan failed: ${errDetail}`;
+      if (notifyUser) {
+        void vscode.window.showErrorMessage(`Tricut scan failed: ${errDetail}`);
+      }
     }
     return;
   }
@@ -344,7 +362,7 @@ async function openLiveTopMonitor(): Promise<void> {
     name: 'Tricut Top Monitor',
     cwd: rootPath,
     shellPath: binary,
-    shellArgs: ['top', '--url', `http://127.0.0.1:${safePort}`, '--lang', lang],
+    shellArgs: ['top', '--hub', '--url', `http://127.0.0.1:${safePort}`, '--lang', lang],
   });
   term.show(true);
 }

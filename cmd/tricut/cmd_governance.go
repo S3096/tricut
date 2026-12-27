@@ -170,8 +170,8 @@ func newComplianceCmd() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&hostMode, "host", false, "Include local workstation AI agent configs")
 	cmd.Flags().StringSliceVar(&repoDirs, "repo", nil, "Repository directory path(s) to evaluate")
-	cmd.Flags().StringVar(&framework, "framework", "all", "Framework filter: all | nist-ai-rmf | iso-42001 | eu-ai-act | soc2-ai | cn-mlps-tc260 | owasp-asi")
-	cmd.Flags().BoolVar(&executive, "executive", false, "Render concise CISO / Executive Board Markdown brief (combines ROI, Choke Points & 6 frameworks)")
+	cmd.Flags().StringVar(&framework, "framework", "all", "Framework filter: all | nist-ai-rmf | iso-42001 | eu-ai-act | soc2-ai | cn-mlps-tc260 | owasp-asi | mitre-atlas")
+	cmd.Flags().BoolVar(&executive, "executive", false, "Render concise CISO / Executive Board Markdown brief (combines ROI, Choke Points & 7 frameworks)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Emit compliance report as JSON")
 	cmd.Flags().StringVarP(&mdOut, "markdown", "o", "", "Write audit-ready Markdown compliance report to path")
 	return cmd

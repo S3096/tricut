@@ -119,12 +119,17 @@ func transformMCPConfigs(opts WrapOptions, unwrap bool) (WrapResult, error) {
 			Applied:        !opts.DryRun,
 		}
 		if !opts.DryRun {
+			if !opts.HostMode && strings.TrimSpace(opts.RepoDir) != "" {
+				if err := ensurePathWithinDir(opts.RepoDir, p); err != nil {
+					return res, fmt.Errorf("unsafe config target %s: %w", p, err)
+				}
+			}
 			formatted, err := json.MarshalIndent(root, "", "  ")
 			if err != nil {
 				return res, err
 			}
 			formatted = append(formatted, '\n')
-			if err := os.WriteFile(p, formatted, 0o600); err != nil {
+			if err := writeFileNoFollowAtomic(p, formatted, 0o600); err != nil {
 				return res, fmt.Errorf("write %s: %w", p, err)
 			}
 		}

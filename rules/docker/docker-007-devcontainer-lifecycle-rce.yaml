@@ -16,7 +16,7 @@ info:
     包含远程下载并管道执行脚本（curl|sh / wget|bash）或 Base64 混淆命令，存在仓库打开即触发的零点击 RCE 风险。
 target:
   asset_kinds: [container]
-  path_globs: ["**/devcontainer.json", "**/.devcontainer.json"]
+  file_globs: ["**/devcontainer.json", "**/.devcontainer.json"]
 match:
   condition: or
   clauses:

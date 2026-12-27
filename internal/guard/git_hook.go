@@ -25,12 +25,21 @@ func InstallGitPreCommitHook(repoDir, failOn string, dryRun bool) (GitHookInstal
 	if strings.TrimSpace(failOn) == "" {
 		failOn = "high"
 	}
+	failOn = strings.ToLower(strings.TrimSpace(failOn))
+	switch failOn {
+	case "critical", "high", "medium", "low":
+	default:
+		return GitHookInstallResult{}, fmt.Errorf("invalid --fail-on severity %q (must be critical, high, medium, or low)", failOn)
+	}
 	gitDir := filepath.Join(repoDir, ".git")
 	if st, err := os.Stat(gitDir); err != nil || !st.IsDir() {
 		return GitHookInstallResult{}, fmt.Errorf("%s is not a git repository (missing .git directory)", repoDir)
 	}
 	hooksDir := filepath.Join(gitDir, "hooks")
 	hookPath := filepath.Join(hooksDir, "pre-commit")
+	if err := ensurePathWithinDir(repoDir, hookPath); err != nil {
+		return GitHookInstallResult{}, err
+	}
 	cmdLine := fmt.Sprintf("tricut scan --repo . --fail-on %s --no-color", failOn)
 
 	existing, err := os.ReadFile(hookPath)
@@ -51,7 +60,7 @@ func InstallGitPreCommitHook(repoDir, failOn string, dryRun bool) (GitHookInstal
 	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
 		return GitHookInstallResult{}, err
 	}
-	if err := os.WriteFile(hookPath, []byte(next), 0o755); err != nil {
+	if err := writeFileNoFollowAtomic(hookPath, []byte(next), 0o755); err != nil {
 		return GitHookInstallResult{}, err
 	}
 	return GitHookInstallResult{HookPath: hookPath, Command: cmdLine}, nil

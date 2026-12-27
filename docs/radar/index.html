@@ -2455,7 +2455,7 @@ function esc(s) {
 function fmtNum(n) { return Number(n || 0).toLocaleString("en-US"); }
 function catLabel(c) { return LANG === "zh" ? (CAT_ZH[c] || c) : c; }
 function scoreColor(s) {
-  return s >= 90 ? "var(--ok)" : s >= 80 ? "var(--info)" : s >= 70 ? "var(--warn)" : s >= 45 ? "var(--orange)" : "var(--danger)";
+  return s >= 90 ? "var(--ok)" : s >= 80 ? "var(--info)" : s >= 65 ? "var(--warn)" : s >= 45 ? "var(--orange)" : "var(--danger)";
 }
 function gradeColor(g) {
   return ({ A: "var(--ok)", B: "var(--info)", C: "var(--warn)", D: "var(--orange)", F: "var(--danger)" }[g]) || "var(--danger)";
@@ -2482,7 +2482,7 @@ function getSummary() {
 }
 
 function isRuleToken(txt) {
-  return /^(?:(?:TRICUT-)?(?:MCP|CICD|SKILL|DOCKER|DEVCON|OAUTH|TRANS|RAG|GUARD|BROWSER|HARDEN|TAINT|EXT|K8S|PERM|WF|AGENT|SEC)-\d{3}(?:\/\d{3})*|CVE-\d{4}-\d{4,7})$/.test(txt);
+  return /^(?:TRICUT-[A-Z0-9]+-\d{3}(?:\/\d{3})*|(?:MCP|CICD|SKILL|DOCKER|DEVCON|OAUTH|TRANS|RAG|GUARD|BROWSER|HARDEN|TAINT|EXT|K8S|PERM|WF|AGENT|SEC|DEOBF|MEM|SUPPLY|DRIFT|XSS|SQUAT|RT|UNI|SCRIPT|SCHEMA)-\d{3}(?:\/\d{3})*|CVE-\d{4}-\d{4,7})$/.test(txt);
 }
 
 function expandRuleToken(txt) {
@@ -2752,8 +2752,8 @@ function renderBento() {
   const grades = [
     ["A", "90–100", "var(--ok)"],
     ["B", "80–89", "var(--info)"],
-    ["C", "70–79", "var(--warn)"],
-    ["D", "45–69", "var(--orange)"],
+    ["C", "65–79", "var(--warn)"],
+    ["D", "45–64", "var(--orange)"],
     ["F", "<45", "var(--danger)"]
   ];
   const gc = s.grade_counts || {};

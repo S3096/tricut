@@ -15,7 +15,7 @@ info:
 target:
   adapters: [nextgen-agents]
   asset_kinds: [config]
-  path_globs: ["**/goose/config.yaml"]
+  file_globs: ["**/goose/config.yaml"]
 match:
   condition: or
   clauses:

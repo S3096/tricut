@@ -39,7 +39,9 @@ func (a GenericAgentAdapter) Discover(ctx Context) ([]model.Asset, error) {
 
 		hostConfigs := []string{
 			filepath.Join(ctx.HomeDir, ".codex", "config.toml"),
+			filepath.Join(ctx.HomeDir, ".config", "codex", "config.toml"),
 			filepath.Join(ctx.HomeDir, ".gemini", "settings.json"),
+			filepath.Join(ctx.HomeDir, ".config", "gemini", "settings.json"),
 			filepath.Join(ctx.HomeDir, ".gemini", "antigravity", "mcp_config.json"),
 		}
 		for _, p := range hostConfigs {
@@ -47,7 +49,7 @@ func (a GenericAgentAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				ensureHost()
 				assets = append(assets, model.Asset{
 					ID:         SafeID("cfg", "agents", "host", filepath.Base(filepath.Dir(p)), filepath.Base(p)),
-					Kind:       model.AssetRuleFile,
+					Kind:       model.AssetConfig,
 					Adapter:    a.Name(),
 					Name:       filepath.Join(filepath.Base(filepath.Dir(p)), filepath.Base(p)),
 					Path:       p,
@@ -125,6 +127,28 @@ func (a GenericAgentAdapter) Discover(ctx Context) ([]model.Asset, error) {
 						RawHash:      hash,
 						Content:      content,
 					})
+				}
+			case rel == ".codex/config.toml" || strings.HasSuffix(rel, "/.codex/config.toml") ||
+				rel == "codex/config.toml" || strings.HasSuffix(rel, "/codex/config.toml") ||
+				rel == ".gemini/settings.json" || strings.HasSuffix(rel, "/.gemini/settings.json") ||
+				rel == "gemini/settings.json" || strings.HasSuffix(rel, "/gemini/settings.json"):
+				if content, hash, ok := ReadTextFile(path); ok {
+					ensureRepo()
+					assets = append(assets, model.Asset{
+						ID:         SafeID("cfg", "agents", "repo", rel),
+						Kind:       model.AssetConfig,
+						Adapter:    a.Name(),
+						Name:       rel,
+						Path:       path,
+						Scope:      "repo",
+						ParentID:   agentID,
+						TrustLevel: model.TrustProject,
+						RawHash:    hash,
+						Content:    content,
+					})
+					if strings.HasSuffix(base, ".json") {
+						AddMCPAssetsFromConfig(&assets, a.Name(), "repo", agentID, path, content)
+					}
 				}
 			case rel == ".well-known/agent.json" || strings.HasSuffix(rel, "/.well-known/agent.json") ||
 				rel == ".well-known/agents.json" || strings.HasSuffix(rel, "/.well-known/agents.json") ||

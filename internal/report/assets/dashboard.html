@@ -1959,7 +1959,7 @@
     </div>
 
     <div class="appbar-actions">
-      {{if .DemoMode}}
+      {{if and .DemoMode (not .LiveMode)}}
       <nav class="suite-switcher" aria-label="TRICUT Suite">
         <a class="suite-pill active" href="./" aria-current="page" data-route-idx="0">
           <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 2L4 5.5v6.1C4 16.5 7.4 20.1 12 21.5c4.6-1.4 8-5 8-9.9V5.5L12 2z"/></svg>
@@ -2525,7 +2525,7 @@
   </section>
   {{end}}
 
-  <!-- TAB 5: Interactive 17-Scenario Red-Team Attack Arena -->
+  <!-- TAB 5: Interactive 80-Scenario Red-Team Attack Arena -->
   <section class="tab-panel" id="panel-redteam">
     <div class="prism-card" style="margin-bottom:18px;">
       <div class="prism-card-inner aurora-spot">
@@ -2798,10 +2798,18 @@ let DATA = {{.DataJSON}};
 const OWASP = {{.OWASPJSON}};
 let MERMAID_SRC = {{.MermaidJSON}};
 const RULES_CATALOG = {{.RulesJSON}};
-const BADGE_SVG_EN = {{.BadgeENJSON}};
-const BADGE_SVG_ZH = {{.BadgeZHJSON}};
+let BADGE_SVG_EN = {{.BadgeENJSON}};
+let BADGE_SVG_ZH = {{.BadgeZHJSON}};
 let HISTORY_DATA = {{.HistoryJSON}};
 let COMPLIANCE_DATA = {{.ComplianceJSON}};
+
+function applyDerivedArtifacts(payload) {
+  if (!payload || typeof payload !== "object") return;
+  if (payload.compliance) COMPLIANCE_DATA = payload.compliance;
+  if (typeof payload.mermaid === "string") MERMAID_SRC = payload.mermaid;
+  if (typeof payload.badge_en === "string") BADGE_SVG_EN = payload.badge_en;
+  if (typeof payload.badge_zh === "string") BADGE_SVG_ZH = payload.badge_zh;
+}
 let HUB_DATA = {{.HubJSON}};
 let REDTEAM_DATA = {{.RedTeamJSON}};
 let TARGET_INFO = {{.TargetInfoJSON}};
@@ -3821,6 +3829,7 @@ function switchTab(id) {
 }
 
 function suiteRouteHref(sub) {
+  if (LIVE_MODE) return "https://s3096.github.io/tricut/" + sub;
   const p = (window.location && window.location.pathname) || "/";
   return (/\/demo(\/index\.html|\/)?$/i.test(p) ? "../" : "./") + sub;
 }
@@ -4040,7 +4049,7 @@ function renderHeroAndKPIs() {
   const totalF = DATA.summary.total_findings || 0;
   const autoFixCount = (DATA.findings || []).filter(f => f.autofix_id).length;
   const actionsCount = ((DATA.min_cut_plan && DATA.min_cut_plan.actions) || []).length;
-  const ecoCount = Object.keys(DATA.summary.by_adapter || {}).length || 1;
+  const ecoCount = new Set((DATA.assets || []).map(a => a.adapter).filter(Boolean)).size || Object.keys((DATA.summary && DATA.summary.by_adapter) || {}).length || 0;
   const pct = n => totalF ? Math.max(5, Math.round((n / totalF) * 100)) : 0;
 
   document.getElementById("kpi-grid").innerHTML = `
@@ -4292,7 +4301,8 @@ function runDemoGuideStep(step) {
   } else if (step === 5) {
     markDemoGuideDone(5);
     const pgUrl = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/") : "./playground/";
-    if (typeof window.tricutNavigateWithFx === "function") window.tricutNavigateWithFx(pgUrl, 1);
+    if (LIVE_MODE) window.open(pgUrl, "_blank", "noopener");
+    else if (typeof window.tricutNavigateWithFx === "function") window.tricutNavigateWithFx(pgUrl, 1);
     else window.location.href = pgUrl;
   }
 }
@@ -5164,17 +5174,32 @@ function renderRiskHeatmap() {
   const t = T();
   const all = DATA.findings || [];
   if (!all.length) {
+    const triCount = (DATA.trifecta_paths || []).length;
+    const score = typeof DATA.score === "number" ? DATA.score : 100;
+    const grade = DATA.grade || "A";
+    const isClean = triCount === 0 && score >= 90;
+    const badgeCls = isClean ? "sev-ok" : (score >= 65 ? "sev-medium" : "sev-high");
+    const headline = isClean
+      ? t.cleanTitle
+      : (LANG === "zh"
+        ? `单文件 0 告警，但检测到 ${triCount} 条跨工具致命三连攻击链`
+        : `0 Single-File Findings — ${triCount} Compositional Lethal Trifecta Chain(s) Active`);
+    const subline = isClean
+      ? t.cleanSub
+      : (LANG === "zh"
+        ? "每个文件单独静态扫描均为 0 CVE，但跨工具组合后形成了完整外泄路径，请在攻击图与最小割面板中阻断。"
+        : "Each file passed single-file static rules individually, yet cross-tool composition forms active exfiltration chains. Sever them in the Attack Graph & Min-Cut tab.");
     wrap.innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
-        <span class="chip sev-ok">100/100 · Grade A</span>
-        <strong>${esc(t.cleanTitle)}</strong>
+        <span class="chip ${badgeCls}">${esc(String(score))}/100 · Grade ${esc(grade)}</span>
+        <strong>${esc(headline)}</strong>
       </div>
-      <div class="brand-sub">${esc(t.cleanSub)}</div>
+      <div class="brand-sub">${esc(subline)}</div>
       <div class="clean-hero-grid">
-        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');selectToolkitTab('probe');}else{switchTab('assets');}">
+        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('toolkit');selectToolkitTab('probe');}else{switchTab('${triCount > 0 ? "graph" : "assets"}');}">
           <strong style="font-size:13px;">${esc(t.cleanActProbe)}</strong>
           <span class="brand-sub" style="font-size:11.5px;">${esc(t.cleanActProbeDesc)}</span>
         </button>
-        <button class="clean-action-card" onclick="if(LIVE_MODE){switchTab('redteam');}else{switchTab('owasp');}">
+        <button class="clean-action-card" onclick="switchTab('redteam')">
           <strong style="font-size:13px;">${esc(t.cleanActRedteam)}</strong>
           <span class="brand-sub" style="font-size:11.5px;">${esc(t.cleanActRedteamDesc)}</span>
         </button>
@@ -6093,14 +6118,17 @@ async function applyLiveFix() {
     const payload = await resp.json();
     if (payload.report) {
       DATA = payload.report;
-      if (payload.compliance) COMPLIANCE_DATA = payload.compliance;
+      applyDerivedArtifacts(payload);
       TOOLKIT_CACHE = {};
       simChecked.clear();
       selectedPathIdx = -1;
       renderAll();
     }
     const snapID = payload.fix && payload.fix.snapshot_id;
-    showSnackbar(t.fixApplied(snapID || "-"), snapID ? t.fixUndo : "", snapID ? () => restoreLiveSnapshot(snapID) : null);
+    const msg = payload.rescan_error
+      ? `${t.fixApplied(snapID || "-")} (rescan warning: ${payload.rescan_error})`
+      : t.fixApplied(snapID || "-");
+    showSnackbar(msg, snapID ? t.fixUndo : "", snapID ? () => restoreLiveSnapshot(snapID) : null);
   } finally { pulseProgress(450); }
 }
 
@@ -6117,13 +6145,13 @@ async function restoreLiveSnapshot(snapID) {
     const payload = await resp.json();
     if (payload.report) {
       DATA = payload.report;
-      if (payload.compliance) COMPLIANCE_DATA = payload.compliance;
+      applyDerivedArtifacts(payload);
       TOOLKIT_CACHE = {};
       simChecked.clear();
       selectedPathIdx = -1;
       renderAll();
     }
-    showSnackbar(t.fixRestored);
+    showSnackbar(payload.rescan_error ? `${t.fixRestored} (rescan warning: ${payload.rescan_error})` : t.fixRestored);
   } finally { pulseProgress(400); }
 }
 
@@ -6138,7 +6166,10 @@ async function triggerRescan() {
     if (resp.ok) {
       DATA = await resp.json();
       TOOLKIT_CACHE = {};
-      fetch("/api/compliance").then(r => r.ok ? r.json() : null).then(c => { if (c) { COMPLIANCE_DATA = c; renderComplianceMatrix(); } }).catch(() => {});
+      fetch("/api/report/artifacts")
+        .then(r => r.ok ? r.json() : null)
+        .then(art => { if (art) { applyDerivedArtifacts(art); renderComplianceMatrix(); } })
+        .catch(() => {});
       simChecked.clear();
       selectedPathIdx = -1;
       renderAll();
@@ -6595,7 +6626,7 @@ async function switchTargetLive(mode, path) {
     }
     const payload = await resp.json();
     if (payload.report) DATA = payload.report;
-    if (payload.compliance) COMPLIANCE_DATA = payload.compliance;
+    applyDerivedArtifacts(payload);
     if (payload.target_info) TARGET_INFO = payload.target_info;
     HISTORY_DATA = [];
     TOOLKIT_CACHE = {};
@@ -7515,7 +7546,10 @@ function downloadTextArtifact(filename, content, mime) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 
+let toolkitRenderSeq = 0;
+
 async function renderToolkit() {
+  const seq = ++toolkitRenderSeq;
   const t = T();
   const body = document.getElementById("tk-body");
   const acts = document.getElementById("tk-actions");
@@ -7529,6 +7563,7 @@ async function renderToolkit() {
         if (r.ok) { bomText = await r.text(); TOOLKIT_CACHE.bom = bomText; }
       } catch {}
     }
+    if (seq !== toolkitRenderSeq) return;
     let parsed = {};
     try { parsed = JSON.parse(bomText || "{}"); } catch {}
     const compCnt = (parsed.components || []).length;
@@ -7559,6 +7594,7 @@ async function renderToolkit() {
         if (r.ok) { polData = await r.json(); TOOLKIT_CACHE.policy = polData; }
       } catch {}
     }
+    if (seq !== toolkitRenderSeq) return;
     const pol = (polData && polData.policy) || {};
     const yml = (polData && polData.yaml) || "";
     const stats = pol.audit_stats || null;
@@ -7624,6 +7660,7 @@ async function renderToolkit() {
         if (r.ok) { prof = await r.json(); TOOLKIT_CACHE.sandbox = prof; }
       } catch {}
     }
+    if (seq !== toolkitRenderSeq) return;
     prof = prof || {};
     acts.innerHTML = `
       <button class="m3-btn m3-btn-tonal" style="height:32px;padding:0 12px;font-size:12px;" onclick="copyTextCmd((TOOLKIT_CACHE.sandbox && TOOLKIT_CACHE.sandbox.content) || (TOOLKIT_INIT && TOOLKIT_INIT.sandboxes && TOOLKIT_INIT.sandboxes[activeSandboxTarget] && TOOLKIT_INIT.sandboxes[activeSandboxTarget].content) || '')">${esc(t.tkCopy)}</button>
@@ -7662,6 +7699,7 @@ async function renderToolkit() {
         if (lr.ok) { lockRep = await lr.json(); TOOLKIT_CACHE.lock = lockRep; }
       } catch {}
     }
+    if (seq !== toolkitRenderSeq) return;
     const checksHTML = (docRep && docRep.checks && docRep.checks.length)
       ? docRep.checks.map(c => {
           const cls = c.status === "pass" ? "sev-ok" : c.status === "warn" ? "sev-medium" : "sev-critical";
@@ -7766,6 +7804,7 @@ async function renderToolkit() {
         try { const r = await fetch("/api/suppressions"); if (r.ok) { supData = await r.json(); TOOLKIT_CACHE.suppressions = supData; } } catch {}
       }
     }
+    if (seq !== toolkitRenderSeq) return;
     if (!attData) {
       const stmt = {
         _type: "https://in-toto.io/Statement/v1",
@@ -7853,6 +7892,7 @@ async function pruneExpiredSuppressionsUI() {
   delete TOOLKIT_CACHE.suppressions;
   delete TOOLKIT_CACHE.attest;
   if (res.report) DATA = res.report;
+  applyDerivedArtifacts(res);
   renderAll();
   showSnackbar(`Pruned ${res.pruned || 0} expired suppression(s)`);
 }
@@ -7869,6 +7909,7 @@ async function removeSuppressionEntry(ruleId, pathVal) {
   delete TOOLKIT_CACHE.suppressions;
   delete TOOLKIT_CACHE.attest;
   if (res.report) DATA = res.report;
+  applyDerivedArtifacts(res);
   renderAll();
   showSnackbar(`Removed suppression ${ruleId}`);
 }
@@ -8042,7 +8083,7 @@ async function submitSuppressFinding(ruleId, filePath) {
     if (!r.ok) { showSnackbar(await r.text()); return; }
     const payload = await r.json();
     if (payload.report) DATA = payload.report;
-    if (payload.compliance) COMPLIANCE_DATA = payload.compliance;
+    applyDerivedArtifacts(payload);
     TOOLKIT_CACHE = {};
     closeDrawer();
     renderAll();
@@ -8132,14 +8173,14 @@ function buildCmdKCatalog() {
       title: LANG === "zh" ? "前往 WASM 浏览器试用沙箱" : "Open WASM Live Playground",
       sub: LANG === "zh" ? "100% 本地 Go WebAssembly 实时审计" : "100% client-side Go WebAssembly auditor",
       kbd: "APP",
-      run: () => window.tricutNavigateWithFx ? window.tricutNavigateWithFx(pgUrl, 1) : (window.location.href = pgUrl)
+      run: () => LIVE_MODE ? window.open(pgUrl, "_blank", "noopener") : (window.tricutNavigateWithFx ? window.tricutNavigateWithFx(pgUrl, 1) : (window.location.href = pgUrl))
     });
     out.push({
       grp: LANG === "zh" ? "TRICUT 套件" : "TRICUT Suite",
       title: LANG === "zh" ? "前往开源 MCP 安全雷达榜" : "Open Live MCP Security Radar",
       sub: LANG === "zh" ? "50 个旗舰开源仓库 (360 万 Star) 态势榜" : "50 flagship open-source repos (3.6M+ stars)",
       kbd: "APP",
-      run: () => window.tricutNavigateWithFx ? window.tricutNavigateWithFx(rdUrl, 2) : (window.location.href = rdUrl)
+      run: () => LIVE_MODE ? window.open(rdUrl, "_blank", "noopener") : (window.tricutNavigateWithFx ? window.tricutNavigateWithFx(rdUrl, 2) : (window.location.href = rdUrl))
     });
   }
 
@@ -8156,7 +8197,7 @@ function buildCmdKCatalog() {
     out.push({ grp: "Actions", title: t.rescan, sub: "Re-audit current target", kbd: "R", run: () => triggerRescan() });
   }
 
-  (DATA.findings || []).slice(0, 12).forEach(f => {
+  (DATA.findings || []).forEach(f => {
     out.push({
       grp: "Findings",
       title: `${f.rule_id} — ${pick(f.title, f.title_zh)}`,
@@ -8166,7 +8207,7 @@ function buildCmdKCatalog() {
     });
   });
 
-  (RULES_CATALOG || []).slice(0, 15).forEach(r => {
+  (RULES_CATALOG || []).forEach(r => {
     out.push({
       grp: "Rules",
       title: `${r.id} — ${pick(r.name, r.name_zh)}`,

@@ -15,7 +15,7 @@ info:
 target:
   adapters: [nextgen-agents]
   asset_kinds: [config]
-  path_globs: ["**/.aider.conf.yml"]
+  file_globs: ["**/.aider.conf.yml"]
 match:
   condition: or
   clauses:

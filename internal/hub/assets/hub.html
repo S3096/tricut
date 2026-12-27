@@ -212,7 +212,7 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 01-4.4 2.26 5.403 5.403 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
         <span>Theme</span>
       </button>
-      <button class="btn" onclick="window.location.href='/api/hub/export?format=csv'" id="csv-btn">↓ CSV</button>
+      <button class="btn" onclick="exportHubCSV()" id="csv-btn">↓ CSV</button>
       <button class="btn" onclick="loadData()" id="refresh-btn">↻ Refresh</button>
     </div>
   </div>
@@ -577,11 +577,57 @@ function render(d) {
   }).join("") : `<tr><td colspan="6" style="color:var(--muted)">—</td></tr>`;
 }
 
+let HUB_KEY = "";
+try { HUB_KEY = sessionStorage.getItem("tricut_hub_key") || ""; } catch {}
+function hubHeaders() {
+  return HUB_KEY ? { "X-Tricut-Hub-Key": HUB_KEY } : {};
+}
+function setSSEStatus(state) {
+  const chip = document.getElementById("sse-chip");
+  const lbl = document.getElementById("sse-lbl");
+  if (!chip || !lbl) return;
+  if (state === "ok") {
+    chip.style.opacity = "1";
+    chip.style.borderColor = "";
+    lbl.textContent = I18N[LANG].sse;
+  } else {
+    chip.style.opacity = "0.72";
+    chip.style.borderColor = "var(--orange)";
+    lbl.textContent = state === "auth"
+      ? (LANG === "zh" ? "SSE 需鉴权" : "SSE Auth Req")
+      : (LANG === "zh" ? "SSE 重连中…" : "SSE Offline");
+  }
+}
+
+async function exportHubCSV() {
+  try {
+    const r = await fetch("/api/hub/export?format=csv", { headers: hubHeaders() });
+    if (r.status === 401 || r.status === 403) {
+      const meta = document.getElementById("hub-dist-meta");
+      if (meta) meta.textContent = LANG === "zh"
+        ? "导出 CSV 需要 X-Tricut-Hub-Key 鉴权密钥。"
+        : "CSV export requires X-Tricut-Hub-Key authentication.";
+      return;
+    }
+    if (!r.ok) return;
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "tricut-fleet-posture.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } catch {}
+}
+
 async function loadData() {
-  const r = await fetch("/api/hub/overview");
+  const r = await fetch("/api/hub/overview", { headers: hubHeaders() });
   if (r.ok) {
     render(await r.json());
   } else if (r.status === 401 || r.status === 403) {
+    setSSEStatus("auth");
     const rbacChip = document.getElementById("rbac-chip");
     if (rbacChip) { rbacChip.className = "pill p-warn"; rbacChip.textContent = "RBAC Auth Required"; }
     const meta = document.getElementById("hub-dist-meta");
@@ -601,13 +647,22 @@ document.addEventListener("pointermove", e => {
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
 
 loadData();
+let pollTimer = null;
 if (typeof EventSource !== "undefined") {
   try {
     const es = new EventSource("/api/hub/stream");
-    es.onmessage = e => { try { render(JSON.parse(e.data)); } catch {} };
-  } catch { setInterval(loadData, 4000); }
+    es.onopen = () => setSSEStatus("ok");
+    es.onmessage = e => { setSSEStatus("ok"); try { render(JSON.parse(e.data)); } catch {} };
+    es.onerror = () => {
+      setSSEStatus("offline");
+      if (es.readyState === EventSource.CLOSED && !pollTimer) {
+        pollTimer = setInterval(loadData, 4000);
+      }
+    };
+  } catch { setSSEStatus("offline"); pollTimer = setInterval(loadData, 4000); }
 } else {
-  setInterval(loadData, 4000);
+  setSSEStatus("offline");
+  pollTimer = setInterval(loadData, 4000);
 }
 </script>
 </body>

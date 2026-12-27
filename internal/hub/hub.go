@@ -384,8 +384,7 @@ func (s *Store) AddReport(rep FleetReport) error {
 }
 
 func fireRegressionWebhook(webhookURL string, prev, cur FleetReport) {
-	lower := strings.ToLower(strings.TrimSpace(webhookURL))
-	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+	if err := proxy.ValidateWebhookURL(webhookURL); err != nil {
 		return
 	}
 	payload, _ := json.Marshal(map[string]any{
@@ -1050,6 +1049,9 @@ func NewHandler(opts Options) (http.Handler, *Store, error) {
 		return nil, nil, err
 	}
 	if opts.RegressionWebhook != "" {
+		if err := proxy.ValidateWebhookURL(opts.RegressionWebhook); err != nil {
+			return nil, nil, fmt.Errorf("invalid --regression-webhook: %w", err)
+		}
 		store.SetRegressionWebhook(opts.RegressionWebhook)
 	}
 
@@ -1069,7 +1071,7 @@ func NewHandler(opts Options) (http.Handler, *Store, error) {
 	mux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
 		orgScope := "*"
 		teamScope := ""
-		if metricsAuthz.rbacEnabled {
+		if metricsAuthz.rbacEnabled || metricsAuthz.legacyKey != "" {
 			p, ok := metricsAuthz.authenticate(r, RoleAdmin, RoleViewer)
 			if !ok {
 				if p.Authenticated {

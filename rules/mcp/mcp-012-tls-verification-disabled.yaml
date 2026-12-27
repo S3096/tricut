@@ -30,9 +30,9 @@ match:
     - type: regex
       pattern: '(?i)(?:"?PYTHONHTTPSVERIFY"?)\s*[:=]\s*["'']?0["'']?'
     - type: regex
-      pattern: '(?i)(?:"?rejectUnauthorized"?|"?verify_ssl"?|"?ssl_verify"?)\s*[:=]\s*false\b'
+      pattern: '(?i)(?:"?rejectUnauthorized"?|"?verify_ssl"?|"?ssl_verify"?)\s*[:=]\s*["'']?false["'']?\b'
     - type: regex
-      pattern: '(?i)\bInsecureSkipVerify\s*:\s*true\b'
+      pattern: '(?i)(?:"?insecure_?skip_?verify"?)\s*[:=]\s*["'']?true["'']?\b'
     - type: regex
       pattern: '(?i)(?:"?CURL_INSECURE"?|"?GIT_SSL_NO_VERIFY"?)\s*[:=]\s*["'']?(?:1|true)["'']?'
 remediation:

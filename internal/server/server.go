@@ -115,7 +115,41 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 		return all
 	}
 	getChainStatus := func(_ []proxy.AuditEvent) proxy.ChainStatus {
-		return proxy.VerifyAuditChainEvents(getAllEvents())
+		diskEvs := readProxyEvents(proxyLog, 0)
+		memApprovalsMu.Lock()
+		memCopy := make([]proxy.AuditEvent, len(memEvents))
+		copy(memCopy, memEvents)
+		memApprovalsMu.Unlock()
+
+		// Verify disk ledger and in-memory UI/gateway ledger independently so concurrent
+		// appends by external `tricut proxy` processes never cross-fork the in-memory chain.
+		switch {
+		case len(diskEvs) == 0 && len(memCopy) == 0:
+			return proxy.VerifyAuditChainEvents(nil)
+		case len(memCopy) == 0:
+			return proxy.VerifyAuditChainEvents(diskEvs)
+		case len(diskEvs) == 0:
+			return proxy.VerifyAuditChainEvents(memCopy)
+		default:
+			ds := proxy.VerifyAuditChainEvents(diskEvs)
+			ms := proxy.VerifyAuditChainEvents(memCopy)
+			merged := proxy.ChainStatus{
+				Valid:    ds.Valid && ms.Valid,
+				Entries:  ds.Entries + ms.Entries,
+				HeadHash: ms.HeadHash,
+			}
+			if merged.HeadHash == "" {
+				merged.HeadHash = ds.HeadHash
+			}
+			if !ds.Valid {
+				merged.BrokenLine = ds.BrokenLine
+				merged.Reason = ds.Reason
+			} else if !ms.Valid {
+				merged.BrokenLine = ds.Entries + ms.BrokenLine
+				merged.Reason = ms.Reason
+			}
+			return merged
+		}
 	}
 
 	res, err := scanner.Run(activeOpts)
@@ -129,14 +163,13 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 		if ev.Timestamp.IsZero() {
 			ev.Timestamp = time.Now().UTC()
 		}
-		// Hold memApprovalsMu across prevHash lookup, hash chaining, and append to eliminate TOCTOU forks
-		// and always re-chain incoming events (e.g. gateway events) onto the unified ledger head.
+		// Hold memApprovalsMu across prevHash lookup, hash chaining, and append to eliminate TOCTOU forks.
+		// Chain in-memory UI/gateway events on their own Genesis-rooted sequence so concurrent external
+		// proxy writes to proxyLog never invalidate previously hashed memory entries.
 		memApprovalsMu.Lock()
 		prevHash := proxy.GenesisHash
 		if len(memEvents) > 0 && memEvents[len(memEvents)-1].EntryHash != "" {
 			prevHash = memEvents[len(memEvents)-1].EntryHash
-		} else if diskEvs := readProxyEvents(proxyLog, 0); len(diskEvs) > 0 && diskEvs[len(diskEvs)-1].EntryHash != "" {
-			prevHash = diskEvs[len(diskEvs)-1].EntryHash
 		}
 		ev.PrevHash = prevHash
 		ev.EntryHash = proxy.ComputeEventHash(prevHash, ev)
@@ -226,6 +259,18 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 		writeJSON(w, cur)
 	})
 
+	mux.HandleFunc("/api/report/artifacts", func(w http.ResponseWriter, r *http.Request) {
+		mu.RLock()
+		cur := latest
+		mu.RUnlock()
+		writeJSON(w, map[string]any{
+			"compliance": compliance.Evaluate(cur, "all"),
+			"mermaid":    report.RenderMermaid(cur),
+			"badge_en":   string(report.RenderBadgeSVG(cur, i18n.LangEN)),
+			"badge_zh":   string(report.RenderBadgeSVG(cur, i18n.LangZH)),
+		})
+	})
+
 	mux.HandleFunc("/api/rescan", func(w http.ResponseWriter, r *http.Request) {
 		if !checkMutation(w, r) {
 			return
@@ -279,18 +324,29 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		fresh, err := scanner.Run(curOpts)
-		if err == nil {
+		fresh, scanErr := scanner.Run(curOpts)
+		rescanErrMsg := ""
+		if scanErr == nil {
 			mu.Lock()
 			latest = fresh
 			mu.Unlock()
 			unified.syncScanToHub(fresh)
+		} else {
+			fresh = cur
+			rescanErrMsg = scanErr.Error()
 		}
-		writeJSON(w, map[string]any{
+		resp := map[string]any{
 			"fix":        fixRes,
 			"report":     fresh,
 			"compliance": compliance.Evaluate(fresh, "all"),
-		})
+			"mermaid":    report.RenderMermaid(fresh),
+			"badge_en":   string(report.RenderBadgeSVG(fresh, i18n.LangEN)),
+			"badge_zh":   string(report.RenderBadgeSVG(fresh, i18n.LangZH)),
+		}
+		if rescanErrMsg != "" {
+			resp["rescan_error"] = rescanErrMsg
+		}
+		writeJSON(w, resp)
 	})
 
 	mux.HandleFunc("/api/restore", func(w http.ResponseWriter, r *http.Request) {
@@ -315,20 +371,32 @@ func newHandlerWithController(sopts ServerOptions) (http.Handler, *unifiedContro
 			return
 		}
 		mu.RLock()
+		cur := latest
 		curOpts := activeOpts
 		mu.RUnlock()
-		fresh, err := scanner.Run(curOpts)
-		if err == nil {
+		fresh, scanErr := scanner.Run(curOpts)
+		rescanErrMsg := ""
+		if scanErr == nil {
 			mu.Lock()
 			latest = fresh
 			mu.Unlock()
 			unified.syncScanToHub(fresh)
+		} else {
+			fresh = cur
+			rescanErrMsg = scanErr.Error()
 		}
-		writeJSON(w, map[string]any{
+		resp := map[string]any{
 			"restored":   restored,
 			"report":     fresh,
 			"compliance": compliance.Evaluate(fresh, "all"),
-		})
+			"mermaid":    report.RenderMermaid(fresh),
+			"badge_en":   string(report.RenderBadgeSVG(fresh, i18n.LangEN)),
+			"badge_zh":   string(report.RenderBadgeSVG(fresh, i18n.LangZH)),
+		}
+		if rescanErrMsg != "" {
+			resp["rescan_error"] = rescanErrMsg
+		}
+		writeJSON(w, resp)
 	})
 
 	mux.HandleFunc("/api/proxy/events", func(w http.ResponseWriter, r *http.Request) {

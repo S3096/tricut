@@ -58,10 +58,24 @@ func TestHubIngestAuthOverviewAndPersistence(t *testing.T) {
 	}
 	resp.Body.Close()
 
-	// Verify overview aggregation
-	ovResp, err := srv.Client().Get(srv.URL + "/api/hub/overview")
-	if err != nil {
-		t.Fatal(err)
+	// Verify unauthenticated read endpoints fail closed when APIKey is configured (P0 security guarantee)
+	unauthOv, err := srv.Client().Get(srv.URL + "/api/hub/overview")
+	if err != nil || unauthOv.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on unauthenticated /api/hub/overview with APIKey set, got err=%v resp=%v", err, unauthOv)
+	}
+	unauthOv.Body.Close()
+	unauthMetrics, err := srv.Client().Get(srv.URL + "/metrics")
+	if err != nil || unauthMetrics.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on unauthenticated /metrics with APIKey set, got err=%v resp=%v", err, unauthMetrics)
+	}
+	unauthMetrics.Body.Close()
+
+	// Verify overview aggregation with valid APIKey
+	ovReq, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/hub/overview", nil)
+	ovReq.Header.Set("X-Tricut-Hub-Key", "secret-hub-key")
+	ovResp, err := srv.Client().Do(ovReq)
+	if err != nil || ovResp.StatusCode != http.StatusOK {
+		t.Fatalf("authorized overview failed: err=%v resp=%v", err, ovResp)
 	}
 	var ov Overview
 	if err := json.NewDecoder(ovResp.Body).Decode(&ov); err != nil {
@@ -97,8 +111,10 @@ func TestHubIngestAuthOverviewAndPersistence(t *testing.T) {
 		t.Fatalf("persistence reload mismatch: %+v", reloaded.Overview())
 	}
 
-	// Verify standalone Hub exposes Prometheus /metrics and neutralizes CSV formula injection (CWE-1236).
-	mResp, err := srv.Client().Get(srv.URL + "/metrics")
+	// Verify standalone Hub exposes authenticated Prometheus /metrics and neutralizes CSV formula injection (CWE-1236).
+	mReq, _ := http.NewRequest(http.MethodGet, srv.URL+"/metrics", nil)
+	mReq.Header.Set("X-Tricut-Hub-Key", "secret-hub-key")
+	mResp, err := srv.Client().Do(mReq)
 	if err != nil || mResp.StatusCode != http.StatusOK {
 		t.Fatalf("standalone hub /metrics failed: err=%v resp=%v", err, mResp)
 	}
@@ -109,7 +125,9 @@ func TestHubIngestAuthOverviewAndPersistence(t *testing.T) {
 		t.Fatalf("unexpected hub /metrics output:\n%s", mBuf.String())
 	}
 	_ = store.AddReport(FleetReport{Node: "=cmd|' /C calc'!A0", Team: "+evil", Score: 50, Grade: "D"})
-	cResp, err := srv.Client().Get(srv.URL + "/api/hub/export?format=csv")
+	cReq, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/hub/export?format=csv", nil)
+	cReq.Header.Set("X-Tricut-Hub-Key", "secret-hub-key")
+	cResp, err := srv.Client().Do(cReq)
 	if err != nil || cResp.StatusCode != http.StatusOK {
 		t.Fatalf("hub CSV export failed: err=%v resp=%v", err, cResp)
 	}

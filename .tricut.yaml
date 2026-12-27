@@ -1,8 +1,11 @@
 # Tricut self-audit policy (.tricut.yaml)
-# Excludes synthetic intentionally-vulnerable test fixtures so `tricut scan --repo .` dogfoods cleanly.
+# Excludes synthetic test fixtures so `tricut scan --repo .` enforces 100/100 Grade A cleanly.
 lang: en
 min_severity: low
+min_score: 100
+max_trifecta_chains: 0
 ignore_paths:
   - benchmarks/vulnerable-fixtures/**
+  - benchmarks/benign-fixtures/**
   - internal/scanner/scanner_test.go
   - internal/report/assets/src/**

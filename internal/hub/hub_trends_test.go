@@ -60,3 +60,12 @@ func TestStore_TrendsDeltaAndRegressionWebhook(t *testing.T) {
 		t.Fatalf("unexpected trends response: %+v", resp.Trends)
 	}
 }
+
+func TestNewHandlerRejectsSSRFRegressionWebhook(t *testing.T) {
+	if _, _, err := NewHandler(Options{
+		DataDir:           t.TempDir(),
+		RegressionWebhook: "http://169.254.169.254/latest/meta-data/",
+	}); err == nil {
+		t.Fatalf("expected NewHandler to reject cloud metadata SSRF webhook URL")
+	}
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # Tricut cross-platform single-binary installer with SHA-256 checksum verification.
-# Usage: curl -fsSL https://raw.githubusercontent.com/<owner>/tricut/main/scripts/install.sh | sh
+# Usage: curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh | sh
 set -eu
 
 REPO="${TRICUT_REPO:-S3096/tricut}"
@@ -55,8 +55,13 @@ fi
 
 if command -v sha256sum >/dev/null 2>&1; then
   ACTUAL="$(sha256sum "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')"
-else
+elif command -v shasum >/dev/null 2>&1; then
   ACTUAL="$(shasum -a 256 "${TMP_DIR}/${ARCHIVE}" | awk '{print $1}')"
+elif command -v openssl >/dev/null 2>&1; then
+  ACTUAL="$(openssl dgst -sha256 "${TMP_DIR}/${ARCHIVE}" | awk '{print $NF}')"
+else
+  echo "Missing SHA-256 tool: install sha256sum, shasum, or openssl" >&2
+  exit 1
 fi
 
 if [ "$EXPECTED" != "$ACTUAL" ]; then

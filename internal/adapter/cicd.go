@@ -15,7 +15,7 @@ type CICDAdapter struct{}
 
 func (CICDAdapter) Name() string { return "cicd" }
 
-var reAIActionHint = regexp.MustCompile(`(?i)(?:\b(?:claude|anthropic|openai|gemini|codex|copilot|cursor|aider|openclaw|mcp|llm)\b|ai[-_]agent|coding[-_]agent)`)
+var reAIActionHint = regexp.MustCompile(`(?i)(?:uses:\s*[^\n]*(?:claude|anthropic|openai|gemini|codex|copilot|cursor|aider|openclaw|mcp|llm|ai[-_]agent)|run:[^\n]*(?:\b(?:claude|codex|gemini|aider|openclaw|opencode|goose)\b|mcp-server)|\b(?:anthropic|openai|gemini|claude|copilot)[-_](?:api[-_]?key|token)\b|github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)|pull_request_target)`)
 
 func (a CICDAdapter) Discover(ctx Context) ([]model.Asset, error) {
 	var assets []model.Asset

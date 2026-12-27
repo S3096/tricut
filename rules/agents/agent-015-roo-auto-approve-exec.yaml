@@ -15,7 +15,7 @@ info:
 target:
   adapters: [nextgen-agents]
   asset_kinds: [config]
-  path_globs: ["**/.roomodes", "**/.roo/*"]
+  file_globs: ["**/.roomodes", "**/.roo/*"]
 match:
   condition: or
   clauses:

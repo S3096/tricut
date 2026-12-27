@@ -15,9 +15,10 @@ const PLATFORM_MAP = { darwin: "darwin", linux: "linux", win32: "windows" };
 const ARCH_MAP = { x64: "amd64", arm64: "arm64" };
 
 function resolveLocalBinary() {
+  if (process.env.TRICUT_LOCAL_BIN) {
+    return path.resolve(process.env.TRICUT_LOCAL_BIN);
+  }
   const ext = process.platform === "win32" ? ".exe" : "";
-  const repoLocal = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "bin", "tricut" + ext);
-  if (fs.existsSync(repoLocal)) return repoLocal;
   const cacheDir = path.join(os.homedir(), ".cache", "tricut", `v${VERSION}`);
   return path.join(cacheDir, "tricut" + ext);
 }
@@ -58,31 +59,47 @@ async function ensureBinary() {
 
   const outDir = path.dirname(binPath);
   fs.mkdirSync(outDir, { recursive: true });
-  const tmpArchive = path.join(outDir, archiveName);
-  fs.writeFileSync(tmpArchive, buf);
-  if (ext === "tar.gz") {
-    const ex = spawnSync("tar", ["-xzf", tmpArchive, "-C", outDir, "tricut"], { stdio: "inherit" });
-    fs.rmSync(tmpArchive, { force: true });
-    if (ex.status !== 0) throw new Error("Failed extracting tricut tarball");
-    fs.chmodSync(binPath, 0o755);
-  } else {
-    const ps = spawnSync(
-      "powershell",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "Expand-Archive -Force -LiteralPath $env:TRICUT_ZIP -DestinationPath $env:TRICUT_OUT",
-      ],
-      {
-        stdio: "inherit",
-        env: { ...process.env, TRICUT_ZIP: tmpArchive, TRICUT_OUT: outDir },
+  const stageDir = fs.mkdtempSync(path.join(outDir, ".extract-"));
+  const tmpArchive = path.join(stageDir, archiveName);
+  const binName = process.platform === "win32" ? "tricut.exe" : "tricut";
+  const stagedBin = path.join(stageDir, binName);
+  try {
+    fs.writeFileSync(tmpArchive, buf);
+    if (ext === "tar.gz") {
+      const ex = spawnSync("tar", ["-xzf", tmpArchive, "-C", stageDir, binName], {
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      if (ex.error || ex.status !== 0 || !fs.existsSync(stagedBin)) {
+        const detail = (ex.stderr && ex.stderr.toString("utf8").trim()) || (ex.error && ex.error.message) || "";
+        throw new Error(`Failed extracting tricut tarball${detail ? `: ${detail}` : ""}`);
       }
-    );
-    fs.rmSync(tmpArchive, { force: true });
-    if (ps.status !== 0 || !fs.existsSync(binPath)) {
-      throw new Error(`Failed extracting Windows zip archive for v${VERSION}; install via go install instead.`);
+      fs.chmodSync(stagedBin, 0o755);
+    } else {
+      const ps = spawnSync(
+        "powershell",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "Expand-Archive -Force -LiteralPath $env:TRICUT_ZIP -DestinationPath $env:TRICUT_OUT",
+        ],
+        {
+          stdio: ["ignore", "pipe", "pipe"],
+          env: { ...process.env, TRICUT_ZIP: tmpArchive, TRICUT_OUT: stageDir },
+        }
+      );
+      if (ps.error || ps.status !== 0 || !fs.existsSync(stagedBin)) {
+        const detail = (ps.stderr && ps.stderr.toString("utf8").trim()) || (ps.error && ps.error.message) || "";
+        throw new Error(`Failed extracting Windows zip archive for v${VERSION}${detail ? `: ${detail}` : ""}; install via go install instead.`);
+      }
     }
+    try {
+      fs.renameSync(stagedBin, binPath);
+    } catch (renameErr) {
+      if (!fs.existsSync(binPath)) throw renameErr;
+    }
+  } finally {
+    fs.rmSync(stageDir, { recursive: true, force: true });
   }
   return binPath;
 }
@@ -90,6 +107,14 @@ async function ensureBinary() {
 ensureBinary()
   .then((binPath) => {
     const res = spawnSync(binPath, process.argv.slice(2), { stdio: "inherit" });
+    if (res.error) {
+      console.error(`[tricut] Failed to execute ${binPath}: ${res.error.message}`);
+      process.exit(1);
+    }
+    if (res.signal) {
+      process.kill(process.pid, res.signal);
+      return;
+    }
     process.exit(res.status ?? 1);
   })
   .catch((err) => {

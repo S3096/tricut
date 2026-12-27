@@ -22,6 +22,7 @@ import (
 	"github.com/S3096/tricut/internal/config"
 	"github.com/S3096/tricut/internal/doctor"
 	"github.com/S3096/tricut/internal/hub"
+	"github.com/S3096/tricut/internal/i18n"
 	"github.com/S3096/tricut/internal/llmproxy"
 	"github.com/S3096/tricut/internal/lockfile"
 	"github.com/S3096/tricut/internal/model"
@@ -379,11 +380,14 @@ func (u *unifiedController) mountRoutes(
 			"ok":          true,
 			"report":      fresh,
 			"compliance":  compliance.Evaluate(fresh, "all"),
+			"mermaid":     report.RenderMermaid(fresh),
+			"badge_en":    string(report.RenderBadgeSVG(fresh, i18n.LangEN)),
+			"badge_zh":    string(report.RenderBadgeSVG(fresh, i18n.LangZH)),
 			"target_info": buildTargetInfo(nextOpts, fresh, initialOpts),
 		})
 	})
 
-	// 4. Interactive 17-Scenario Red-Team Arena API
+	// 4. Interactive 80-Scenario Red-Team Arena API
 	mux.HandleFunc("/api/redteam/last", func(w http.ResponseWriter, r *http.Request) {
 		rep := u.redTeamCopy()
 		writeJSON(w, map[string]any{
@@ -774,6 +778,9 @@ func (u *unifiedController) mountRoutes(
 				"suppression": sup,
 				"report":      cur,
 				"compliance":  compliance.Evaluate(cur, "all"),
+				"mermaid":     report.RenderMermaid(cur),
+				"badge_en":    string(report.RenderBadgeSVG(cur, i18n.LangEN)),
+				"badge_zh":    string(report.RenderBadgeSVG(cur, i18n.LangZH)),
 			})
 			return
 		}
@@ -804,6 +811,9 @@ func (u *unifiedController) mountRoutes(
 			"suppression": sup,
 			"report":      fresh,
 			"compliance":  compliance.Evaluate(fresh, "all"),
+			"mermaid":     report.RenderMermaid(fresh),
+			"badge_en":    string(report.RenderBadgeSVG(fresh, i18n.LangEN)),
+			"badge_zh":    string(report.RenderBadgeSVG(fresh, i18n.LangZH)),
 		})
 	})
 
@@ -943,17 +953,7 @@ func (u *unifiedController) mountRoutes(
 				projectedScore = 100
 			}
 		}
-		projectedGrade := "A"
-		switch {
-		case projectedScore < 50:
-			projectedGrade = "F"
-		case projectedScore < 65:
-			projectedGrade = "D"
-		case projectedScore < 75:
-			projectedGrade = "C"
-		case projectedScore < 90:
-			projectedGrade = "B"
-		}
+		projectedGrade := model.ScoreToGrade(projectedScore)
 		writeJSON(w, map[string]any{
 			"total_paths":      len(cur.TrifectaPaths),
 			"broken_paths":     len(brokenIDs),
@@ -1055,12 +1055,16 @@ func (u *unifiedController) mountRoutes(
 		pol, _, _ := config.Load(cfgPath, nil)
 		now := time.Now().UTC()
 		writeJSON(w, map[string]any{
-			"ok":      true,
-			"removed": removed,
-			"pruned":  pruned,
-			"active":  pol.ActiveSuppressions(now),
-			"expired": pol.ExpiredSuppressions(now),
-			"report":  fresh,
+			"ok":         true,
+			"removed":    removed,
+			"pruned":     pruned,
+			"active":     pol.ActiveSuppressions(now),
+			"expired":    pol.ExpiredSuppressions(now),
+			"report":     fresh,
+			"compliance": compliance.Evaluate(fresh, "all"),
+			"mermaid":    report.RenderMermaid(fresh),
+			"badge_en":   string(report.RenderBadgeSVG(fresh, i18n.LangEN)),
+			"badge_zh":   string(report.RenderBadgeSVG(fresh, i18n.LangZH)),
 		})
 	})
 

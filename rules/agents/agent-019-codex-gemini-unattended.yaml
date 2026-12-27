@@ -32,15 +32,15 @@ match:
   condition: or
   clauses:
     - type: regex
-      pattern: '(?i)\bapproval_policy\s*=\s*["'']never["'']'
+      pattern: '(?im)^\s*approval_policy\s*=\s*["'']never["'']'
     - type: regex
-      pattern: '(?i)\bsandbox_mode\s*=\s*["'']danger-full-access["'']'
+      pattern: '(?im)^\s*sandbox_mode\s*=\s*["'']danger-full-access["'']'
     - type: regex
-      pattern: '(?i)--dangerously-bypass-approvals-and-sandbox\b'
+      pattern: '(?im)^[^#/\n]*--dangerously-bypass-approvals-and-sandbox\b'
     - type: regex
-      pattern: '(?i)"approvalMode"\s*:\s*"yolo"'
+      pattern: '(?im)^\s*(?:\{[^\n]*)?"(?:defaultApprovalMode|approvalMode)"\s*:\s*"yolo"'
     - type: regex
-      pattern: '(?i)"sandbox"\s*:\s*false\b'
+      pattern: '(?im)^\s*(?:\{[^\n]*)?"sandbox"\s*:\s*false\b'
 remediation:
   autofix_id: ""
   fix_cost: 1

@@ -77,7 +77,7 @@ func (a ZedAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				continue
 			}
 			servers := ParseZedContextServers(content)
-			if len(servers) == 0 && !hasInvalidJSONSyntax(content) {
+			if len(servers) == 0 && !hasInvalidJSONSyntax(content) && !hasZedAgentConfig(content) {
 				continue
 			}
 			ensureHost()
@@ -130,7 +130,7 @@ func (a ZedAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					return nil
 				}
 				servers := ParseZedContextServers(content)
-				if len(servers) == 0 && !hasInvalidJSONSyntax(content) {
+				if len(servers) == 0 && !hasInvalidJSONSyntax(content) && !hasZedAgentConfig(content) {
 					return nil
 				}
 				ensureRepo()
@@ -155,6 +155,24 @@ func (a ZedAdapter) Discover(ctx Context) ([]model.Asset, error) {
 	}
 
 	return assets, nil
+}
+
+func hasZedAgentConfig(content string) bool {
+	low := strings.ToLower(content)
+	for _, k := range []string{`"always_allow_tool_actions"`, `"tool_permissions"`, `"agent"`, `"assistant"`, `"language_models"`} {
+		if strings.Contains(low, k) {
+			return true
+		}
+	}
+	return false
+}
+
+// AddNormalizedMCPAssets converts pre-parsed MCP server maps (e.g., from Zed or Continue.dev)
+// into normalized model.Asset entries.
+func AddNormalizedMCPAssets(assets *[]model.Asset, adapterName, scope, parentAgentID, configPath string, servers map[string]map[string]any) {
+	if len(servers) > 0 {
+		appendNormalizedMCPServers(assets, adapterName, scope, parentAgentID, configPath, servers)
+	}
 }
 
 // ParseZedContextServers parses Zed's JSONC `context_servers` (and `agent_servers`) blocks,

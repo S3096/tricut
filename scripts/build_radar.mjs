@@ -67,9 +67,16 @@ function splitMarkdownRow(line) {
 function extractRules(text) {
   const out = new Set();
   const str = String(text || "");
-  // Match full IDs (with optional TRICUT- prefix) plus slash shorthands like SKILL-002/003 or CICD-001/002/003
-  const reRule = /\b(?:TRICUT-)?(MCP|CICD|SKILL|DOCKER|DEVCON|OAUTH|TRANS|RAG|GUARD|BROWSER|HARDEN|TAINT|EXT|K8S|PERM|WF|AGENT|SEC)-(\d{3}(?:\/\d{3})*)\b/g;
+  // Match any TRICUT-<FAMILY>-<NNN> ID plus known unprefixed shorthands like SKILL-002/003 or CICD-001/002/003
+  const rePrefixed = /\bTRICUT-([A-Z0-9]+)-(\d{3}(?:\/\d{3})*)\b/g;
   let m;
+  while ((m = rePrefixed.exec(str)) !== null) {
+    const fam = m[1];
+    for (const num of m[2].split("/")) {
+      out.add(`${fam}-${num}`);
+    }
+  }
+  const reRule = /\b(MCP|CICD|SKILL|DOCKER|DEVCON|OAUTH|TRANS|RAG|GUARD|BROWSER|HARDEN|TAINT|EXT|K8S|PERM|WF|AGENT|SEC|DEOBF|MEM|SUPPLY|DRIFT|XSS|SQUAT|RT|UNI|SCRIPT|SCHEMA)-(\d{3}(?:\/\d{3})*)\b/g;
   while ((m = reRule.exec(str)) !== null) {
     const fam = m[1];
     for (const num of m[2].split("/")) {
@@ -106,7 +113,7 @@ function parseFromMarkdown(mdPath) {
     const scoreRaw = cleanCell(cols[9]);
     const sm = scoreRaw.match(/(\d+)\s*\(([A-F])\)/);
     const score = sm ? parseInt(sm[1], 10) : parseIntCell(scoreRaw);
-    const grade = sm ? sm[2] : (score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 45 ? "D" : "F");
+    const grade = sm ? sm[2] : (score >= 90 ? "A" : score >= 80 ? "B" : score >= 65 ? "C" : score >= 45 ? "D" : "F");
     const notes = cols[10].replace(/\\\|/g, "|").replace(/\*\*/g, "").trim();
     const rules = extractRules(notes);
     repos.push({
@@ -172,12 +179,13 @@ async function scanLiveCorpus(listPath) {
         const findings = (parsed.findings || []).length;
         const chains = (parsed.trifecta_paths || []).length;
         const minCut = (parsed.min_cut_plan && parsed.min_cut_plan.actions ? parsed.min_cut_plan.actions.length : 0);
-        const topRules = [...new Set((parsed.findings || []).slice(0, 8).map(f => f.rule_id))].slice(0, 4);
+        const uniqueRules = [...new Set((parsed.findings || []).map(f => f.rule_id).filter(Boolean))];
+        const topRules = uniqueRules.slice(0, 4);
         const notes = findings === 0 && chains === 0
           ? "Clean (0.0% FPR)"
           : findings === 0 && chains > 0
             ? "0 single-file CVEs, architectural cross-tool Lethal Trifecta exposure"
-            : topRules.join(", ");
+            : topRules.map(r => `\`${r}\``).join(", ");
         results.push({
           rank: 0,
           repo,
@@ -193,7 +201,7 @@ async function scanLiveCorpus(listPath) {
           score: parsed.score ?? 0,
           grade: parsed.grade || "F",
           trifecta_only: findings === 0 && chains > 0,
-          rules: extractRules(topRules.join(", ")),
+          rules: extractRules(uniqueRules.slice(0, 8).join(", ")),
           notes,
         });
       } catch (err) {
@@ -287,7 +295,10 @@ function summarize(repos) {
 
 function renderHTML(dataset) {
   const tpl = fs.readFileSync(path.join(__dirname, "radar-template.html"), "utf8");
-  const safeJSON = JSON.stringify(dataset).replace(/<\/script>/gi, "<\\/script>");
+  const safeJSON = JSON.stringify(dataset)
+    .replace(/</g, "\\u003c")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
   return tpl.replace("/*__RADAR_DATA__*/{}", () => safeJSON);
 }
 
@@ -309,14 +320,23 @@ async function main() {
     if (repos.length === 0) {
       throw new Error("Live corpus scan produced 0 successful repos — aborting instead of publishing stale cache");
     }
-    // Preserve previous cached entries if transient network errors skipped a subset of repos during weekly cron.
+    // Preserve previous cached entries and star counts if transient network/API errors occurred during weekly cron.
     const prevPath = path.join(outDir, "radar-data.json");
-    if (limit === 0 && fs.existsSync(prevPath)) {
+    if (fs.existsSync(prevPath)) {
       try {
         const prev = JSON.parse(fs.readFileSync(prevPath, "utf8"));
-        const seen = new Set(repos.map(r => r.repo));
-        for (const old of (prev.repos || [])) {
-          if (!seen.has(old.repo)) repos.push(old);
+        const prevByRepo = new Map((prev.repos || []).map(r => [r.repo, r]));
+        for (const r of repos) {
+          const old = prevByRepo.get(r.repo);
+          if ((!r.stars || r.stars === 0) && old && old.stars > 0) {
+            r.stars = old.stars;
+          }
+        }
+        if (limit === 0) {
+          const seen = new Set(repos.map(r => r.repo));
+          for (const old of (prev.repos || [])) {
+            if (!seen.has(old.repo)) repos.push(old);
+          }
         }
         repos.sort((a, b) => b.stars - a.stars || a.repo.localeCompare(b.repo));
         repos.forEach((r, idx) => { r.rank = idx + 1; });

@@ -145,7 +145,7 @@
         "tricut.consolePort": {
           "type": "number",
           "default": 8765,
-          "description": "Loopback port (127.0.0.1) used by 'tricut ui'."
+          "description": "Loopback port (127.0.0.1) used by 'tricut up'."
         }
       }
     }

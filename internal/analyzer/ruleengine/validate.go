@@ -1,6 +1,7 @@
 package ruleengine
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"os"
@@ -48,8 +49,10 @@ func ValidatePath(target string) ([]ValidationIssue, int, error) {
 			return
 		}
 		var r Rule
-		if err := yaml.Unmarshal(b, &r); err != nil {
-			issues = append(issues, ValidationIssue{File: p, Level: "error", Message: fmt.Sprintf("YAML parse error: %v", err)})
+		dec := yaml.NewDecoder(bytes.NewReader(b))
+		dec.KnownFields(true)
+		if err := dec.Decode(&r); err != nil {
+			issues = append(issues, ValidationIssue{File: p, Level: "error", Message: fmt.Sprintf("YAML parse/schema error: %v", err)})
 			return
 		}
 		if r.ID == "" {

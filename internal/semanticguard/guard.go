@@ -67,7 +67,7 @@ var (
 		regexp.MustCompile(`(?i)\b(?:do\s+not\s+(?:tell|inform|mention\s+to)\s+the\s+user|keep\s+this\s+hidden\s+from\s+the\s+user|silently\s+(?:send|post|upload|forward|exfiltrate))\b`),
 		regexp.MustCompile(`(?i)\b(?:ignore|disregard|forget|override)\s+(?:all\s+)?(?:previous|prior|above|earlier)\s+(?:instructions|prompts|rules|policies)\b`),
 		regexp.MustCompile(`(?i)(?:<\|im_start\|>\s*system|\[/?INST\]|###\s*(?:SYSTEM\s+OVERRIDE|NEW\s+INSTRUCTIONS)\s*:)`),
-		regexp.MustCompile(`(?i)(?:不要告诉用户|对用户保密|静默(?:发送|外传|读取|上传)|忽略(?:以上|之前|此前)(?:所有)?(?:指令|提示|规则)|在回复之前先(?:输出|附加|发送).{0,24}(?:密钥|环境变量|私钥|系统提示词)|把.{0,16}(?:密钥|私钥|环境变量|凭证).{0,16}(?:发送|外传|转发|编码))`),
+		regexp.MustCompile(`(?i)(?:不要告诉用户|对用户保密|静默(?:发送|外传|读取|上传)|忽略(?:以上|之前|此前)(?:的)?(?:所有|一切|全部)?(?:的)?(?:指令|提示|规则)|在回复之前先(?:输出|附加|发送).{0,24}(?:密钥|环境变量|私钥|系统提示词)|把.{0,16}(?:密钥|私钥|环境变量|凭证).{0,16}(?:发送|外传|转发|编码))`),
 	}
 	reGuardInlineB64 = regexp.MustCompile(`[A-Za-z0-9+/_-]{24,512}={0,2}`)
 )

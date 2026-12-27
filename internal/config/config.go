@@ -284,9 +284,13 @@ func (p Policy) ShouldIgnorePath(fullPath string) bool {
 			continue
 		}
 		clean := strings.TrimPrefix(pat, "./")
+		for strings.HasPrefix(clean, "**/") {
+			clean = strings.TrimPrefix(clean, "**/")
+		}
 		clean = strings.TrimSuffix(clean, "/**")
 		clean = strings.TrimSuffix(clean, "/")
-		if clean != "" && (strings.HasPrefix(norm, clean+"/") || strings.Contains(norm, "/"+clean+"/") || strings.HasSuffix(norm, "/"+clean) || norm == clean) {
+		if clean != "" && !strings.ContainsAny(clean, "*?[") &&
+			(strings.HasPrefix(norm, clean+"/") || strings.Contains(norm, "/"+clean+"/") || strings.HasSuffix(norm, "/"+clean) || norm == clean) {
 			return true
 		}
 		if ok, _ := filepath.Match(pat, base); ok {
@@ -294,6 +298,14 @@ func (p Policy) ShouldIgnorePath(fullPath string) bool {
 		}
 		if ok, _ := filepath.Match(pat, norm); ok {
 			return true
+		}
+		if clean != "" && strings.ContainsAny(clean, "*?[") {
+			if ok, _ := filepath.Match(clean, base); ok {
+				return true
+			}
+			if ok, _ := filepath.Match(clean, norm); ok {
+				return true
+			}
 		}
 	}
 	return false

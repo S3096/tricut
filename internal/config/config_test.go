@@ -44,3 +44,21 @@ ignore_paths:
 		t.Fatalf("expected only TRICUT-MCP-004 to survive policy filter, got %+v", filtered)
 	}
 }
+
+func TestShouldIgnorePath_DoubleStarPrefix(t *testing.T) {
+	pol := Policy{
+		IgnorePaths: []string{
+			"**/node_modules/**",
+			"**/testdata/**",
+		},
+	}
+	if !pol.ShouldIgnorePath("/repo/pkg/testdata/sample.json") {
+		t.Fatalf("expected **/testdata/** to ignore nested testdata file")
+	}
+	if !pol.ShouldIgnorePath("/repo/web/node_modules/foo/package.json") {
+		t.Fatalf("expected **/node_modules/** to ignore nested node_modules file")
+	}
+	if pol.ShouldIgnorePath("/repo/src/main.go") {
+		t.Fatalf("did not expect src/main.go to be ignored")
+	}
+}

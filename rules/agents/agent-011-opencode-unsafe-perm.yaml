@@ -15,7 +15,7 @@ info:
 target:
   adapters: [nextgen-agents]
   asset_kinds: [config]
-  path_globs: ["**/opencode.json", "**/.opencode.json", "**/.opencode/*"]
+  file_globs: ["**/opencode.json", "**/.opencode.json", "**/.opencode/*"]
 match:
   condition: or
   clauses:

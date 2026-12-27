@@ -177,7 +177,7 @@ func newVerifyCmd() *cobra.Command {
 				return fmt.Errorf("lockfile Ed25519 signature verification failed: %s", drift.SignatureError)
 			}
 			if !drift.Clean {
-				os.Exit(2)
+				return &exitCodeError{code: 2, silent: true}
 			}
 			return nil
 		},
@@ -314,8 +314,8 @@ func newRulesCmd() *cobra.Command {
 			}
 			list := eng.Rules()
 			fmt.Printf(i18n.Pick(lang,
-				"Loaded %d declarative YAML rules (+ 15 built-in Unicode, Secret, Script-Taint & MCP-Schema detectors):\n\n",
-				"已加载 %d 条声明式 YAML 规则（+ 15 条内置 Unicode 隐写 / 多云密钥 / 跨行污点 / MCP Schema 语义检测器）：\n\n"), len(list))
+				"Loaded %d declarative YAML rules (+ 46 built-in deep semantic, AST, de-obfuscation, Unicode, Secret, OAuth & MCP-Schema detectors):\n\n",
+				"已加载 %d 条声明式 YAML 规则（+ 46 项内置深度语义 / AST / 反混淆 / Unicode 隐写 / 多云密钥 / OAuth / MCP Schema 检测器）：\n\n"), len(list))
 			for _, r := range list {
 				cve := "-"
 				if len(r.Info.CVE) > 0 {
@@ -355,7 +355,7 @@ func newRulesCmd() *cobra.Command {
 				"Validated %d rule file(s): %d error(s), %d warning(s)\n",
 				"共校验 %d 条规则文件：%d 项错误，%d 项警告\n"), checked, errCount, warnCount)
 			if errCount > 0 || (strict && warnCount > 0) {
-				os.Exit(2)
+				return &exitCodeError{code: 2, silent: true}
 			}
 			return nil
 		},

@@ -90,9 +90,11 @@ const (
 
 var (
 	reEmailAddr          = regexp.MustCompile(`(?i)\b[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,24}\b`)
-	reKVToken            = regexp.MustCompile(`(?i)(?:secret|token|key|password|passwd|apikey|api_key|auth|bearer|credential|ssn|account|salary|revenue|confidential|private)[a-z0-9_\-]*\s*[:=]\s*["']?([A-Za-z0-9_\-./+=]{10,128})["']?`)
-	reOpaqueToken        = regexp.MustCompile(`\b[A-Za-z0-9][A-Za-z0-9_\-]{13,96}\b`)
-	reWordTok            = regexp.MustCompile(`[a-z0-9]+`)
+	reKVToken                 = regexp.MustCompile(`(?i)(?:secret|token|key|password|passwd|apikey|api_key|auth|bearer|credential|ssn|account|salary|revenue|confidential|private)[a-z0-9_\-]*\s*[:=]\s*["']?([A-Za-z0-9_\-./+=]{10,128})["']?`)
+	reOpaqueToken             = regexp.MustCompile(`\b[A-Za-z0-9][A-Za-z0-9_\-]{13,96}\b`)
+	reOutboundSecretCandidate = regexp.MustCompile(`[A-Za-z0-9_\-./+=]{10,128}`)
+	rePercentEncoded          = regexp.MustCompile(`%[0-9a-fA-F]{2}`)
+	reWordTok                 = regexp.MustCompile(`[a-z0-9]+`)
 	reCandidateB64       = regexp.MustCompile(`[A-Za-z0-9+/_-]{16,512}={0,2}`)
 	reCandidateHex       = regexp.MustCompile(`\b[0-9a-fA-F]{20,512}\b`)
 	reCommsRecipientTool = regexp.MustCompile(`(?i)(?:email|mail|slack|discord|telegram|feishu|dingtalk|webhook|message|notify|send_|post_|http_|fetch)`)
@@ -331,6 +333,25 @@ func (s *ifcState) checkOutbound(toolName, argStr string) (ruleID, reason string
 					}
 				}
 			}
+			for _, tok := range reOutboundSecretCandidate.FindAllString(combined, 128) {
+				if rid, rsn, hit := checkHash(tok, "raw/encoded"); hit {
+					return rid, rsn
+				}
+				// Check value after `=` (e.g. `payload=wJalr.../bPx...` where secret itself contains `/`).
+				if eqIdx := strings.IndexByte(tok, '='); eqIdx >= 0 && eqIdx+1 < len(tok) {
+					if rid, rsn, hit := checkHash(tok[eqIdx+1:], "kv-val/encoded"); hit {
+						return rid, rsn
+					}
+				}
+				// Also inspect slash-separated segments (e.g. URL path tokens with Base64 `=` padding intact).
+				if strings.ContainsRune(tok, '/') {
+					for _, seg := range strings.Split(tok, "/") {
+						if rid, rsn, hit := checkHash(seg, "segment/encoded"); hit {
+							return rid, rsn
+						}
+					}
+				}
+			}
 			for _, tok := range reOpaqueToken.FindAllString(combined, 96) {
 				if rid, rsn, hit := checkHash(tok, "raw/encoded"); hit {
 					return rid, rsn
@@ -401,16 +422,41 @@ func looksLikeTrackableToken(tok string) bool {
 
 func extractDecodedOutboundViews(argStr string) string {
 	var sb strings.Builder
-	if unesc, err := url.QueryUnescape(argStr); err == nil && unesc != argStr {
-		sb.WriteString(unesc)
-		sb.WriteByte(' ')
+	// Unescape valid %XX sequences individually so a bare "%" (e.g. "100%") never aborts decoding.
+	if strings.ContainsRune(argStr, '%') {
+		unesc := rePercentEncoded.ReplaceAllStringFunc(argStr, func(seq string) string {
+			if u, err := url.QueryUnescape(seq); err == nil {
+				return u
+			}
+			return seq
+		})
+		if unesc != argStr {
+			sb.WriteString(unesc)
+			sb.WriteByte(' ')
+		}
 	}
-	for _, cand := range reCandidateB64.FindAllString(argStr, 16) {
+	tryDecodeB64 := func(cand string) {
+		if len(cand) < 12 {
+			return
+		}
 		for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
 			if b, err := enc.DecodeString(cand); err == nil && len(b) >= 6 && isPrintableASCIIBytes(b) {
 				sb.Write(b)
 				sb.WriteByte(' ')
-				break
+				return
+			}
+		}
+	}
+	for _, cand := range reCandidateB64.FindAllString(argStr, 24) {
+		tryDecodeB64(cand)
+		// Also decode sub-segments split on URL path/prefix delimiters ('/', '_', '-') so
+		// URLs like https://drop.invalid/<b64> or ref_<b64> cannot misalign Base64 decoding.
+		if strings.ContainsAny(cand, "/_-") {
+			for _, seg := range strings.Split(cand, "/") {
+				tryDecodeB64(seg)
+				if idx := strings.IndexAny(seg, "_-"); idx > 0 && idx+12 <= len(seg) {
+					tryDecodeB64(seg[idx+1:])
+				}
 			}
 		}
 	}

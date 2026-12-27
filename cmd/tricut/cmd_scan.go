@@ -70,6 +70,15 @@ func newScanCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			pol, cfgPath, polErr := config.Load(globalConfigPath, repos)
+			if polErr == nil {
+				if strings.TrimSpace(globalLangFlag) == "" && strings.TrimSpace(os.Getenv("TRICUT_LANG")) == "" && strings.TrimSpace(pol.Lang) != "" {
+					lang = i18n.Resolve(pol.Lang)
+				}
+				if !cmd.Flags().Changed("fail-on") && strings.TrimSpace(failOn) == "" && strings.TrimSpace(pol.FailOn) != "" {
+					failOn = strings.TrimSpace(pol.FailOn)
+				}
+			}
 			res, err := scanner.Run(scanner.Options{
 				HostMode:   host,
 				RepoDirs:   repos,
@@ -281,7 +290,7 @@ func newScanCmd() *cobra.Command {
 				report.RenderTerminal(os.Stdout, res, !noColor, lang)
 			}
 
-			if pol, cfgPath, polErr := config.Load(globalConfigPath, repos); polErr == nil {
+			if polErr == nil {
 				if expired := pol.ExpiredSuppressions(time.Now().UTC()); len(expired) > 0 {
 					fmt.Fprintf(cmd.ErrOrStderr(), "[TRICUT WARN] %d expired suppression(s) found in %s — run `tricut suppress prune` to clean up.\n", len(expired), cfgPath)
 				}
@@ -301,7 +310,7 @@ func newScanCmd() *cobra.Command {
 				threshold := model.ParseSeverity(failOn).Rank()
 				for _, f := range res.Findings {
 					if f.Severity.Rank() >= threshold {
-						os.Exit(2)
+						return &exitCodeError{code: 2, silent: true}
 					}
 				}
 			}
@@ -498,7 +507,7 @@ func newDiffCmd() *cobra.Command {
 				threshold := model.ParseSeverity(failOn).Rank()
 				for _, f := range rep.NewFindings {
 					if f.Severity.Rank() >= threshold {
-						os.Exit(2)
+						return &exitCodeError{code: 2, silent: true}
 					}
 				}
 			}

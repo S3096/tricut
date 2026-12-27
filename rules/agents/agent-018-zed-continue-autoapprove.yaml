@@ -28,15 +28,19 @@ target:
     - "**/.continue/config.yaml"
     - "**/.continue/config.yml"
     - "**/.continue/config.json"
+    - "**/.continue/permissions.yaml"
+    - "**/.continue/mcpServers/*"
 match:
   condition: or
   clauses:
     - type: regex
-      pattern: '(?i)"always_allow_tool_actions"\s*:\s*true\b'
+      pattern: '(?im)^\s*(?:\{[^\n]*)?"always_allow_tool_actions"\s*:\s*true\b'
     - type: regex
-      pattern: '(?i)(?:"autoApprove"|autoApprove)\s*:\s*true\b'
+      pattern: '(?is)"tool_permissions"\s*:\s*\{[^{}]*"default"\s*:\s*"allow"'
     - type: regex
-      pattern: '(?i)(?:"policy"|policy)\s*:\s*["'']?allowWithoutPermission\b'
+      pattern: '(?im)^\s*(?:\{[^\n]*)?(?:"autoApprove"|autoApprove)\s*:\s*true\b'
+    - type: regex
+      pattern: '(?im)^\s*[^#/\n]*(?::\s*["'']?allowed?WithoutPermission["'']?|\ballowed?WithoutPermission\s*:\s*true)\b'
 remediation:
   autofix_id: ""
   fix_cost: 1

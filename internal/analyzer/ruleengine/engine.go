@@ -543,15 +543,28 @@ func containsFold(list []string, target string) bool {
 }
 
 func matchGlob(glob, slashPath, base string) bool {
-	glob = filepath.ToSlash(glob)
+	glob = filepath.ToSlash(strings.TrimSpace(glob))
+	slashPath = filepath.ToSlash(strings.TrimPrefix(slashPath, "./"))
+	if glob == "" {
+		return false
+	}
 	if strings.HasPrefix(glob, "**/") {
 		suffix := strings.TrimPrefix(glob, "**/")
 		if strings.HasSuffix(slashPath, "/"+suffix) || slashPath == suffix {
 			return true
 		}
-		if ok, _ := filepath.Match(suffix, base); ok {
+		if matchGlobSegments(strings.Split(suffix, "/"), strings.Split(slashPath, "/"), true) {
 			return true
 		}
+		if !strings.Contains(suffix, "/") {
+			if ok, _ := filepath.Match(suffix, base); ok {
+				return true
+			}
+		}
+		return false
+	}
+	if strings.Contains(glob, "**") {
+		return matchGlobSegments(strings.Split(glob, "/"), strings.Split(slashPath, "/"), false)
 	}
 	if ok, _ := filepath.Match(glob, base); ok {
 		return true
@@ -560,4 +573,38 @@ func matchGlob(glob, slashPath, base string) bool {
 		return true
 	}
 	return false
+}
+
+func matchGlobSegments(patSegs, pathSegs []string, matchAnySuffix bool) bool {
+	if matchAnySuffix {
+		for start := 0; start <= len(pathSegs); start++ {
+			if matchSegsDP(patSegs, pathSegs[start:]) {
+				return true
+			}
+		}
+		return false
+	}
+	return matchSegsDP(patSegs, pathSegs)
+}
+
+func matchSegsDP(pat, path []string) bool {
+	m, n := len(pat), len(path)
+	dp := make([][]bool, m+1)
+	for i := range dp {
+		dp[i] = make([]bool, n+1)
+	}
+	dp[0][0] = true
+	for i := 1; i <= m && pat[i-1] == "**"; i++ {
+		dp[i][0] = true
+	}
+	for i := 1; i <= m; i++ {
+		for j := 1; j <= n; j++ {
+			if pat[i-1] == "**" {
+				dp[i][j] = dp[i-1][j] || dp[i][j-1]
+			} else if ok, _ := filepath.Match(pat[i-1], path[j-1]); ok {
+				dp[i][j] = dp[i-1][j-1]
+			}
+		}
+	}
+	return dp[m][n]
 }

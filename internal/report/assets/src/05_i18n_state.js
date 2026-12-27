@@ -2,10 +2,18 @@ let DATA = {{.DataJSON}};
 const OWASP = {{.OWASPJSON}};
 let MERMAID_SRC = {{.MermaidJSON}};
 const RULES_CATALOG = {{.RulesJSON}};
-const BADGE_SVG_EN = {{.BadgeENJSON}};
-const BADGE_SVG_ZH = {{.BadgeZHJSON}};
+let BADGE_SVG_EN = {{.BadgeENJSON}};
+let BADGE_SVG_ZH = {{.BadgeZHJSON}};
 let HISTORY_DATA = {{.HistoryJSON}};
 let COMPLIANCE_DATA = {{.ComplianceJSON}};
+
+function applyDerivedArtifacts(payload) {
+  if (!payload || typeof payload !== "object") return;
+  if (payload.compliance) COMPLIANCE_DATA = payload.compliance;
+  if (typeof payload.mermaid === "string") MERMAID_SRC = payload.mermaid;
+  if (typeof payload.badge_en === "string") BADGE_SVG_EN = payload.badge_en;
+  if (typeof payload.badge_zh === "string") BADGE_SVG_ZH = payload.badge_zh;
+}
 let HUB_DATA = {{.HubJSON}};
 let REDTEAM_DATA = {{.RedTeamJSON}};
 let TARGET_INFO = {{.TargetInfoJSON}};
@@ -1025,6 +1033,7 @@ function switchTab(id) {
 }
 
 function suiteRouteHref(sub) {
+  if (LIVE_MODE) return "https://s3096.github.io/tricut/" + sub;
   const p = (window.location && window.location.pathname) || "/";
   return (/\/demo(\/index\.html|\/)?$/i.test(p) ? "../" : "./") + sub;
 }
@@ -1244,7 +1253,7 @@ function renderHeroAndKPIs() {
   const totalF = DATA.summary.total_findings || 0;
   const autoFixCount = (DATA.findings || []).filter(f => f.autofix_id).length;
   const actionsCount = ((DATA.min_cut_plan && DATA.min_cut_plan.actions) || []).length;
-  const ecoCount = Object.keys(DATA.summary.by_adapter || {}).length || 1;
+  const ecoCount = new Set((DATA.assets || []).map(a => a.adapter).filter(Boolean)).size || Object.keys((DATA.summary && DATA.summary.by_adapter) || {}).length || 0;
   const pct = n => totalF ? Math.max(5, Math.round((n / totalF) * 100)) : 0;
 
   document.getElementById("kpi-grid").innerHTML = `
@@ -1496,7 +1505,8 @@ function runDemoGuideStep(step) {
   } else if (step === 5) {
     markDemoGuideDone(5);
     const pgUrl = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/") : "./playground/";
-    if (typeof window.tricutNavigateWithFx === "function") window.tricutNavigateWithFx(pgUrl, 1);
+    if (LIVE_MODE) window.open(pgUrl, "_blank", "noopener");
+    else if (typeof window.tricutNavigateWithFx === "function") window.tricutNavigateWithFx(pgUrl, 1);
     else window.location.href = pgUrl;
   }
 }
