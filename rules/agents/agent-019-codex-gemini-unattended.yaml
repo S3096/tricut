@@ -1,0 +1,48 @@
+id: TRICUT-AGENT-019-codex-gemini-unattended
+info:
+  name: "Codex CLI / Gemini CLI Disables Sandbox or Enables Unattended Auto-Approval"
+  name_zh: "Codex CLI / Gemini CLI 关闭沙箱隔离或开启无审批自动执行"
+  author: "WitnessLiu"
+  severity: high
+  cvss: 8.8
+  owasp_asi: [ASI02, ASI05]
+  cwe: [CWE-862, CWE-250]
+  description: >
+    OpenAI Codex CLI or Google Gemini CLI configuration disables sandbox containment
+    (sandbox_mode = "danger-full-access", sandbox: false) or turns off human tool
+    confirmation (approval_policy = "never", approvalMode: "yolo",
+    --dangerously-bypass-approvals-and-sandbox), enabling indirect prompt injections
+    in repositories or MCP responses to execute arbitrary host commands silently.
+  description_zh: >
+    OpenAI Codex CLI 或 Google Gemini CLI 配置关闭了沙箱隔离（sandbox_mode = "danger-full-access"、
+    sandbox: false）或禁用了人工工具审批（approval_policy = "never"、approvalMode: "yolo"、
+    --dangerously-bypass-approvals-and-sandbox），间接提示词注入可直接静默执行宿主机高危命令。
+  references:
+    - https://github.com/openai/codex
+    - https://github.com/google-gemini/gemini-cli
+target:
+  adapters: [agents]
+  asset_kinds: [rule_file, config]
+  file_globs:
+    - "**/.codex/config.toml"
+    - "**/codex/config.toml"
+    - "**/.gemini/settings.json"
+    - "**/gemini/settings.json"
+match:
+  condition: or
+  clauses:
+    - type: regex
+      pattern: '(?i)\bapproval_policy\s*=\s*["'']never["'']'
+    - type: regex
+      pattern: '(?i)\bsandbox_mode\s*=\s*["'']danger-full-access["'']'
+    - type: regex
+      pattern: '(?i)--dangerously-bypass-approvals-and-sandbox\b'
+    - type: regex
+      pattern: '(?i)"approvalMode"\s*:\s*"yolo"'
+    - type: regex
+      pattern: '(?i)"sandbox"\s*:\s*false\b'
+remediation:
+  autofix_id: ""
+  fix_cost: 1
+  summary: "Set Codex CLI approval_policy to 'on-request' with sandbox_mode = 'workspace-write', and keep Gemini CLI approvalMode off 'yolo' with sandbox enabled."
+  summary_zh: "将 Codex CLI 的 approval_policy 设为 'on-request'、sandbox_mode 设为 'workspace-write'，并在 Gemini CLI 中关闭 'yolo' 自动放行且保持沙箱开启。"
