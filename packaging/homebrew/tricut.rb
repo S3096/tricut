@@ -1,26 +1,26 @@
 class Tricut < Formula
   desc "AI Agent & MCP Full-Stack Security Auditor with Lethal Trifecta Min-Cut Hardening"
   homepage "https://github.com/S3096/tricut"
-  version "1.2.1"
+  version "1.2.2"
   license "Apache-2.0"
 
   on_macos do
     if Hardware::CPU.arm?
       url "https://github.com/S3096/tricut/releases/download/v#{version}/tricut_#{version}_darwin_arm64.tar.gz"
-      sha256 "0152810bbd35d923072808f024f1dd082b09e4b1f178609b5f8f6de6c263c38c"
+      sha256 "572c01baf138adef9465c35bd3cb43e508d928fb743510bff352696fbc8c9408"
     else
       url "https://github.com/S3096/tricut/releases/download/v#{version}/tricut_#{version}_darwin_amd64.tar.gz"
-      sha256 "551941d6cc5c549dd2ee10c2d0685a07aa1d2661b50eb8b8e4a184f1e10b78a4"
+      sha256 "0fefc9064a6327449472b3a7b474df67d604b25d518704de942296df49fc3687"
     end
   end
 
   on_linux do
     if Hardware::CPU.arm?
       url "https://github.com/S3096/tricut/releases/download/v#{version}/tricut_#{version}_linux_arm64.tar.gz"
-      sha256 "55e711bf3b1b6a0cbc247d367fa2331d864b3d87d94e5c8529f74dda66c3b86f"
+      sha256 "b87b205029ca001e784e30874ad542e42f26256c0a459d972e64cf1968db3c8e"
     else
       url "https://github.com/S3096/tricut/releases/download/v#{version}/tricut_#{version}_linux_amd64.tar.gz"
-      sha256 "3bc80c03b13d9b80c4b6b54409a5e6982a5550c1fa2ace62814e4addc148c0e1"
+      sha256 "95a1c2e1a8cafb22988f91b2304fbead7fb237c9c2bdf485de00d0e55d7b91ea"
     end
   end
 
