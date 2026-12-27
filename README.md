@@ -78,7 +78,7 @@ AI coding assistants (**Claude Code, Cursor, Windsurf, OpenCode, DeepSeek, WorkB
 
 | Layer | Command | What It Does |
 | :--- | :--- | :--- |
-| **Static Audit** | `tricut scan` | Zero-execution scan across **19+ AI ecosystems** (119 detectors) with exact `11.5 µs` **Min-Cut** hardening. |
+| **Static Audit** | `tricut scan` | Zero-execution scan across **19+ AI ecosystems** (121 detectors) with exact `11.5 µs` **Min-Cut** hardening. |
 | **Native Hooks** | `tricut hook` | One-line **Claude Code & Cursor** hooks (`<5 ms`) with zero-plaintext SHA-256 cross-turn taint (`7/7` tests). |
 | **Vet & Fix** | `tricut vet` · `fix` | `SAFE / REVIEW / BLOCK` pre-install gate, **22 rollback-safe patches**, and Ed25519 lockfiles. |
 | **Runtime Shield** | `tricut proxy` · `run` | Layer-7 MCP/LLM firewall (IFC, slow-drip, canaries, HITL approvals) + OS sandboxes (**80/80** red-team). |
@@ -218,7 +218,7 @@ One zero-CGO binary closes the full **Discover → Detect → Graph & Min-Cut �
       <sub><code>tricut scan</code> · Zero-execution discovery before you trust a repo or host.</sub>
       <ul>
         <li>Scans <strong>19+ AI ecosystems</strong> across repos, hosts, or PR diffs without executing code.</li>
-        <li><strong>119 detectors</strong> (73 bilingual YAML rules + 46 deep analyzers) covering 2025–2026 CVEs, prompt injection, RAG, and OAuth 2.1.</li>
+        <li><strong>121 detectors</strong> (75 bilingual YAML rules + 46 deep analyzers) covering 2025–2026 CVEs, prompt injection, RAG, and OAuth 2.1.</li>
         <li><strong>4-hop static de-obfuscation</strong> &amp; reflection across 5 languages, elevating hidden sinks straight into the attack graph.</li>
         <li>Wild-repo resilient: UTF-8 BOM, CRLF, JSONC, explicit parse warnings, and custom corporate CAs.</li>
       </ul>
@@ -280,7 +280,7 @@ Static audits secure your setup before you start; **Native Hooks & Runtime Shiel
 
 | Area | Exact Coverage |
 | :--- | :--- |
-| **2025–2026 CVEs & Detectors** | `CVE-2025-54135`, `CVE-2025-59536`, `CVE-2026-25130`, `CVE-2026-25253`, `CVE-2026-35603`, `CVE-2026-41948`; `TRICUT-AGENT-018` (Zed & Continue.dev); `TRICUT-DEOBF-001/002` (Python/TS/JS/Go/Rust/Java reflection); invisible Unicode, browser cookie theft, tool squatting & memory poisoning. |
+| **2025–2026 CVEs & Detectors** | `CVE-2025-54135`, `CVE-2025-59536`, `CVE-2026-25130`, `CVE-2026-25253`, `CVE-2026-35603`, `CVE-2026-41948`; `TRICUT-AGENT-018/019` (Zed, Continue.dev, Codex CLI & Gemini CLI); `TRICUT-MCP-012` (TLS bypass); `TRICUT-DEOBF-001/002` (5-lang reflection); invisible Unicode, browser cookie theft, tool squatting & memory poisoning. |
 | **Native Hook Events** | Claude Code (`PreToolUse`, `PostToolUse`, `UserPromptSubmit`; emits `{}` on allow so native prompts never break) · Cursor (`hooks.json v1`: `beforeShellExecution`, `beforeMCPExecution`, `beforeReadFile`, `afterMCPExecution`, `failClosed: true`) · preserves all user-authored hooks. |
 | **Runtime Rule IDs** | `TRICUT-RT-009/015–018` (TOFU, ANSI, arg-injection, cross-call taint), `RT-019` (Canary), `RT-020` (Zero-Secret Broker), `RT-021` (Intent Guard), `RT-022` (Dual-Label IFC), `RT-023` (Slow-Drip & DNS), `RT-024` (poison-resistant learned `--policy-file`). |
 | **Monitoring & Diagnostics** | `tricut redteam` (80 in-memory attacks + live Go-WASM/API frame sandbox), `tricut watch` / `probe` / `top` (rug-pull daemon with Slack/Feishu/DingTalk/WeCom alerts + ANSI TUI), `tricut doctor` (`TRICUT_CA_BUNDLE`), `tricut explain`, and read-only `tricut mcp-server`. |
@@ -457,7 +457,7 @@ Zero-execution empirical audit across **50 flagship GitHub AI Agent & MCP reposi
 
 | Metric | Result | Practical Impact |
 | :--- | ---: | :--- |
-| Declarative YAML Rule Engine (`73` rules) | **69.5 µs** | >14,300 assets/sec per core |
+| Declarative YAML Rule Engine (`75` rules) | **69.5 µs** | >14,300 assets/sec per core |
 | 5-Tier Graph + Centrality + Exact Min-Cut | **11.5 µs** | Instant live What-If toggling in UI |
 | Native Hook Eval (`tricut hook eval`) | **<5 ms** | Invisible latency on Claude Code & Cursor calls |
 | Multi-Ecosystem Audit (42 assets, 40 chains) | **15.4 ms** | Instant IDE save-on-scan |
@@ -572,9 +572,28 @@ Thanks to everyone helping secure the AI agent & MCP ecosystem — new rules, ad
 
 <br />
 
-<a href="https://github.com/S3096/tricut/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=S3096/tricut" alt="Tricut Contributors" />
-</a>
+<table>
+  <tr>
+    <td align="center" width="115">
+      <a href="https://github.com/S3096"><img src="https://avatars.githubusercontent.com/u/139543219?v=4&amp;s=112" width="56" height="56" alt="S3096" /><br /><sub><b>S3096</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/AuArNo"><img src="https://avatars.githubusercontent.com/u/179805206?v=4&amp;s=112" width="56" height="56" alt="AuArNo" /><br /><sub><b>AuArNo</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/Byforacle"><img src="https://avatars.githubusercontent.com/u/132767562?v=4&amp;s=112" width="56" height="56" alt="Byforacle" /><br /><sub><b>Byforacle</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/wilsonccccc"><img src="https://avatars.githubusercontent.com/u/6146503?v=4&amp;s=112" width="56" height="56" alt="wilsonccccc" /><br /><sub><b>wilsonccccc</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/WitnessLiu"><img src="https://avatars.githubusercontent.com/u/131458287?v=4&amp;s=112" width="56" height="56" alt="WitnessLiu" /><br /><sub><b>WitnessLiu</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/bp1608084ever-del"><img src="https://avatars.githubusercontent.com/u/229562367?v=4&amp;s=112" width="56" height="56" alt="bp1608084ever-del" /><br /><sub><b>bp1608084ever-del</b></sub></a>
+    </td>
+  </tr>
+</table>
 
 <br /><br />
 

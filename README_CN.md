@@ -78,7 +78,7 @@
 
 | 防线层级 | 核心命令 | 解决什么问题 |
 | :--- | :--- | :--- |
-| **静态体检** | `tricut scan` | 零执行扫描 **19+ 国内外 AI 生态**（119 项检测），`11.5 µs` 精确**最小割**直指 1–2 处最小改法。 |
+| **静态体检** | `tricut scan` | 零执行扫描 **19+ 国内外 AI 生态**（121 项检测），`11.5 µs` 精确**最小割**直指 1–2 处最小改法。 |
 | **原生 Hooks** | `tricut hook` | 一行接管 **Claude Code & Cursor** 原生 Hook（`<5 ms`），零明文 SHA-256 跨轮次污点拦断（`7/7` 自测）。 |
 | **准入修复** | `tricut vet` · `fix` | 安装前 `SAFE / REVIEW / BLOCK` 裁决、**22 项快照可回滚修复**与 Ed25519 签名锁。 |
 | **实时护盾** | `tricut proxy` · `run` | 七层 MCP/LLM 防火墙（IFC 编码走私、慢速滴漏、蜜罐、HITL 审批）+ OS 内核沙箱（**80/80** 红队）。 |
@@ -218,7 +218,7 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
       <sub><code>tricut scan</code> · 信任任何仓库或本机配置前的零执行全景体检。</sub>
       <ul>
         <li>覆盖 <strong>19+ 国内外 AI 生态</strong>，支持整仓、本机与 PR 增量扫描，绝不执行不可信代码。</li>
-        <li><strong>119 项检测能力</strong>（73 条双语 YAML 规则 + 46 项深度引擎），直击 2025–2026 CVE、提示词注入、RAG 与 OAuth 2.1。</li>
+        <li><strong>121 项检测能力</strong>（75 条双语 YAML 规则 + 46 项深度引擎），直击 2025–2026 CVE、提示词注入、RAG 与 OAuth 2.1。</li>
         <li><strong>4 跳静态反混淆与反射还原</strong>，跨五语言把隐蔽 Sink 直接反哺回攻击图。</li>
         <li>高容错解析：兼容 BOM / CRLF / JSONC，显式告警防静默漏检，原生支持企业私有 CA。</li>
       </ul>
@@ -280,7 +280,7 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
 
 | 维度 | 详细覆盖 |
 | :--- | :--- |
-| **2025–2026 CVE 与检测** | `CVE-2025-54135`、`CVE-2025-59536`、`CVE-2026-25130`、`CVE-2026-25253`、`CVE-2026-35603`、`CVE-2026-41948`；`TRICUT-AGENT-018`（Zed / Continue.dev）；`TRICUT-DEOBF-001/002`（Python/TS/JS/Go/Rust/Java 反射）；不可见 Unicode、Browser Cookie 窃取、工具仿冒与记忆投毒。 |
+| **2025–2026 CVE 与检测** | `CVE-2025-54135`、`CVE-2025-59536`、`CVE-2026-25130`、`CVE-2026-25253`、`CVE-2026-35603`、`CVE-2026-41948`；`TRICUT-AGENT-018/019`（Zed、Continue.dev、Codex CLI & Gemini CLI）；`TRICUT-MCP-012`（TLS 校验绕过）；`TRICUT-DEOBF-001/002`（五语言反射）；不可见 Unicode、Browser Cookie 窃取、工具仿冒与记忆投毒。 |
 | **原生 Hook 事件** | Claude Code（`PreToolUse`、`PostToolUse`、`UserPromptSubmit`；放行返回 `{}` 绝不打断原生弹窗）· Cursor（`hooks.json v1`：`beforeShellExecution`、`beforeMCPExecution`、`beforeReadFile`、`afterMCPExecution`、`failClosed: true`）· 完整保留用户原有 Hook。 |
 | **运行时规则编号** | `TRICUT-RT-009/015–018`（TOFU、ANSI、参数注入、跨调用污点）、`RT-019`（蜜罐）、`RT-020`（零密钥代理）、`RT-021`（意图对齐）、`RT-022`（双标签 IFC）、`RT-023`（慢速滴漏 & DNS）、`RT-024`（防投毒学习 `--policy-file`）。 |
 | **持续监控与诊断** | `tricut redteam`（80 组纯内存自测 + 网页实时改包沙箱）、`tricut watch` / `probe` / `top`（漂移守望 + 飞书/钉钉/企微/Slack 告警 + ANSI 大屏）、`tricut doctor`（`TRICUT_CA_BUNDLE`）、`tricut explain` 与只读 `tricut mcp-server`。 |
@@ -457,7 +457,7 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 
 | 指标 | 实测结果 | 工程体感 |
 | :--- | ---: | :--- |
-| 声明式 YAML 规则引擎（`73` 条规则） | **69.5 µs** | 单核每秒处理超 14,300 资产 |
+| 声明式 YAML 规则引擎（`75` 条规则） | **69.5 µs** | 单核每秒处理超 14,300 资产 |
 | 五层攻击图 + 中心性 + 精确最小割 | **11.5 µs** | 界面勾选 What-If 毫秒级响应 |
 | 原生 IDE Hook 单次评估（`tricut hook eval`） | **<5 ms** | Claude Code / Cursor 调用全程无感 |
 | 多生态全栈扫描（42 资产 / 40 链） | **15.4 ms** | IDE 保存即扫描零卡顿 |
@@ -572,9 +572,28 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 
 <br />
 
-<a href="https://github.com/S3096/tricut/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=S3096/tricut" alt="Tricut Contributors" />
-</a>
+<table>
+  <tr>
+    <td align="center" width="115">
+      <a href="https://github.com/S3096"><img src="https://avatars.githubusercontent.com/u/139543219?v=4&amp;s=112" width="56" height="56" alt="S3096" /><br /><sub><b>S3096</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/AuArNo"><img src="https://avatars.githubusercontent.com/u/179805206?v=4&amp;s=112" width="56" height="56" alt="AuArNo" /><br /><sub><b>AuArNo</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/Byforacle"><img src="https://avatars.githubusercontent.com/u/132767562?v=4&amp;s=112" width="56" height="56" alt="Byforacle" /><br /><sub><b>Byforacle</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/wilsonccccc"><img src="https://avatars.githubusercontent.com/u/6146503?v=4&amp;s=112" width="56" height="56" alt="wilsonccccc" /><br /><sub><b>wilsonccccc</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/WitnessLiu"><img src="https://avatars.githubusercontent.com/u/131458287?v=4&amp;s=112" width="56" height="56" alt="WitnessLiu" /><br /><sub><b>WitnessLiu</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/bp1608084ever-del"><img src="https://avatars.githubusercontent.com/u/229562367?v=4&amp;s=112" width="56" height="56" alt="bp1608084ever-del" /><br /><sub><b>bp1608084ever-del</b></sub></a>
+    </td>
+  </tr>
+</table>
 
 <br /><br />
 
