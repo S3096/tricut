@@ -12,7 +12,7 @@
 
 **Find and stop secret leaks and hijacked tool calls in Claude Code, Cursor, and MCP.**
 
-<sub>Single zero-CGO Go binary (<code>v1.2.1</code>) · 2 direct dependencies · 0 telemetry · 0 external CDN</sub>
+<sub>Single zero-CGO Go binary (<code>v1.2.2</code>) · 2 direct dependencies · 0 telemetry · 0 external CDN</sub>
 
 <p>
   <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/Live_WASM_Playground-7C3AED?style=for-the-badge&logo=webassembly&logoColor=white" alt="Live WASM Playground" /></a>
@@ -22,7 +22,7 @@
 
 <p>
   <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/S3096/tricut/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status" /></a>
-  <a href="https://github.com/S3096/tricut/releases/tag/v1.2.1"><img src="https://img.shields.io/badge/release-v1.2.1-3B82F6?style=flat-square" alt="Release v1.2.1" /></a>
+  <a href="https://github.com/S3096/tricut/releases/tag/v1.2.2"><img src="https://img.shields.io/badge/release-v1.2.2-3B82F6?style=flat-square" alt="Release v1.2.2" /></a>
   <a href="https://www.npmjs.com/package/tricut"><img src="https://img.shields.io/npm/v/tricut?style=flat-square&color=CB3837&logo=npm&logoColor=white" alt="npm tricut" /></a>
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 License" /></a>
@@ -103,7 +103,7 @@ AI coding assistants (**Claude Code, Cursor, Windsurf, OpenCode, DeepSeek, WorkB
 | **Homebrew** | `brew install S3096/tap/tricut` | macOS & Linux |
 | **Install Script** | `curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh \| sh` | Static binary · SHA-256 verified |
 | **Docker** | `docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo` | Multi-arch `scratch` · 0 OS CVEs |
-| **Go / CI / Prebuilt** | `go install github.com/S3096/tricut/cmd/tricut@latest` | Go 1.24+ · `uses: S3096/tricut@v1` · [Releases & `.vsix`](https://github.com/S3096/tricut/releases/tag/v1.2.1) |
+| **Go / CI / Prebuilt** | `go install github.com/S3096/tricut/cmd/tricut@latest` | Go 1.24+ · `uses: S3096/tricut@v1` · [Releases & `.vsix`](https://github.com/S3096/tricut/releases/tag/v1.2.2) |
 
 ### Run in 10 Seconds
 

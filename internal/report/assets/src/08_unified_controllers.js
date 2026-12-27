@@ -284,7 +284,7 @@ async function ensureRedTeamWasm(forceReload) {
   rtWasmState = "loading";
   updateWasmStatusChip();
   window.__tricutRtWasmPromise = (async () => {
-    const bust = encodeURIComponent(forceReload ? String(Date.now()) : ((DATA && (DATA.timestamp || DATA.tool_version)) || "1.2.1"));
+    const bust = encodeURIComponent(forceReload ? String(Date.now()) : ((DATA && (DATA.timestamp || DATA.tool_version)) || "1.2.2"));
     const execBase = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/wasm_exec.js") : "./playground/wasm_exec.js";
     const wasmBase = typeof suiteRouteHref === "function" ? suiteRouteHref("playground/tricut.wasm") : "./playground/tricut.wasm";
     const execUrl = `${execBase}?v=${bust}`;

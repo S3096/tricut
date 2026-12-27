@@ -2,6 +2,26 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [1.2.2] — Native Hooks Hardening, Hub Auth, npm Wrapper & Full-Stack Audit Release
+
+### Critical & High Security Fixes
+- **Native IDE Hooks, Wrap & Git-Hook Atomic Path Safety (`internal/guard/`)**:
+  - Enforced repository path confinement (`ensurePathWithinDir`) and `O_CREATE|O_EXCL` no-follow atomic writes across `hook install`, `wrap`, and `git-hook` to prevent malicious repository symlinks from overwriting host files while preserving legitimate user-level dotfiles symlinks.
+  - Added cross-platform OS file locking (`flock_unix.go` / `flock_windows.go`), monotonic union-merge for concurrent hook sessions, zero-plaintext prompt state persistence (`IntentScope` / allowlists only), and O(1) locked tail-seek SHA-256 audit chaining.
+  - Wired singleton offline `SemanticGuard` and invisible-Unicode-stripped dual inspection into `PostToolUse` hooks; fixed Cursor `beforeReadFile` / `beforeSubmitPrompt` wire semantics and mixed Claude Code matcher uninstallation.
+- **Fleet Hub Authentication & SSRF Protection (`internal/hub/`)**:
+  - Enforced constant-time `X-Tricut-Hub-Key` verification across all `/api/hub/*` read/export/SSE routes and `/metrics` whenever `--api-key` is configured, and enforced `proxy.ValidateWebhookURL` SSRF checks on `--regression-webhook`.
+- **npm / npx Wrapper Hardening (`packaging/npm/bin/tricut.js`)**:
+  - Removed automatic `../../..` repo-local binary resolution (replaced with explicit `TRICUT_LOCAL_BIN`), switched extraction to unique temp directories with atomic rename to prevent concurrent `npx` races, and isolated extractor output from `stdout` to keep `npx tricut mcp-server` JSON-RPC clean.
+- **Runtime Proxy & Cross-Process IFC (`internal/proxy/`, `internal/semanticguard/`)**:
+  - Hardened command/path detection (`rm -rf /`, double-quoted `python3 -c`, piped `.env`, Windows credential paths) and fixed cross-process SHA-256 secret matching for slash-containing credentials, URL-path Base64, and percent-encoded payloads containing bare `%`.
+
+### Static Engine, Adapters, WASM & Control Plane Fixes
+- **Rules, Adapters & Self-Scan Gate (`rules/`, `internal/adapter/`, `internal/analyzer/ruleengine/`, `internal/config/`)**:
+  - Added repository-level discovery for `.codex/config.toml`, `.gemini/settings.json`, and standalone `.zed/settings.json`; implemented true segment-wise `**` globstar matching and strict YAML `KnownFields(true)` validation; fixed `file_globs` across 7 rules and broadened `AGENT-018` / `AGENT-019` / `MCP-012` matching; fixed `**/.../**` ignore rules and locked `.tricut.yaml` self-scan gate at `100/100 Grade A`.
+- **WASM `memscan`, Unified Server & Frontend Suite (`internal/scanner/memscan.go`, `internal/server/`, `internal/report/`, `docs/`)**:
+  - Added Zed/Continue/Codex/Gemini support and finding deduplication to WASM `RunInMemory`; verified disk and memory audit chains independently in `tricut up`; synced derived `compliance`/`mermaid`/`badge` artifacts across live mutations; unified `A–F` grade thresholds (`90/80/65/45`) across Go, Playground, and Radar; fixed `tricut up --demo` relative links, Toolkit async race, Cmd+K full search, Hub SSE/CSV auth, Playground WASM boot/clipboard/Trifecta banner, Radar star preservation & safe JSON escaping, GitHub Actions permissions/guards, VS Code error diagnostics, and `install.sh` checksum fallbacks.
+
 ## [1.2.1] — Full-Stack Security Hardening, Streaming SSE, Web UI & Cross-Platform Bug-Fix Release
 
 ### Security & Runtime Fixes

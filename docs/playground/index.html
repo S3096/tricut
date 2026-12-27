@@ -1405,7 +1405,7 @@ body.route-arrived-bwd .subbar, body.route-arrived-bwd .workspace { animation: t
 </div>
 <div class="toast" id="pg-toast" role="status" aria-live="polite"><span class="toast-dot"></span><span id="pg-toast-txt"></span></div>
 
-<script src="./wasm_exec.js?v=1.2.1"></script>
+<script src="./wasm_exec.js?v=1.2.2"></script>
 <script>
 const I18N = {
   en: {
@@ -1661,7 +1661,7 @@ function applyI18N() {
   document.getElementById("graph-fs-lbl").textContent = fsNow ? T.fsExit : T.fsEnter;
 
   if (wasmReady) {
-    const v = typeof globalThis.tricutVersion === "function" ? globalThis.tricutVersion() : "1.2.1";
+    const v = typeof globalThis.tricutVersion === "function" ? globalThis.tricutVersion() : "1.2.2";
     document.getElementById("wasm-status-txt").textContent = `${T.ready} · v${v}`;
   } else if (wasmError) {
     document.getElementById("wasm-status-txt").textContent = T.loadErr;

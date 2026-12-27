@@ -306,10 +306,10 @@ function detectEngineVersion() {
   if (fs.existsSync(tricutBin)) {
     try {
       const v = execFileSync(tricutBin, ["version"], { encoding: "utf8", timeout: 5000 }).trim();
-      if (v) return v.split(" ")[0] + " v" + (v.split(" ")[1] || "1.2.1");
+      if (v) return v.split(" ")[0] + " v" + (v.split(" ")[1] || "1.2.2");
     } catch {}
   }
-  return "tricut v1.2.1";
+  return "tricut v1.2.2";
 }
 
 async function main() {
