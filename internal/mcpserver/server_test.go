@@ -68,35 +68,73 @@ func TestMCPServerProtocolAndTools(t *testing.T) {
 	_ = json.Unmarshal([]byte(lines[8]), &rMethodErr)
 	_ = json.Unmarshal([]byte(lines[9]), &rParseErr)
 
-	if rInit.Error != nil || !strings.Contains(lines[0], "tricut-security-auditor") {
+	if rInit.Error != nil || !strings.Contains(lines[0], "tricut-security-auditor") || !strings.Contains(lines[0], `"instructions"`) || !strings.Contains(lines[0], `"2025-06-18"`) {
 		t.Fatalf("unexpected initialize response: %s", lines[0])
 	}
 	if !strings.Contains(lines[2], "tricut_scan") || !strings.Contains(lines[2], "tricut_preview_fix") {
 		t.Fatalf("missing expected tools in tools/list: %s", lines[2])
 	}
-	if !strings.Contains(lines[2], `"readOnlyHint":true`) || !strings.Contains(lines[2], `"additionalProperties":false`) || !strings.Contains(lines[2], `"default":"en"`) {
-		t.Fatalf("expected MCP annotations, strict schema, and explicit defaults in tools/list: %s", lines[2])
+	if !strings.Contains(lines[2], `"readOnlyHint":true`) || !strings.Contains(lines[2], `"additionalProperties":false`) || !strings.Contains(lines[2], `"default":"en"`) || !strings.Contains(lines[2], `"outputSchema"`) || !strings.Contains(lines[2], `"examples"`) || !strings.Contains(lines[2], `"required":[]`) {
+		t.Fatalf("expected MCP annotations, strict inputSchema, outputSchema, examples, and explicit defaults in tools/list: %s", lines[2])
 	}
-	if !strings.Contains(lines[3], "trifecta_chain_count") || strings.Contains(lines[3], `"isError":true`) {
+	if !strings.Contains(lines[3], "trifecta_chain_count") || !strings.Contains(lines[3], `"structuredContent"`) || strings.Contains(lines[3], `"isError":true`) {
 		t.Fatalf("unexpected tricut_scan response: %s", lines[3])
 	}
-	if !strings.Contains(lines[4], "graph_metrics") || !strings.Contains(lines[4], "score_after") {
+	if !strings.Contains(lines[4], "graph_metrics") || !strings.Contains(lines[4], "score_after") || !strings.Contains(lines[4], `"structuredContent"`) {
 		t.Fatalf("unexpected tricut_explain_mincut response: %s", lines[4])
 	}
-	if !strings.Contains(lines[5], `\"clean\": true`) {
-		t.Fatalf("expected clean lockfile verification: %s", lines[5])
+	if !strings.Contains(lines[5], `\"clean\": true`) || !strings.Contains(lines[5], `"drifts":[]`) {
+		t.Fatalf("expected clean lockfile verification with non-null drifts array: %s", lines[5])
 	}
-	if !strings.Contains(lines[6], `\"dry_run\": true`) {
+	if !strings.Contains(lines[6], `\"dry_run\": true`) || !strings.Contains(lines[6], `"structuredContent"`) {
 		t.Fatalf("expected strictly dry-run preview_fix response: %s", lines[6])
 	}
-	if !strings.Contains(lines[7], `"isError":true`) {
-		t.Fatalf("expected isError=true for unknown tool: %s", lines[7])
+	if !strings.Contains(lines[7], `"isError":true`) || strings.Contains(lines[7], `"structuredContent"`) {
+		t.Fatalf("expected isError=true without structuredContent for unknown tool: %s", lines[7])
 	}
 	if rMethodErr.Error == nil || rMethodErr.Error.Code != -32601 {
 		t.Fatalf("expected -32601 method not found: %s", lines[8])
 	}
 	if rParseErr.Error == nil || rParseErr.Error.Code != -32700 {
 		t.Fatalf("expected -32700 parse error: %s", lines[9])
+	}
+}
+
+func TestMCPServerValidationAndVersionNegotiation(t *testing.T) {
+	missingRepo := filepath.Join(t.TempDir(), "does-not-exist")
+	fileAsRepo := filepath.Join(t.TempDir(), "not-a-dir.txt")
+	if err := lockfile.Write(fileAsRepo, lockfile.Lockfile{Version: lockfile.SchemaVersion}); err != nil {
+		t.Fatal(err)
+	}
+	cleanDir := t.TempDir()
+
+	reqs := []string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"tricut_scan","arguments":{"repo":` + mustJSON(missingRepo) + `}}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"tricut_explain_mincut","arguments":{"repo":` + mustJSON(fileAsRepo) + `}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"tricut_preview_fix","arguments":{"repo":` + mustJSON(cleanDir) + `}}}`,
+	}
+
+	var out bytes.Buffer
+	srv := &Server{}
+	if err := srv.Serve(strings.NewReader(strings.Join(reqs, "\n")+"\n"), &out); err != nil {
+		t.Fatalf("Serve failed: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("expected 4 responses, got %d:\n%s", len(lines), out.String())
+	}
+	if !strings.Contains(lines[0], `"protocolVersion":"2025-03-26"`) {
+		t.Fatalf("expected protocolVersion negotiation to echo 2025-03-26: %s", lines[0])
+	}
+	if !strings.Contains(lines[1], `"isError":true`) || strings.Contains(lines[1], `"structuredContent"`) {
+		t.Fatalf("expected isError=true for missing repo: %s", lines[1])
+	}
+	if !strings.Contains(lines[2], `"isError":true`) || !strings.Contains(lines[2], "not a directory") {
+		t.Fatalf("expected isError=true for file-as-repo: %s", lines[2])
+	}
+	if strings.Contains(lines[3], `"isError":true`) || !strings.Contains(lines[3], `"changes":[]`) {
+		t.Fatalf("expected non-null empty changes array for clean repo preview_fix: %s", lines[3])
 	}
 }
 
