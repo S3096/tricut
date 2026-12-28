@@ -2,6 +2,27 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [1.4.0] — MCP Parameter-Override, Stdio Launcher, Python AST Sandbox Detectors & Real-World Zero-FPR Hardening
+
+### New Source-Level Deep Analyzers (+5 Detectors → 133 Total)
+- **Guard Consistency & MCP Surface Expansion (`internal/analyzer/guardaudit/`)**:
+  - **`TRICUT-ASYM-004`**: Detects caller-controllable `follow_redirects` overrides bypassing active private-IP SSRF blocking in MCP tools, and unfiltered user option dicts merged into headless browser context constructors (`context_opts.update(...)`) without an explicit key allowlist.
+  - **`TRICUT-ASYM-005`**: Detects client-supplied network MCP server configs validated only by URL scheme (omitting the repository's SSRF validator), and Python headless-browser scrapers (`page.goto` / `driver.get`) bypassing sibling `requests.Session` response-hook SSRF guards.
+  - **`TRICUT-ASYM-006`**: Detects incomplete MCP stdio launcher allowlists that validate `command` via basename extraction (`Path(cmd).name` / `os.path.basename`) without rejecting path separators, or forward unfiltered caller `env` dicts (allowing `NODE_OPTIONS`, `PYTHONSTARTUP`, `PYTHONPATH`, `LD_PRELOAD` injection).
+  - **Enhanced `TRICUT-ASYM-003`**: Corroborates unvalidated Electron `setWindowOpenHandler` sinks with cross-file sandboxed preview `<iframe sandbox="... allow-popups">` surfaces.
+- **Custom Python AST Sandbox Escape Analyzer (`internal/analyzer/sandboxguard/`)**:
+  - **`TRICUT-SANDBOX-001`**: Detects custom Python AST-walking interpreters (`ast.parse` + `ast.Attribute` -> `getattr`) carrying a sandbox/allowlist contract that fail to block `_`-prefixed dunder attributes or expose dangerous introspection primitives (`getattr`, `setattr`, `delattr`, `type`, `vars`, `globals`, `locals`) in safe builtins.
+- **MCP Server TDQS & Schema Polish (`internal/mcpserver/`)**:
+  - Added MCP 2025-03-26 `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), strict `additionalProperties: false` JSON Schemas, explicit parameter `default` values, relative `lock_path` resolution, and concise behavior/usage guidance across all 4 built-in MCP tools.
+
+### Real-World Zero-FPR Precision Fixes
+- **Same-Language Guard Scoping (`TRICUT-ASYM-001`)**: Strictly isolates Python vs. JS/TS SSRF guards so backend Python guards never cross-flag frontend TypeScript/JS code; splits JS vs. Python HTTP sink matchers (eliminating JS `Map.get()` collisions); skips method definitions (`async fetch(request)`), relative browser `fetch("/...")`, constant-origin templates, pinned transport agents, and guard factory wrappers.
+- **Helper-Guarded External URL Handlers (`TRICUT-ASYM-003`)**: Exempts `setWindowOpenHandler` callbacks delegating `url` through validating helpers (`parseSafeUrl`, `isAllowedUrl`, `parseAllowedExternalUrl`, etc.).
+- **Wildcard CORS, OAuth & CI-Agent Precision (`TRICUT-MCP-008`, `TRICUT-TRANS-001`, `TRICUT-OAUTH-001`, `TRICUT-CIAGENT-*`, `TRICUT-CICD-002`)**:
+  - Excluded JSDoc comment lines, RFC 9728 `/.well-known/oauth-*` discovery handlers, and `connect-src 'none'` sandboxes from `TRICUT-MCP-008`.
+  - Exempted `enable_dns_rebinding_protection=False` when enforced behind cookie-free Bearer/API-key auth, custom Host/Origin guard middleware, or explicit `0.0.0.0`/`::` branches alongside enabled localhost protection.
+  - Exempted vendor IM/SaaS REST specs mandating `?access_token=` from `TRICUT-OAUTH-001`, vendored/minified static bundles (`cdn/`, `swagger-ui/`, `*.min.js`, `e2e/`, `evals/`, `examples/`, `website/`) from `agentcode`, and `merged == true` / tool-less `max_tokens <= 64` classifiers from CI-Agent alerts.
+
 ## [1.3.0] — Self-Derived Guard Consistency, MCP HTTP Bridge, HITL UI & CI-Agent Source Audit Release
 
 ### New Source-Level Deep Analyzers (+7 Detectors → 128 Total)

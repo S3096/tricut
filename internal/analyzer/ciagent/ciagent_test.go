@@ -189,4 +189,52 @@ jobs:
 	if got := Analyze(inlineFlow); len(got) != 1 || got[0].RuleID != "TRICUT-CIAGENT-001" {
 		t.Fatalf("expected TRICUT-CIAGENT-001 on inline flow pull_request_target, got %+v", got)
 	}
+
+	// 6. FP 5: Post-merge `merged == true` gate + tool-less short-token classifier -> 0% FP
+	mergedPR := model.Asset{
+		ID:      "cicd:post-merge.yml",
+		Kind:    model.AssetWorkflow,
+		Adapter: "cicd",
+		Path:    ".github/workflows/post-merge.yml",
+		Content: `name: Post-Merge Release Notes
+on:
+  pull_request_target:
+    types: [closed]
+jobs:
+  notes:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+`,
+	}
+	if got := Analyze(mergedPR); len(got) != 0 {
+		t.Fatalf("expected 0 findings on merged==true post-merge workflow, got %+v", got)
+	}
+
+	toollessLabeler := model.Asset{
+		ID:      "cicd:labeler.yml",
+		Kind:    model.AssetWorkflow,
+		Adapter: "cicd",
+		Path:    ".github/workflows/labeler.yml",
+		Content: `name: Issue Label Classifier
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  classify:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python3 -c 'call_api(max_tokens=16)'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+`,
+	}
+	if got := Analyze(toollessLabeler); len(got) != 0 {
+		t.Fatalf("expected 0 findings on tool-less max_tokens=16 classifier, got %+v", got)
+	}
 }

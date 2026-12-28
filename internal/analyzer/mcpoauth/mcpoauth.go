@@ -13,6 +13,7 @@ var (
 
 	// TRICUT-OAUTH-001: OAuth 2.1 violations (disabled PKCE, plain challenge, implicit/password grant, bearer token in query string)
 	rePKCEDisabled      = regexp.MustCompile(`(?i)(?:["']?(?:pkce|require_?pkce|use_?pkce|enable_?pkce)["']?\s*[:=]\s*false|code_challenge_method["']?\s*[:=]\s*["']plain["']|grant_types?_supported["']?\s*[:=]\s*\[[^\]]*["'](?:implicit|password)["']|grant_type["']?\s*[:=]\s*["'](?:implicit|password)["']|[?&](?:access_token|bearer_token|oauth_token)=[^&\s"']+)`)
+	reVendorQueryAPIURL = regexp.MustCompile(`(?i)(?:qyapi\.weixin\.qq\.com|api\.weixin\.qq\.com|oapi\.dingtalk\.com|open\.feishu\.cn|graph\.facebook\.com|api\.telegram\.org)`)
 	// TRICUT-OAUTH-002: Wildcard or plaintext non-loopback redirect_uri / open unauthenticated DCR
 	reInsecureRedirect  = regexp.MustCompile(`(?i)(?:redirect_uris?["']?\s*[:=]\s*(?:\[\s*)?["'](?:\*|https?://\*|http://(?:0\.0\.0\.0|[a-z0-9.-]+\.[a-z]{2,}))|allow_any_redirect["']?\s*[:=]\s*true|dynamic_client_registration_auth["']?\s*[:=]\s*["']none["'])`)
 	// TRICUT-OAUTH-003: Forbidden Token Passthrough / Confused Deputy & missing RFC 8707 audience validation
@@ -69,9 +70,22 @@ func Analyze(asset model.Asset) []model.Finding {
 		})
 	}
 
-	if loc := rePKCEDisabled.FindStringIndex(content); loc != nil {
-		line := lineNumber(content, loc[0])
+	for _, loc := range rePKCEDisabled.FindAllStringIndex(content, -1) {
 		ev := strings.TrimSpace(content[loc[0]:loc[1]])
+		// Exempt fixed third-party IM/SaaS REST APIs whose upstream specification mandates ?access_token= in client URLs.
+		if strings.HasPrefix(ev, "?") || strings.HasPrefix(ev, "&") {
+			lineStart := strings.LastIndex(content[:loc[0]], "\n") + 1
+			lineEnd := strings.Index(content[loc[1]:], "\n")
+			if lineEnd < 0 {
+				lineEnd = len(content)
+			} else {
+				lineEnd += loc[1]
+			}
+			if reVendorQueryAPIURL.MatchString(content[lineStart:lineEnd]) {
+				continue
+			}
+		}
+		line := lineNumber(content, loc[0])
 		add(
 			"TRICUT-OAUTH-001",
 			"MCP OAuth 2.1 Violation: Missing PKCE S256, Legacy Grant, or Query-String Bearer Token",
@@ -86,6 +100,7 @@ func Analyze(asset model.Asset) []model.Finding {
 			"oauth-enable-pkce",
 			line,
 		)
+		break
 	}
 
 	if loc := reInsecureRedirect.FindStringIndex(content); loc != nil {

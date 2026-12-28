@@ -21,6 +21,7 @@ import (
 	"github.com/S3096/tricut/internal/analyzer/memguard"
 	"github.com/S3096/tricut/internal/analyzer/ragsec"
 	"github.com/S3096/tricut/internal/analyzer/ruleengine"
+	"github.com/S3096/tricut/internal/analyzer/sandboxguard"
 	"github.com/S3096/tricut/internal/analyzer/script"
 	"github.com/S3096/tricut/internal/analyzer/secret"
 	"github.com/S3096/tricut/internal/analyzer/supplychain"
@@ -89,6 +90,7 @@ func RunInMemory(files []VirtualFile) (model.ScanResult, error) {
 		findings = append(findings, memguard.Analyze(a)...)
 		findings = append(findings, browsersec.Analyze(a)...)
 		findings = append(findings, ciagent.Analyze(a)...)
+		findings = append(findings, sandboxguard.Analyze(a)...)
 		findings = append(findings, supplychain.Analyze(a)...)
 	}
 	findings = append(findings, toolsquat.AnalyzeAssets(assets)...)

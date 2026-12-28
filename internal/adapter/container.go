@@ -144,22 +144,34 @@ var agentFrameworkImports = []string{
 }
 
 func hasSecuritySurfaceHint(lower string) bool {
-	// Electron external-link handler or protocol allowlist surface
+	// Electron external-link handler, protocol allowlist, or sandboxed iframe allow-popups surface
 	if (strings.Contains(lower, "setwindowopenhandler") && strings.Contains(lower, "openexternal")) ||
-		strings.Contains(lower, "opensafeexternal") {
+		strings.Contains(lower, "opensafeexternal") ||
+		(strings.Contains(lower, "allow-popups") && strings.Contains(lower, "sandbox")) {
 		return true
 	}
 	// HITL / Markdown JSON code-fence rendering surface
 	if strings.Contains(lower, "dangerouslysetinnerhtml") && strings.Contains(lower, "json.stringify") {
 		return true
 	}
-	// Explicit cloud-metadata / private-IP SSRF guard surface
-	if (strings.Contains(lower, "169.254.169.254") || strings.Contains(lower, "metadata.google.internal") ||
-		strings.Contains(lower, "isprivateip") || strings.Contains(lower, "isprivateaddress") ||
-		strings.Contains(lower, "is_private_ip") || strings.Contains(lower, "url_resolves_to_public") ||
-		strings.Contains(lower, "isblockedmetadata") || strings.Contains(lower, "guarded_http")) &&
-		(strings.Contains(lower, "fetch(") || strings.Contains(lower, "requests.") || strings.Contains(lower, "httpx.") ||
-			strings.Contains(lower, "undici") || strings.Contains(lower, "urllib") || strings.Contains(lower, "new url(") || strings.Contains(lower, "urlparse(")) {
+	// Custom Python AST-walking sandbox surface
+	if strings.Contains(lower, "ast.parse") && strings.Contains(lower, "ast.attribute") && strings.Contains(lower, "getattr(") {
+		return true
+	}
+	// MCP stdio config launcher / network MCP config URL validator surface
+	if strings.Contains(lower, "stdioserverparameters") || strings.Contains(lower, "stdioclienttransport") ||
+		((strings.Contains(lower, "mcp_config") || strings.Contains(lower, "connection_url")) &&
+			(strings.Contains(lower, "urlsplit") || strings.Contains(lower, "urlparse") || strings.Contains(lower, "new url("))) {
+		return true
+	}
+	// Explicit cloud-metadata / private-IP SSRF guard module (including standalone validator modules)
+	if isRepoSSRFGuardFile(lower) &&
+		(strings.Contains(lower, "def ") || strings.Contains(lower, "function ") ||
+			strings.Contains(lower, "ipaddress") || strings.Contains(lower, "getaddrinfo") ||
+			strings.Contains(lower, "fetch(") || strings.Contains(lower, "requests.") || strings.Contains(lower, "httpx.") ||
+			strings.Contains(lower, "undici") || strings.Contains(lower, "urllib") || strings.Contains(lower, "new url(") ||
+			strings.Contains(lower, "urlparse(") || strings.Contains(lower, "urlsplit(") || strings.Contains(lower, "playwright") ||
+			strings.Contains(lower, "page.goto")) {
 		return true
 	}
 	return false
@@ -174,7 +186,9 @@ func hasOutboundHTTPCall(lower string) bool {
 		strings.Contains(lower, "httpx.post(") ||
 		strings.Contains(lower, "urllib.request.urlopen(") ||
 		strings.Contains(lower, "axios.get(") ||
-		strings.Contains(lower, "undici.request(")
+		strings.Contains(lower, "undici.request(") ||
+		strings.Contains(lower, "page.goto(") ||
+		strings.Contains(lower, "driver.get(")
 }
 
 func isRepoSSRFGuardFile(lower string) bool {
@@ -185,7 +199,14 @@ func isRepoSSRFGuardFile(lower string) bool {
 		strings.Contains(lower, "is_private_ip") ||
 		strings.Contains(lower, "url_resolves_to_public") ||
 		strings.Contains(lower, "isblockedmetadata") ||
-		strings.Contains(lower, "guarded_http")
+		strings.Contains(lower, "guarded_http") ||
+		strings.Contains(lower, "validate_url") ||
+		strings.Contains(lower, "assertpublicurl") ||
+		strings.Contains(lower, "validate_egress") ||
+		strings.Contains(lower, "is_safe_upstream") ||
+		strings.Contains(lower, "block_private_ips") ||
+		strings.Contains(lower, `hooks["response"]`) ||
+		strings.Contains(lower, `hooks['response']`)
 }
 
 var goMCPSDKImports = []string{
@@ -200,7 +221,10 @@ func isTestCodePath(rel, nameLower string) bool {
 	norm := "/" + strings.ToLower(filepath.ToSlash(rel))
 	if strings.Contains(norm, "/tests/") || strings.Contains(norm, "/__tests__/") ||
 		strings.Contains(norm, "/test/") || strings.Contains(norm, "/testdata/") ||
-		strings.Contains(norm, "/test-servers/") || strings.Contains(norm, "/__mocks__/") {
+		strings.Contains(norm, "/test-servers/") || strings.Contains(norm, "/__mocks__/") ||
+		strings.Contains(norm, "/e2e/") || strings.Contains(norm, "/evals/") ||
+		strings.Contains(norm, "/examples/") || strings.Contains(norm, "/website/") ||
+		strings.Contains(norm, "/cdn/") || strings.Contains(norm, "/swagger-ui/") {
 		return true
 	}
 	return strings.HasSuffix(nameLower, "_test.go") ||
@@ -214,6 +238,8 @@ func isTestCodePath(rel, nameLower string) bool {
 		strings.HasSuffix(nameLower, ".test.jsx") ||
 		strings.HasSuffix(nameLower, ".spec.ts") ||
 		strings.HasSuffix(nameLower, ".spec.js") ||
+		strings.HasSuffix(nameLower, ".min.js") ||
+		strings.HasSuffix(nameLower, ".bundle.js") ||
 		strings.HasSuffix(nameLower, "test.java") ||
 		strings.HasSuffix(nameLower, "test.kt")
 }

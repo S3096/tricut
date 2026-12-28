@@ -200,7 +200,7 @@ func (b *graphBuilder) bestAutoFix(assetID string) (string, string, string, int)
 func (b *graphBuilder) findingDerivedCapabilities(assetID string) (hasExec, hasExfil, hasPriv bool) {
 	for _, f := range b.findingByA[assetID] {
 		switch {
-		case f.RuleID == "TRICUT-ASYM-001":
+		case f.RuleID == "TRICUT-ASYM-001" || f.RuleID == "TRICUT-ASYM-004" || f.RuleID == "TRICUT-ASYM-005":
 			hasExfil = true
 			hasPriv = true
 			continue
@@ -208,7 +208,7 @@ func (b *graphBuilder) findingDerivedCapabilities(assetID string) (hasExec, hasE
 			hasExfil = true
 			hasPriv = true
 			continue
-		case f.RuleID == "TRICUT-ASYM-003" || f.RuleID == "TRICUT-XSS-002":
+		case f.RuleID == "TRICUT-ASYM-003" || f.RuleID == "TRICUT-ASYM-006" || f.RuleID == "TRICUT-XSS-002" || f.RuleID == "TRICUT-SANDBOX-001":
 			hasExec = true
 			continue
 		case f.RuleID == "TRICUT-CIAGENT-001":

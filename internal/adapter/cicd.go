@@ -18,7 +18,7 @@ func (CICDAdapter) Name() string { return "cicd" }
 var (
 	reAIActionHint         = regexp.MustCompile(`(?i)(?:uses:\s*[^\n]*(?:claude|anthropic|openai|gemini|codex|copilot|cursor|aider|openclaw|mcp|llm|ai[-_]agent)|run:[^\n]*(?:\b(?:claude|codex|gemini|aider|openclaw|opencode|goose)\b|mcp-server)|\b(?:anthropic|openai|gemini|claude|copilot)[-_](?:api[-_]?key|token)\b|github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)|pull_request_target)`)
 	reUntrustedEventField  = regexp.MustCompile(`(?i)github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)`)
-	reCICDMaintainerGate   = regexp.MustCompile(`(?i)(?:author_association\s*==\s*['"](?:OWNER|MEMBER|COLLABORATOR)['"]|contains\s*\(\s*fromJSON\s*\([^)]*(?:OWNER|MEMBER|COLLABORATOR)[^)]*\)\s*,\s*github\.event\.[^)]*author_association\s*\)|github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository|github\.event\.pull_request\.head\.repo\.fork\s*==\s*false|!\s*github\.event\.pull_request\.head\.repo\.fork)`)
+	reCICDMaintainerGate   = regexp.MustCompile(`(?i)(?:author_association\s*==\s*['"](?:OWNER|MEMBER|COLLABORATOR)['"]|contains\s*\(\s*fromJSON\s*\([^)]*(?:OWNER|MEMBER|COLLABORATOR)[^)]*\)\s*,\s*github\.event\.[^)]*author_association\s*\)|github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository|github\.event\.pull_request\.head\.repo\.fork\s*==\s*false|!\s*github\.event\.pull_request\.head\.repo\.fork|github\.event\.pull_request\.merged\s*==\s*true)`)
 	reCICDPRTargetActive   = regexp.MustCompile(`(?m)(?:^\s*(?:-\s*)?pull_request_target\s*(?::|$)|^\s*on\s*:\s*(?:\[[^\]]*\bpull_request_target\b[^\]]*\]|pull_request_target\s*$))`)
 )
 

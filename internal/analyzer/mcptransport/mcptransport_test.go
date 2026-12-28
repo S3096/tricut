@@ -231,4 +231,35 @@ def run_server(
 	if got := Analyze(annotated); len(got) != 1 || got[0].RuleID != "TRICUT-TRANS-001" {
 		t.Fatalf("expected TRICUT-TRANS-001 on multi-line Annotated wildcard default, got %+v", got)
 	}
+
+	// FP 4: enable_dns_rebinding_protection=False scoped to 0.0.0.0 branch (while localhost enables True) OR with mandatory BearerAuth (no cookies) -> 0% FP
+	scopedBranch := model.Asset{
+		ID:      "agentcode:scoped_rebind.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/scoped_rebind.py",
+		Content: `from mcp.server.fastmcp import FastMCP
+def make_security(host: str):
+    if host in ("0.0.0.0", "::"):
+        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    return TransportSecuritySettings(enable_dns_rebinding_protection=True)
+`,
+	}
+	if got := Analyze(scopedBranch); len(got) != 0 {
+		t.Fatalf("expected 0 findings on 0.0.0.0-only rebind branch, got %+v", got)
+	}
+
+	bearerOnly := model.Asset{
+		ID:      "agentcode:bearer_mcp.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/bearer_mcp.py",
+		Content: `from mcp.server.fastmcp import FastMCP
+auth = BearerAuth()
+mcp = FastMCP("authed", enable_dns_rebinding_protection=False)
+`,
+	}
+	if got := Analyze(bearerOnly); len(got) != 0 {
+		t.Fatalf("expected 0 findings when mandatory cookie-free BearerAuth guards MCP, got %+v", got)
+	}
 }

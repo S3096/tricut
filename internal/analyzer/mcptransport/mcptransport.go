@@ -13,8 +13,13 @@ var (
 	// Strict MCP HTTP/SSE/Bridge transport context guard to maintain 0.0% FPR on unrelated web code.
 	reMCPTransportCtx = regexp.MustCompile(`(?i)(?:streamable[-_]?http|mcp-session-id|StreamableHTTPServerTransport|StreamableHTTP|SSEServerTransport|FastMCP|mcp\.server|mcp\.client|modelcontextprotocol|mark3labs/mcp-go|NewStreamableHTTPServer|NewSSEServer|ClientSession|StdioServerParameters|stdio_client|sse_client|streamablehttp_client|\bMCPServer\b|\bmcp_server\b|transport\s*[:=]\s*["'](?:sse|streamable-http|http)["'])`)
 
-	// TRICUT-TRANS-001 (direct patterns): Disabled DNS rebinding protection or raw wildcard CORS+Credentials headers.
-	reCORSWildcardCredsDirect = regexp.MustCompile(`(?i)(?:Access-Control-Allow-Origin["']?\s*[:=,]\s*["']\*["'][^\n]{0,120}Access-Control-Allow-Credentials["']?\s*[:=,]\s*["']true["']|enable_dns_rebinding_protection\s*[:=]\s*(?:False|false)|check_origin\s*[:=]\s*(?:False|false))`)
+	// TRICUT-TRANS-001 (direct patterns): raw wildcard CORS+Credentials headers vs disabled DNS rebinding protection.
+	reRawWildcardCORSHeader = regexp.MustCompile(`(?i)Access-Control-Allow-Origin["']?\s*[:=,]\s*["']\*["'][^\n]{0,120}Access-Control-Allow-Credentials["']?\s*[:=,]\s*["']true["']`)
+	reDisabledDNSRebind     = regexp.MustCompile(`(?i)(?:enable_dns_rebinding_protection\s*[:=]\s*(?:False|false)|check_origin\s*[:=]\s*(?:False|false))`)
+	reCustomOriginHostGuard = regexp.MustCompile(`(?i)(?:HostOriginGuard|OriginGuard|HostGuard|TRUSTED_HOSTS|ALLOWED_HOSTS|validate_origin|verify_origin_header|require_mcp_transport_security)`)
+	reWildcardHostBranch    = regexp.MustCompile(`(?i)if\s+[^\n]{0,80}(?:0\.0\.0\.0|::)[^\n]*:\s*(?:\n[ \t]+[^\n]*){0,4}enable_dns_rebinding_protection\s*[:=]\s*(?:False|false)`)
+	reEnabledDNSRebind      = regexp.MustCompile(`(?i)enable_dns_rebinding_protection\s*[:=]\s*(?:True|true)`)
+	reCookieAuthHint        = regexp.MustCompile(`(?i)(?:\bcookies?\b|SessionMiddleware|session_cookie)`)
 
 	// Multi-line CORSMiddleware(...) / cors(...) invocation extractors
 	rePyCORSMiddlewareCall = regexp.MustCompile(`(?i)(?:add_middleware\s*\(\s*CORSMiddleware\b|CORSMiddleware\s*\()`)
@@ -173,7 +178,7 @@ func Analyze(asset model.Asset) []model.Finding {
 }
 
 func detectCORSWildcardCredsOrDisabledRebind(active string) (int, string) {
-	if loc := reCORSWildcardCredsDirect.FindStringIndex(active); loc != nil {
+	if loc := reRawWildcardCORSHeader.FindStringIndex(active); loc != nil {
 		return loc[0], strings.TrimSpace(active[loc[0]:loc[1]])
 	}
 	// Multi-line Python CORSMiddleware(...) inspection (handles `allow_origins=var or ["*"]` and default `var = ["*"]`).
@@ -195,6 +200,17 @@ func detectCORSWildcardCredsOrDisabledRebind(active string) (int, string) {
 		block := extractBalancedParens(active, loc[1]-1, 450)
 		if reJSOriginWild.MatchString(block) && reJSCredsTrue.MatchString(block) {
 			return loc[0], compactWhitespace(block)
+		}
+	}
+	// Disabled DNS rebinding / check_origin=False: exempt when mandatory cookie-free Bearer/API-key auth
+	// or a custom Host/Origin guard middleware is enforced, or when disabled strictly inside an explicit
+	// 0.0.0.0/:: non-loopback branch while loopback enables protection.
+	if loc := reDisabledDNSRebind.FindStringIndex(active); loc != nil {
+		hasMandatoryBearerNoCookie := reAuthPresent.MatchString(active) && !reCookieAuthHint.MatchString(active)
+		hasCustomGuard := reCustomOriginHostGuard.MatchString(active)
+		isScopedWildcardBranch := reWildcardHostBranch.MatchString(active) && reEnabledDNSRebind.MatchString(active)
+		if !hasMandatoryBearerNoCookie && !hasCustomGuard && !isScopedWildcardBranch {
+			return loc[0], strings.TrimSpace(active[loc[0]:loc[1]])
 		}
 	}
 	return -1, ""

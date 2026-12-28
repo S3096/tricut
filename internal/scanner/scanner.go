@@ -26,6 +26,7 @@ import (
 	"github.com/S3096/tricut/internal/analyzer/memguard"
 	"github.com/S3096/tricut/internal/analyzer/ragsec"
 	"github.com/S3096/tricut/internal/analyzer/ruleengine"
+	"github.com/S3096/tricut/internal/analyzer/sandboxguard"
 	"github.com/S3096/tricut/internal/analyzer/script"
 	"github.com/S3096/tricut/internal/analyzer/secret"
 	"github.com/S3096/tricut/internal/analyzer/supplychain"
@@ -164,6 +165,7 @@ func Run(opts Options) (model.ScanResult, error) {
 					local = append(local, memguard.Analyze(a)...)
 					local = append(local, browsersec.Analyze(a)...)
 					local = append(local, ciagent.Analyze(a)...)
+					local = append(local, sandboxguard.Analyze(a)...)
 					local = append(local, mcpdrift.Analyze(a)...)
 					local = append(local, supplychain.Analyze(a)...)
 					perAsset[idx] = local

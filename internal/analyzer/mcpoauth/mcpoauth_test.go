@@ -60,4 +60,16 @@ func TestAnalyzeMCPOAuth21ViolationsAndZeroFPR(t *testing.T) {
 	if gf := Analyze(good); len(gf) != 0 {
 		t.Fatalf("expected 0 findings on hardened OAuth 2.1 config, got %+v", gf)
 	}
+
+	// FP 5: Third-party IM SaaS REST endpoint mandating ?access_token= per vendor spec must NOT trigger TRICUT-OAUTH-001.
+	vendorIM := model.Asset{
+		ID:      "agentcode:im/client.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/im/client.py",
+		Content: `url = f"https://qyapi.weixin.qq.com/cgi-bin/message/send?access_token={token}"`,
+	}
+	if vf := Analyze(vendorIM); len(vf) != 0 {
+		t.Fatalf("expected 0 findings on vendor SaaS query token spec, got %+v", vf)
+	}
 }

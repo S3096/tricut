@@ -24,8 +24,13 @@ var (
 	// Implicit untrusted PR/issue content ingestion (even without direct ${{ github.event.*.body }} YAML interpolation)
 	reImplicitPRDataFetch = regexp.MustCompile(`(?i)(?:\bgh\s+(?:pr|issue)\s+(?:diff|view|comment|list)\b|github\.rest\.(?:pulls|issues)\.(?:get|listFiles|listComments|listReviewComments)|github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref|number)|claude-code-action|anthropics/claude)`)
 
-	// Explicit maintainer / same-repository authorization guard preventing untrusted fork execution
-	reMaintainerGuard = regexp.MustCompile(`(?i)(?:author_association\s*==\s*['"](?:OWNER|MEMBER|COLLABORATOR)['"]|contains\s*\(\s*fromJSON\s*\([^)]*(?:OWNER|MEMBER|COLLABORATOR)[^)]*\)\s*,\s*github\.event\.[^)]*author_association\s*\)|github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository|github\.event\.pull_request\.head\.repo\.fork\s*==\s*false|!\s*github\.event\.pull_request\.head\.repo\.fork)`)
+	// Explicit maintainer / same-repository / post-merge authorization guard preventing untrusted fork execution
+	reMaintainerGuard = regexp.MustCompile(`(?i)(?:author_association\s*==\s*['"](?:OWNER|MEMBER|COLLABORATOR)['"]|contains\s*\(\s*fromJSON\s*\([^)]*(?:OWNER|MEMBER|COLLABORATOR)[^)]*\)\s*,\s*github\.event\.[^)]*author_association\s*\)|github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository|github\.event\.pull_request\.head\.repo\.fork\s*==\s*false|!\s*github\.event\.pull_request\.head\.repo\.fork|github\.event\.pull_request\.merged\s*==\s*true)`)
+
+	// Tool-less short fixed-token classification API call (e.g. max_tokens: 16 with no coding agent CLI/action)
+	reToollessClassifier = regexp.MustCompile(`(?i)\bmax_tokens\s*[:=]\s*(?:[1-9]|[1-5][0-9]|6[0-4])\b`)
+	reCodingAgentExec    = regexp.MustCompile(`(?i)(?:uses:\s*[^\n]*(?:claude[-_]?code|anthropics/claude|openai/codex|gemini[-_]?cli|aider|copilot[-_]?autofix|swe[-_]?agent|openhands|cursor|mcp)|run:\s*[^\n]*\b(?:claude|codex|aider|gemini|opencode|goose|openclaw|crewai)\b)`)
+	reBaseOnlyCheckout   = regexp.MustCompile(`(?is)actions/checkout@[^\n]+(?:\n[ \t]+[^\n]+){0,8}ref\s*:\s*["']?\$\{\{\s*github\.(?:workflow_sha|sha)\s*\}\}["']?`)
 )
 
 // Analyze audits GitHub Actions AI Coding Agent workflows for cross-step CI-Agent Lethal Trifecta
@@ -48,17 +53,22 @@ func Analyze(asset model.Asset) []model.Finding {
 	if !reCIAgentStep.MatchString(active) {
 		return nil
 	}
+	// Exempt tool-less, fixed short-token text classifiers (e.g. labeler with max_tokens <= 64 and no coding agent CLI/action).
+	if reToollessClassifier.MatchString(active) && !reCodingAgentExec.MatchString(active) {
+		return nil
+	}
 
 	hasMaintainerGate := reMaintainerGuard.MatchString(active)
 	hasSecrets := reCISecretRef.MatchString(active)
 	hasWritePerm := reCIWritePerm.MatchString(active)
 	hasUntrustedCheckout := reUntrustedHeadCheckot.MatchString(active)
+	isBaseOnlyReadOnly := reBaseOnlyCheckout.MatchString(active) && !hasUntrustedCheckout && !hasWritePerm && !reCodingAgentExec.MatchString(active)
 
 	var out []model.Finding
 
 	// TRICUT-CIAGENT-001: Privileged pull_request_target + AI coding agent Lethal Trifecta.
 	if loc := rePRTargetTrigger.FindStringIndex(active); loc != nil {
-		if !hasMaintainerGate && (hasUntrustedCheckout || hasSecrets || hasWritePerm) {
+		if !hasMaintainerGate && !isBaseOnlyReadOnly && (hasUntrustedCheckout || hasSecrets || hasWritePerm) {
 			line := lineNumber(content, loc[0])
 			reasons := []string{"pull_request_target", "AI agent step"}
 			if hasUntrustedCheckout {

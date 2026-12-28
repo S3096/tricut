@@ -22,6 +22,9 @@ match:
       pattern: '(?im)^\s*permissions\s*:\s*write-all\b'
     - type: regex
       pattern: '(?m)^\s*(?:-\s*)?pull_request_target\s*(?::|$)'
+exclude_patterns:
+  - '(?i)github\.event\.pull_request\.merged\s*==\s*true'
+  - '(?i)github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository'
 remediation:
   autofix_id: "gha-tighten-permissions"
   fix_cost: 1

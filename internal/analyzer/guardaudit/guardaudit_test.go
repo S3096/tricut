@@ -361,3 +361,221 @@ app.include_router(tools_router, prefix="/api/v1", dependencies=[Depends(require
 		t.Fatalf("expected 0 findings when only health_router omits transport security, got %+v", hgot)
 	}
 }
+
+func TestAnalyzeAssets_V140NewDetectorsAndAllFPFixes(t *testing.T) {
+	// 1. FP 1: Python SSRF guard MUST NOT flag TS/JS frontend relative fetch, Map.get(), method defs, or guard wrappers!
+	pyGuard := model.Asset{
+		ID:       "agentcode:backend/net.py",
+		Kind:     model.AssetWorkflow,
+		Adapter:  "agentcode",
+		Path:     "/tmp/synth-fp1/backend/net.py",
+		Metadata: map[string]any{"repo_root": "/tmp/synth-fp1"},
+		Content:  "def validate_url(u: str) -> bool:\n    return '169.254.169.254' not in u\n",
+	}
+	tsFrontend := model.Asset{
+		ID:       "agentcode:ui/api.ts",
+		Kind:     model.AssetWorkflow,
+		Adapter:  "agentcode",
+		Path:     "/tmp/synth-fp1/ui/api.ts",
+		Metadata: map[string]any{"repo_root": "/tmp/synth-fp1"},
+		Content: `const API_BASE = "https://api.example.com";
+const requests = new Map<string, AbortController>();
+export const worker = {
+  async fetch(request: Request) { return request; }
+};
+export async function loadStatus(id: string) {
+  requests.get(id)?.abort();
+  await fetch("/api/v1/status");
+  return fetch(` + "`${API_BASE}/items`" + `);
+}
+`,
+	}
+	if got := AnalyzeAssets([]model.Asset{pyGuard, tsFrontend}); len(got) != 0 {
+		t.Fatalf("expected 0 cross-language/frontend FPs, got %+v", got)
+	}
+
+	// 2. FP 2: Helper-guarded shell.openExternal(allowed) inside setWindowOpenHandler -> 0% FP
+	safeHelperElectron := model.Asset{
+		ID:      "agentcode:desktop/win.ts",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "/tmp/synth-fp2/desktop/win.ts",
+		Content: `import { shell } from "electron";
+export function init(win: any) {
+  win.webContents.setWindowOpenHandler(({ url }: { url: string }) => {
+    const allowed = parseSafeUrl(url);
+    if (allowed) {
+      void shell.openExternal(allowed);
+    }
+    return { action: "deny" };
+  });
+}
+`,
+	}
+	if got := AnalyzeAssets([]model.Asset{safeHelperElectron}); len(got) != 0 {
+		t.Fatalf("expected 0 FPs on helper-guarded setWindowOpenHandler, got %+v", got)
+	}
+
+	// 3. Pattern 1 (TRICUT-ASYM-004): MCP tool exposing follow_redirects override + unfiltered browser context dict merge
+	vulnOverride := model.Asset{
+		ID:      "agentcode:mcp/fetcher.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "/tmp/synth-p1/mcp/fetcher.py",
+		Content: `from mcp.server.fastmcp import FastMCP
+mcp = FastMCP("fetcher")
+session.block_private_ips = True
+
+@mcp.tool()
+def fetch_page(url: str, follow_redirects: str = "safe"):
+    return client.get(url, follow_redirects=follow_redirects)
+`,
+	}
+	if got := AnalyzeAssets([]model.Asset{vulnOverride}); len(got) != 1 || got[0].RuleID != "TRICUT-ASYM-004" {
+		t.Fatalf("expected TRICUT-ASYM-004 on follow_redirects override, got %+v", got)
+	}
+
+	vulnBrowserDict := model.Asset{
+		ID:      "agentcode:mcp/browser.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "/tmp/synth-p1b/mcp/browser.py",
+		Content: `from mcp.server.fastmcp import FastMCP
+from playwright.async_api import async_playwright
+mcp = FastMCP("browser")
+block_private_ips = True
+
+@mcp.tool()
+async def browse(url: str, extra_args: dict):
+    context_opts = {"ignore_https_errors": False}
+    context_opts.update(extra_args)
+    return context_opts
+`,
+	}
+	if got := AnalyzeAssets([]model.Asset{vulnBrowserDict}); len(got) != 1 || got[0].RuleID != "TRICUT-ASYM-004" {
+		t.Fatalf("expected TRICUT-ASYM-004 on unfiltered browser context dict merge, got %+v", got)
+	}
+
+	// 4. Pattern 2 (TRICUT-ASYM-005): Scheme-only network MCP config bypassing sibling SSRF validator + response hook vs browser
+	ssrfUtil := model.Asset{
+		ID:       "agentcode:net/validator.py",
+		Kind:     model.AssetWorkflow,
+		Adapter:  "agentcode",
+		Path:     "/tmp/synth-p2/net/validator.py",
+		Metadata: map[string]any{"repo_root": "/tmp/synth-p2"},
+		Content: `def validate_public_url(u: str) -> bool:
+    return "169.254.169.254" not in u
+session.hooks["response"].append(validate_public_url)
+`,
+	}
+	schemeOnlyMCP := model.Asset{
+		ID:       "agentcode:ws/mcp_cfg.py",
+		Kind:     model.AssetWorkflow,
+		Adapter:  "agentcode",
+		Path:     "/tmp/synth-p2/ws/mcp_cfg.py",
+		Metadata: map[string]any{"repo_root": "/tmp/synth-p2"},
+		Content: `from urllib.parse import urlsplit
+def filter_mcp_configs(mcp_configs: list):
+    out = []
+    for cfg in mcp_configs:
+        url = cfg.get("connection_url", "")
+        if urlsplit(url).scheme in {"http", "https", "ws", "wss"}:
+            out.append(cfg)
+    return out
+`,
+	}
+	headlessScraper := model.Asset{
+		ID:       "agentcode:scrapers/browser.py",
+		Kind:     model.AssetWorkflow,
+		Adapter:  "agentcode",
+		Path:     "/tmp/synth-p2/scrapers/browser.py",
+		Metadata: map[string]any{"repo_root": "/tmp/synth-p2"},
+		Content: `async def scrape(page, target_url: str):
+    await page.goto(target_url)
+    return await page.content()
+`,
+	}
+	p2Got := AnalyzeAssets([]model.Asset{ssrfUtil, schemeOnlyMCP, headlessScraper})
+	p2Count := 0
+	for _, f := range p2Got {
+		if f.RuleID == "TRICUT-ASYM-005" {
+			p2Count++
+		}
+	}
+	if p2Count != 2 {
+		t.Fatalf("expected 2 TRICUT-ASYM-005 findings (scheme-only MCP + browser hook asymmetry), got %d: %+v", p2Count, p2Got)
+	}
+
+	// 5. Pattern 3 (TRICUT-ASYM-003 + sandboxed iframe allow-popups cross-file corroboration)
+	previewIframe := model.Asset{
+		ID:       "agentcode:ui/Preview.tsx",
+		Kind:     model.AssetWorkflow,
+		Adapter:  "agentcode",
+		Path:     "/tmp/synth-p3/ui/Preview.tsx",
+		Metadata: map[string]any{"repo_root": "/tmp/synth-p3"},
+		Content:  `export const Preview = () => <iframe sandbox="allow-scripts allow-popups" srcDoc="<p>hi</p>" />;`,
+	}
+	rawMainWin := model.Asset{
+		ID:       "agentcode:main/win.ts",
+		Kind:     model.AssetWorkflow,
+		Adapter:  "agentcode",
+		Path:     "/tmp/synth-p3/main/win.ts",
+		Metadata: map[string]any{"repo_root": "/tmp/synth-p3"},
+		Content: `import { shell } from "electron";
+export function bind(win: any) {
+  win.webContents.setWindowOpenHandler(({ url }: { url: string }) => {
+    shell.openExternal(url);
+    return { action: "deny" };
+  });
+}
+`,
+	}
+	p3Got := AnalyzeAssets([]model.Asset{previewIframe, rawMainWin})
+	if len(p3Got) != 1 || p3Got[0].RuleID != "TRICUT-ASYM-003" || !strings.Contains(p3Got[0].Evidence, "allow-popups") {
+		t.Fatalf("expected TRICUT-ASYM-003 with allow-popups corroboration, got %+v", p3Got)
+	}
+
+	// 6. Pattern 4 (TRICUT-ASYM-006): Incomplete MCP stdio launcher allowlist (unfiltered env + basename-only check)
+	vulnStdio := model.Asset{
+		ID:      "agentcode:mcp/stdio_val.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "/tmp/synth-p4/mcp/stdio_val.py",
+		Content: `from pathlib import Path
+from mcp import StdioServerParameters
+
+ALLOWED_COMMANDS = {"npx", "uvx", "python3", "node"}
+
+def build_stdio(cfg: dict):
+    cmd = cfg["command"]
+    if Path(cmd).name not in ALLOWED_COMMANDS:
+        raise ValueError("blocked")
+    return StdioServerParameters(command=cmd, args=cfg.get("args", []), env=cfg.get("env"))
+`,
+	}
+	if got := AnalyzeAssets([]model.Asset{vulnStdio}); len(got) != 1 || got[0].RuleID != "TRICUT-ASYM-006" {
+		t.Fatalf("expected TRICUT-ASYM-006 on incomplete stdio validator, got %+v", got)
+	}
+
+	safeStdio := model.Asset{
+		ID:      "agentcode:mcp/stdio_safe.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "/tmp/synth-p4/mcp/stdio_safe.py",
+		Content: `from mcp import StdioServerParameters
+
+ALLOWED_COMMANDS = {"npx", "uvx", "python3", "node"}
+ALLOWED_ENV = {"LOG_LEVEL", "TZ"}
+
+def build_stdio(cfg: dict):
+    cmd = cfg["command"]
+    if "/" in cmd or "\\" in cmd or cmd not in ALLOWED_COMMANDS:
+        raise ValueError("blocked")
+    clean_env = {k: v for k, v in (cfg.get("env") or {}).items() if k in ALLOWED_ENV}
+    return StdioServerParameters(command=cmd, args=cfg.get("args", []), env=clean_env)
+`,
+	}
+	if got := AnalyzeAssets([]model.Asset{safeStdio}); len(got) != 0 {
+		t.Fatalf("expected 0 findings on hardened stdio validator, got %+v", got)
+	}
+}

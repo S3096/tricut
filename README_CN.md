@@ -12,7 +12,7 @@
 
 **帮 Claude Code、Cursor 与 MCP 防住“跨工具泄密”与“运行时劫持”的开源安全工具。**
 
-<sub>零 CGO 纯 Go 单二进制（<code>v1.3.0</code>）· 仅 2 个直接依赖 · 0 遥测 · 0 外链 CDN</sub>
+<sub>零 CGO 纯 Go 单二进制（<code>v1.4.0</code>）· 仅 2 个直接依赖 · 0 遥测 · 0 外链 CDN</sub>
 
 <p>
   <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF_WASM_%E9%9D%B6%E5%9C%BA-7C3AED?style=for-the-badge&logo=webassembly&logoColor=white" alt="浏览器 WASM 在线靶场" /></a>
@@ -22,7 +22,7 @@
 
 <p>
   <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/S3096/tricut/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI 状态" /></a>
-  <a href="https://github.com/S3096/tricut/releases/tag/v1.3.0"><img src="https://img.shields.io/badge/release-v1.3.0-3B82F6?style=flat-square" alt="版本 v1.3.0" /></a>
+  <a href="https://github.com/S3096/tricut/releases/tag/v1.4.0"><img src="https://img.shields.io/badge/release-v1.4.0-3B82F6?style=flat-square" alt="版本 v1.4.0" /></a>
   <a href="https://www.npmjs.com/package/tricut"><img src="https://img.shields.io/npm/v/tricut?style=flat-square&color=CB3837&logo=npm&logoColor=white" alt="npm tricut" /></a>
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 协议" /></a>
@@ -78,7 +78,7 @@
 
 | 防线层级 | 核心命令 | 解决什么问题 |
 | :--- | :--- | :--- |
-| **静态体检** | `tricut scan` | 零执行扫描 **19+ 国内外 AI 生态**（128 项检测），`11.5 µs` 精确**最小割**直指 1–2 处最小改法。 |
+| **静态体检** | `tricut scan` | 零执行扫描 **19+ 国内外 AI 生态**（133 项检测），`11.5 µs` 精确**最小割**直指 1–2 处最小改法。 |
 | **原生 Hooks** | `tricut hook` | 一行接管 **Claude Code & Cursor** 原生 Hook（`<5 ms`），零明文 SHA-256 跨轮次污点拦断（`7/7` 自测）。 |
 | **准入修复** | `tricut vet` · `fix` | 安装前 `SAFE / REVIEW / BLOCK` 裁决、**22 项快照可回滚修复**与 Ed25519 签名锁。 |
 | **实时护盾** | `tricut proxy` · `run` | 七层 MCP/LLM 防火墙（IFC 编码走私、慢速滴漏、蜜罐、HITL 审批）+ OS 内核沙箱（**80/80** 红队）。 |
@@ -103,7 +103,7 @@
 | **Homebrew** | `brew install S3096/tap/tricut` | macOS & Linux |
 | **一键安装脚本** | `curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh \| sh` | 单二进制 · SHA-256 校验 |
 | **Docker** | `docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo` | 多架构 `scratch` · 零系统 CVE |
-| **Go / CI / 预编译包** | `go install github.com/S3096/tricut/cmd/tricut@latest` | Go 1.24+ · `uses: S3096/tricut@v1` · [Releases 与 `.vsix`](https://github.com/S3096/tricut/releases/tag/v1.3.0) |
+| **Go / CI / 预编译包** | `go install github.com/S3096/tricut/cmd/tricut@latest` | Go 1.24+ · `uses: S3096/tricut@v1` · [Releases 与 `.vsix`](https://github.com/S3096/tricut/releases/tag/v1.4.0) |
 
 ### 10 秒上手
 
@@ -218,7 +218,7 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
       <sub><code>tricut scan</code> · 信任任何仓库或本机配置前的零执行全景体检。</sub>
       <ul>
         <li>覆盖 <strong>19+ 国内外 AI 生态</strong>，支持整仓、本机与 PR 增量扫描，绝不执行不可信代码。</li>
-        <li><strong>128 项检测能力</strong>（75 条双语 YAML 规则 + 53 项深度引擎），直击 2025–2026 CVE、同仓防线旁路、MCP HTTP 网关、HITL 弹窗逃逸、CI-Agent 污点链、RAG 与 OAuth 2.1。</li>
+        <li><strong>133 项检测能力</strong>（75 条双语 YAML 规则 + 58 项深度引擎），直击 2025–2026 CVE、同仓防线旁路、MCP Stdio/HTTP 网关、Python AST 沙箱逃逸、HITL 弹窗逃逸、CI-Agent 污点链、RAG 与 OAuth 2.1。</li>
         <li><strong>4 跳静态反混淆与反射还原</strong>，跨五语言把隐蔽 Sink 直接反哺回攻击图。</li>
         <li>高容错解析：兼容 BOM / CRLF / JSONC，显式告警防静默漏检，原生支持企业私有 CA。</li>
       </ul>
