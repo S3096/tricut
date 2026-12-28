@@ -74,6 +74,9 @@ func TestMCPServerProtocolAndTools(t *testing.T) {
 	if !strings.Contains(lines[2], "tricut_scan") || !strings.Contains(lines[2], "tricut_preview_fix") {
 		t.Fatalf("missing expected tools in tools/list: %s", lines[2])
 	}
+	if !strings.Contains(lines[2], `"readOnlyHint":true`) || !strings.Contains(lines[2], `"additionalProperties":false`) || !strings.Contains(lines[2], `"default":"en"`) {
+		t.Fatalf("expected MCP annotations, strict schema, and explicit defaults in tools/list: %s", lines[2])
+	}
 	if !strings.Contains(lines[3], "trifecta_chain_count") || strings.Contains(lines[3], `"isError":true`) {
 		t.Fatalf("unexpected tricut_scan response: %s", lines[3])
 	}
