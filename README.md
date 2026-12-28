@@ -27,7 +27,7 @@
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 License" /></a>
   <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.S3096/tricut"><img src="https://img.shields.io/badge/Official%20MCP%20Registry-active-10B981?style=flat-square" alt="Official MCP Registry" /></a>
-  <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama-MCP%20Server-0EA5E9?style=flat-square" alt="Glama MCP Server" /></a>
+  <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama_TDQS-A_(4.6%2F5.0)-10B981?style=flat-square" alt="Glama TDQS Grade A (4.6/5.0)" /></a>
   <a href="https://www.tensorblock.co/mcp/servers/github-s3096-tricut-c4615aed"><img src="https://img.shields.io/badge/TensorBlock-MCP%20Index-6366F1?style=flat-square" alt="Indexed on TensorBlock MCP Index" /></a>
 </p>
 
@@ -357,7 +357,7 @@ tricut run --sandbox auto --policy approve -- npx -y @modelcontextprotocol/serve
 ```
 
 > [!NOTE]
-> **Built-in Read-Only MCP Server ([Glama](https://glama.ai/mcp/servers/S3096/tricut)):** Run `npx -y tricut mcp-server` to expose 4 local audit tools (`tricut_scan`, `tricut_explain_mincut`, `tricut_verify_lockfile`, `tricut_preview_fix`), or test it online via [MCP Inspector](https://glama.ai/mcp/inspector).
+> **Built-in Read-Only MCP Server ([Glama TDQS A · 4.6/5.0](https://glama.ai/mcp/servers/S3096/tricut)):** Run `npx -y tricut mcp-server` to expose 4 MCP `2025-06-18` audit tools with `outputSchema` & `annotations` (`tricut_scan`, `tricut_explain_mincut`, `tricut_verify_lockfile`, `tricut_preview_fix`), or test it online via [MCP Inspector](https://glama.ai/mcp/inspector).
 
 <details>
 <summary><strong>More Workflows: Pre-Install Vetting, Canaries, Zero-Secret Broker &amp; Policy Learning</strong></summary>
