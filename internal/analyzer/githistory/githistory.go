@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -43,12 +44,19 @@ func AnalyzeRepo(ctx context.Context, repoDir string, opts Options) []model.Find
 	cctx, cancel := context.WithTimeout(ctx, opts.Timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(cctx, "git", "-C", repoDir, "log",
+	cmd := exec.CommandContext(cctx, "git",
+		"-c", "core.hooksPath=/dev/null",
+		"-c", "core.fsmonitor=false",
+		"-c", "core.sshCommand=false",
+		"-c", "diff.external=",
+		"-c", "protocol.ext.allow=never",
+		"-C", repoDir, "log",
 		fmt.Sprintf("-n%d", opts.MaxCommits),
 		"--no-color",
 		"--pretty=format:TRICUT_COMMIT:%h|%an|%s",
 		"-p",
 	)
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1")
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	if err := cmd.Run(); err != nil || out.Len() == 0 {

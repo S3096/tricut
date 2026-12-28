@@ -263,3 +263,49 @@ mcp = FastMCP("authed", enable_dns_rebinding_protection=False)
 		t.Fatalf("expected 0 findings when mandatory cookie-free BearerAuth guards MCP, got %+v", got)
 	}
 }
+
+func TestAnalyze_DetectsOAuth21DCRRedirectSchemeXSS(t *testing.T) {
+	dcrAnyURL := model.Asset{
+		ID:      "agentcode:oauth/dcr.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/oauth/dcr.py",
+		Content: `from pydantic import BaseModel, AnyUrl
+class ClientRegisterRequest(BaseModel):
+    client_name: str
+    redirect_uris: list[AnyUrl]
+`,
+	}
+	if got := Analyze(dcrAnyURL); len(got) != 1 || got[0].RuleID != "TRICUT-TRANS-005" {
+		t.Fatalf("expected TRICUT-TRANS-005 on AnyUrl redirect_uris without scheme guard, got %+v", got)
+	}
+
+	spaSink := model.Asset{
+		ID:      "agentcode:oauth/consent.ts",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "web/oauth/consent.ts",
+		Content: `export function finishConsent(resp: { redirect_url: string }) {
+  window.location.replace(resp.redirect_url);
+}
+`,
+	}
+	if got := Analyze(spaSink); len(got) != 1 || got[0].RuleID != "TRICUT-TRANS-005" {
+		t.Fatalf("expected TRICUT-TRANS-005 on unvalidated window.location.replace(redirect_url), got %+v", got)
+	}
+
+	safeDCR := model.Asset{
+		ID:      "agentcode:oauth/dcr_safe.py",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/oauth/dcr_safe.py",
+		Content: `from pydantic import BaseModel, AnyHttpUrl
+class ClientRegisterRequest(BaseModel):
+    client_name: str
+    redirect_uris: list[AnyHttpUrl]
+`,
+	}
+	if got := Analyze(safeDCR); len(got) != 0 {
+		t.Fatalf("expected 0 findings on AnyHttpUrl redirect_uris, got %+v", got)
+	}
+}

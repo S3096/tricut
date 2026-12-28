@@ -19,7 +19,7 @@ var (
 	// Privileged CI capabilities: live API/deploy secrets, write permissions, or untrusted head checkout
 	reCISecretRef          = regexp.MustCompile(`\$\{\{\s*secrets\.[A-Za-z0-9_]+\s*\}\}`)
 	reCIWritePerm          = regexp.MustCompile(`(?im)^\s*(?:permissions\s*:\s*write-all\b|(?:contents|pull-requests|issues|id-token|packages|actions)\s*:\s*write\b)`)
-	reUntrustedHeadCheckot = regexp.MustCompile(`(?is)actions/checkout@[^\n]+(?:\n[ \t]+[^\n]+){0,12}ref\s*:\s*["']?(?:\$\{\{\s*github\.event\.pull_request\.head\.(?:sha|ref)\s*\}\}|refs/pull/\$\{\{\s*github\.event\.pull_request\.number\s*\}\}/(?:merge|head))["']?`)
+	reUntrustedHeadCheckot = regexp.MustCompile(`(?is)actions/checkout@[^\n]+(?:\n(?:[ \t]*|[ \t]+[^\n]+)){0,12}ref\s*:\s*["']?(?:\$\{\{\s*(?:github\.event\.pull_request\.head\.(?:sha|ref)|github\.head_ref)\s*\}\}|refs/pull/\$\{\{\s*github\.event\.pull_request\.number\s*\}\}/(?:merge|head))["']?`)
 
 	// Implicit untrusted PR/issue content ingestion (even without direct ${{ github.event.*.body }} YAML interpolation)
 	reImplicitPRDataFetch = regexp.MustCompile(`(?i)(?:\bgh\s+(?:pr|issue)\s+(?:diff|view|comment|list)\b|github\.rest\.(?:pulls|issues)\.(?:get|listFiles|listComments|listReviewComments)|github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref|number)|claude-code-action|anthropics/claude)`)
@@ -30,8 +30,39 @@ var (
 	// Tool-less short fixed-token classification API call (e.g. max_tokens: 16 with no coding agent CLI/action)
 	reToollessClassifier = regexp.MustCompile(`(?i)\bmax_tokens\s*[:=]\s*(?:[1-9]|[1-5][0-9]|6[0-4])\b`)
 	reCodingAgentExec    = regexp.MustCompile(`(?i)(?:uses:\s*[^\n]*(?:claude[-_]?code|anthropics/claude|openai/codex|gemini[-_]?cli|aider|copilot[-_]?autofix|swe[-_]?agent|openhands|cursor|mcp)|run:\s*[^\n]*\b(?:claude|codex|aider|gemini|opencode|goose|openclaw|crewai)\b)`)
-	reBaseOnlyCheckout   = regexp.MustCompile(`(?is)actions/checkout@[^\n]+(?:\n[ \t]+[^\n]+){0,8}ref\s*:\s*["']?\$\{\{\s*github\.(?:workflow_sha|sha)\s*\}\}["']?`)
+	reBaseOnlyCheckout   = regexp.MustCompile(`(?is)actions/checkout@[^\n]+(?:\n(?:[ \t]*|[ \t]+[^\n]+)){0,8}ref\s*:\s*["']?\$\{\{\s*github\.(?:workflow_sha|sha)\s*\}\}["']?`)
+	reContentsOrAllWrite = regexp.MustCompile(`(?im)^\s*(?:permissions\s*:\s*write-all\b|contents\s*:\s*write\b|actions\s*:\s*write\b|id-token\s*:\s*write\b|packages\s*:\s*write\b)`)
+	reUntrustedEvtExpr   = regexp.MustCompile(`(?i)\$\{\{\s*github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)`)
+	reEnvBlockHdr        = regexp.MustCompile(`^([ \t]*(?:-[ \t]+)?)env\s*:\s*$`)
+	reEnvAssign          = regexp.MustCompile(`^[ \t]*[A-Za-z_][A-Za-z0-9_]*\s*:\s*["']?\$\{\{`)
 )
+
+func hasUnsafeEventInterp(maskedYAML string) bool {
+	inEnv := false
+	envIndent := -1
+	for _, ln := range strings.Split(maskedYAML, "\n") {
+		if strings.TrimSpace(ln) == "" {
+			continue
+		}
+		indent := len(ln) - len(strings.TrimLeft(ln, " \t"))
+		if inEnv && indent <= envIndent {
+			inEnv = false
+			envIndent = -1
+		}
+		if m := reEnvBlockHdr.FindStringSubmatch(ln); len(m) >= 2 {
+			inEnv = true
+			envIndent = len(m[1])
+			continue
+		}
+		if reUntrustedEvtExpr.MatchString(ln) {
+			if inEnv && reEnvAssign.MatchString(ln) {
+				continue
+			}
+			return true
+		}
+	}
+	return false
+}
 
 // Analyze audits GitHub Actions AI Coding Agent workflows for cross-step CI-Agent Lethal Trifecta
 // taint chains:
@@ -61,8 +92,9 @@ func Analyze(asset model.Asset) []model.Finding {
 	hasMaintainerGate := reMaintainerGuard.MatchString(active)
 	hasSecrets := reCISecretRef.MatchString(active)
 	hasWritePerm := reCIWritePerm.MatchString(active)
+	hasHighWritePerm := reContentsOrAllWrite.MatchString(active)
 	hasUntrustedCheckout := reUntrustedHeadCheckot.MatchString(active)
-	isBaseOnlyReadOnly := reBaseOnlyCheckout.MatchString(active) && !hasUntrustedCheckout && !hasWritePerm && !reCodingAgentExec.MatchString(active)
+	isBaseOnlyReadOnly := reBaseOnlyCheckout.MatchString(active) && !hasUntrustedCheckout && !hasHighWritePerm && !reCodingAgentExec.MatchString(active) && !hasUnsafeEventInterp(active)
 
 	var out []model.Finding
 

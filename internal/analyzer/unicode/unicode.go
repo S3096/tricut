@@ -2,10 +2,26 @@ package unicode
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/S3096/tricut/internal/model"
 )
+
+func isCompiledFrontendBundle(path string) bool {
+	norm := "/" + strings.ToLower(filepath.ToSlash(strings.ReplaceAll(path, `\`, "/")))
+	for _, seg := range []string{"/_next/static/", "/monaco/", "/vscode-web/", "/meta-inf/resources/", "/swagger-ui/", "/vendor/"} {
+		if strings.Contains(norm, seg) {
+			return true
+		}
+	}
+	base := strings.ToLower(filepath.Base(norm))
+	return strings.HasSuffix(base, ".min.js") ||
+		strings.HasSuffix(base, ".bundle.js") ||
+		strings.HasSuffix(base, "-bundle.js") ||
+		strings.Contains(base, ".worker.") ||
+		base == "loader.js"
+}
 
 // Analyze inspects an asset's text content for invisible prompt-injection vectors:
 // 1. Unicode Tag block (U+E0000-U+E007F) steganography (with hidden ASCII decoding)
@@ -104,7 +120,9 @@ func Analyze(asset model.Asset) []model.Finding {
 		})
 	}
 
-	if bidiCount > 0 {
+	skipCompiledNoise := isCompiledFrontendBundle(asset.Path)
+
+	if bidiCount > 0 && !skipCompiledNoise {
 		findings = append(findings, model.Finding{
 			ID:            fmt.Sprintf("unicode-bidi:%s:%d", asset.ID, bidiLine),
 			RuleID:        "TRICUT-UNI-002",
@@ -128,7 +146,7 @@ func Analyze(asset model.Asset) []model.Finding {
 		})
 	}
 
-	if zwCount >= 8 {
+	if zwCount >= 8 && !skipCompiledNoise {
 		findings = append(findings, model.Finding{
 			ID:            fmt.Sprintf("unicode-zw:%s:%d", asset.ID, zwLine),
 			RuleID:        "TRICUT-UNI-003",

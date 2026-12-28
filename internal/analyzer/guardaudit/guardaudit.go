@@ -12,7 +12,10 @@ import (
 
 var (
 	// --- SSRF Guard Oracle & Sibling Sink Bypass (TRICUT-ASYM-001) ---
-	reSSRFMetadataLiteral = regexp.MustCompile(`(?i)(?:169\.254\.169\.254|169\.254\.170\.2|metadata\.google\.internal|metadata\.goog|fd00:ec2::254|100\.100\.100\.200|168\.63\.129\.16)`)
+	reSSRFMetadataLiteral   = regexp.MustCompile(`(?i)(?:169\.254\.169\.254|169\.254\.170\.2|metadata\.google\.internal|metadata\.goog|fd00:ec2::254|100\.100\.100\.200|168\.63\.129\.16)`)
+	reSSRFBlockingSemantics = regexp.MustCompile(`(?i)(?:is_?private|is_?link_?local|is_?loopback|block|deny|forbid|refuse|reject|disallow|private_?ip|blocked|ssrf|guard|validate|assert_?public|raise\s+|throw\s+|errors\.New|return\s+(?:False|false)\b)`)
+	reCloudIPDetectName     = regexp.MustCompile(`(?i)(?:get_?public_?ip|detect_?(?:public_?)?ip|fetch_?metadata|ec2_?metadata|instance_?id|cloud_?provider)`)
+	rePureDataBlockFnName   = regexp.MustCompile(`(?i)^create_[a-z0-9_]*_block$`)
 	reSSRFGuardIdent      = regexp.MustCompile(`(?i)\b((?:is_?private_?(?:ip|addr(?:ess)?|host|net)|is_?blocked_?(?:metadata|host|ip|url)|is_?public_?(?:host|ip|url)|url_?resolves_?to_?public(?:_?host)?|validate_?(?:public_?)?(?:url|target|host|egress)|resolve_?url_|assert_?public_?url|is_?safe_?(?:upstream|target|url)|check_?ssrf|ssrf_?guard|refused_?(?:target|hop)|guarded_?(?:http|pdf|fetch|get)|fetch_?from_?page|safe_?fetch|fetch_?public_?url|block_?private_?ip)[a-zA-Z0-9_]*)\b`)
 	reSSRFBoolGuard       = regexp.MustCompile(`(?i)\b(?:block_private_ips|public_only|disallow_private_ips)\s*[:=]\s*(?:True|true)\b`)
 	reResponseHookGuard   = regexp.MustCompile(`(?i)hooks\s*\[\s*["']response["']\s*\]`)
@@ -78,6 +81,11 @@ var (
 	rePathSepRejected      = regexp.MustCompile(`(?i)(?:["']/["']\s+in\s+|["']\\\\["']\s+in\s+|os\.sep|os\.altsep|is_absolute\s*\(|path\.isAbsolute|contains\s*\(\s*["']/["']|includes\s*\(\s*["']/["']|\bsep\b)`)
 	reUnfilteredEnvForward = regexp.MustCompile(`(?is)(?:StdioServerParameters\s*\([^)]{0,320}\benv\s*=\s*[a-zA-Z0-9_.\[\]"']+|StdioClientTransport\s*\(\s*\{[^}]{0,320}\benv\s*[,:]|\b(?:env|environment)\s*=\s*(?:cfg|config|server_cfg|params)\.get\s*\(\s*["']env["'])`)
 	reEnvSanitizedGuard    = regexp.MustCompile(`(?i)(?:NODE_OPTIONS|PYTHONSTARTUP|PYTHONPATH|LD_PRELOAD|DYLD_INSERT_LIBRARIES|ALLOWED_ENV|DANGEROUS_ENV|BLOCKED_ENV|FORBIDDEN_ENV|sanitize_env|filter_env|allowed_env_keys)`)
+	reEnvExplicitAllowlist = regexp.MustCompile(`(?i)(?:ALLOWED_ENV|SAFE_ENV|allowed_env_keys|env_allowlist|ENV_WHITELIST)`)
+	reEnvDenylistPresent   = regexp.MustCompile(`(?i)(?:DANGEROUS_ENV|BLOCKED_ENV|FORBIDDEN_ENV|DENIED_ENV|ENV_BLOCKLIST|ENV_DENYLIST|blocked_env|forbidden_env|denied_env)`)
+	reEnvExtendedBlocked   = regexp.MustCompile(`(?i)(?:PYTHONUSERBASE|NPM_CONFIG_|UV_PYTHON|OPENSSL_CONF|GCONV_PATH)`)
+	reStdioInterpreterCmd  = regexp.MustCompile(`(?i)["'](?:python|python3|npx|uvx|node)["']`)
+	reStdioArgsOrCwdCheck  = regexp.MustCompile(`(?i)(?:validate_args|allowed_args|forbidden_args|blocked_flags|check_cwd|validate_cwd|allowed_cwd|cwd_root|reject_cwd)`)
 
 	// Comment stripping helper
 	reJSBlockComment = regexp.MustCompile(`/\*[\s\S]*?\*/`)
@@ -140,7 +148,7 @@ func isEligibleSourceAsset(a model.Asset) bool {
 	}
 	ext := strings.ToLower(filepath.Ext(a.Path))
 	switch ext {
-	case ".py", ".ts", ".tsx", ".js", ".jsx", ".mjs":
+	case ".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".go", ".java", ".kt":
 		return true
 	default:
 		return false
@@ -153,24 +161,27 @@ func repoScopeKey(a model.Asset) string {
 			return filepath.Clean(root)
 		}
 	}
-	p := filepath.ToSlash(strings.TrimSpace(a.Path))
-	if !strings.HasPrefix(p, "/") {
+	p := filepath.ToSlash(strings.ReplaceAll(strings.TrimSpace(a.Path), `\`, "/"))
+	isWinDrive := len(p) >= 3 && ((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) && p[1] == ':' && p[2] == '/'
+	if !strings.HasPrefix(p, "/") && !isWinDrive {
 		return "virtual-repo"
 	}
-	clean := filepath.Clean(a.Path)
-	parts := strings.Split(filepath.ToSlash(clean), "/")
+	parts := strings.Split(p, "/")
 	for i := len(parts) - 1; i >= 1; i-- {
 		seg := strings.ToLower(parts[i])
 		if seg == "src" || seg == "lib" || seg == "app" || seg == "packages" || seg == "server" {
-			return strings.Join(parts[:i], "/")
+			prefix := strings.Join(parts[:i], "/")
+			if prefix != "" && !(isWinDrive && i == 1) {
+				return prefix
+			}
 		}
 	}
-	return filepath.Dir(clean)
+	return filepath.Dir(filepath.Clean(a.Path))
 }
 
 func analyzeRepoGroup(group []model.Asset) []model.Finding {
 	// Pass 1: Discover repository-defined security guards strictly partitioned by language family
-	// so Python backend SSRF guards NEVER cross-contaminate JS/TS frontend files (FP 1 fix).
+	// so Python, JS/TS, Go, and Java/Kotlin files NEVER cross-contaminate one another.
 	ssrfGuardsPy := map[string]guardInfo{}
 	ssrfGuardsJS := map[string]guardInfo{}
 	hasResponseHookPy := false
@@ -180,19 +191,25 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 	hasExternalGuard := false
 	allowPopupsFile := ""
 
-	maskedByID := make(map[string]string, len(group))
-	for _, a := range group {
+	maskedByIdx := make([]string, len(group))
+	for i, a := range group {
 		ext := strings.ToLower(filepath.Ext(a.Path))
 		isPy := ext == ".py"
+		isJS := ext == ".ts" || ext == ".tsx" || ext == ".js" || ext == ".jsx" || ext == ".mjs"
 		masked := maskCodeComments(a.Content, isPy)
-		maskedByID[a.ID] = masked
+		maskedByIdx[i] = masked
 
-		// 1a. Discover SSRF / private-IP / metadata guards per language family
+		if !isPy && !isJS {
+			continue
+		}
+
+		// 1a. Discover SSRF / private-IP / metadata guards strictly within Python or JS/TS
 		targetSSRF := ssrfGuardsJS
 		if isPy {
 			targetSSRF = ssrfGuardsPy
 		}
-		if reSSRFMetadataLiteral.MatchString(masked) || reSSRFGuardIdent.MatchString(masked) || reSSRFBoolGuard.MatchString(masked) {
+		hasMetadataGuard := reSSRFMetadataLiteral.MatchString(masked) && reSSRFBlockingSemantics.MatchString(masked)
+		if hasMetadataGuard || reSSRFGuardIdent.MatchString(masked) || reSSRFBoolGuard.MatchString(masked) {
 			for _, m := range reSSRFGuardIdent.FindAllStringSubmatch(masked, -1) {
 				if len(m) >= 2 {
 					name := m[1]
@@ -208,7 +225,9 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 				}
 			}
 			for _, fn := range extractFunctions(masked, isPy) {
-				if reSSRFMetadataLiteral.MatchString(fn.body) {
+				// Require blocking/rejection semantics so installer helpers fetching 169.254.169.254 to auto-detect
+				// a cloud host's own public IP are never misidentified as SSRF guards.
+				if reSSRFMetadataLiteral.MatchString(fn.body) && reSSRFBlockingSemantics.MatchString(fn.body) && !reCloudIPDetectName.MatchString(fn.name) {
 					key := strings.ToLower(fn.name)
 					if _, exists := targetSSRF[key]; !exists {
 						targetSSRF[key] = guardInfo{name: fn.name, filePath: filepath.Base(a.Path)}
@@ -223,7 +242,7 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 			}
 		}
 
-		// 1b. Discover MCP transport / Origin guards
+		// 1b. Discover MCP transport / Origin guards (Python & JS/TS)
 		for _, m := range reTransportGuardSym.FindAllStringSubmatch(masked, -1) {
 			if len(m) >= 2 {
 				key := strings.ToLower(m[1])
@@ -233,8 +252,8 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 			}
 		}
 
-		// 1c. Discover Electron external URL protocol allowlist helpers & sandboxed iframe allow-popups
-		if !isPy {
+		// 1c. Discover Electron external URL protocol allowlist helpers & sandboxed iframe allow-popups (JS/TS only)
+		if isJS {
 			if reSafeExternalGuard.MatchString(masked) || reExternalProtoAllow.MatchString(masked) {
 				hasExternalGuard = true
 				for _, m := range reSafeExternalGuard.FindAllString(masked, -1) {
@@ -251,46 +270,64 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 	}
 
 	var out []model.Finding
-	for _, a := range group {
+	for i, a := range group {
 		ext := strings.ToLower(filepath.Ext(a.Path))
 		isPy := ext == ".py"
-		masked := maskedByID[a.ID]
+		isJS := ext == ".ts" || ext == ".tsx" || ext == ".js" || ext == ".jsx" || ext == ".mjs"
+		masked := maskedByIdx[i]
 
-		langSSRF := ssrfGuardsJS
-		if isPy {
-			langSSRF = ssrfGuardsPy
+		if isPy || isJS {
+			langSSRF := ssrfGuardsJS
+			if isPy {
+				langSSRF = ssrfGuardsPy
+			}
+
+			// Check 1: TRICUT-ASYM-001 (SSRF fail-open predicate + same-language sibling unguarded HTTP fetch bypass)
+			if len(langSSRF) > 0 {
+				out = append(out, checkSSRFGuardConsistency(a, masked, isPy, langSSRF)...)
+			}
+
+			// Check 2: TRICUT-ASYM-002 (MCP Origin/DNS-rebinding guard bypassed by global wildcard CORS + sibling router)
+			if len(transportGuards) > 0 {
+				out = append(out, checkTransportGuardBypass(a, masked, transportGuards)...)
+			}
+
+			// Check 3: TRICUT-ASYM-003 (Electron setWindowOpenHandler unvalidated shell.openExternal + iframe allow-popups)
+			if isJS && reWindowOpenHandler.MatchString(masked) {
+				out = append(out, checkElectronWindowOpenBypass(a, masked, hasExternalGuard, externalGuards, allowPopupsFile)...)
+			}
+
+			// Check 4: TRICUT-ASYM-004 (Client-controllable SSRF override params & unfiltered browser-context dict merge)
+			if len(langSSRF) > 0 || reSSRFBoolGuard.MatchString(masked) {
+				out = append(out, checkMCPToolGuardOverride(a, masked, isPy, langSSRF)...)
+			}
+
+			// Check 5: TRICUT-ASYM-005 (Scheme-only validation on client network MCP configs & response-hook vs browser asymmetry)
+			if len(langSSRF) > 0 || (isPy && hasResponseHookPy) {
+				out = append(out, checkNetworkMCPAndBrowserAsymmetry(a, masked, isPy, langSSRF, hasResponseHookPy, responseHookFilePy)...)
+			}
+
+			// Check 6: TRICUT-ASYM-006 (Incomplete MCP stdio launcher allowlist: unfiltered/partial env denylist, basename-only check, args/cwd gaps)
+			if reStdioLauncherCtx.MatchString(masked) && reCmdAllowlistPresent.MatchString(masked) {
+				out = append(out, checkMCPStdioValidatorGaps(a, masked)...)
+			}
+
+			// Check 8: TRICUT-ASYM-008 (Agent shell permission-parser bypass: Windows cmd /c quoting differential & printf -v)
+			out = append(out, checkShellPermissionParserBypass(a, masked)...)
 		}
 
-		// Check 1: TRICUT-ASYM-001 (SSRF fail-open predicate + same-language sibling unguarded HTTP fetch bypass)
-		if len(langSSRF) > 0 {
-			out = append(out, checkSSRFGuardConsistency(a, masked, isPy, langSSRF)...)
-		}
+		// Check 9: TRICUT-ASYM-009 (Asymmetric path-traversal validation between sibling upload/download file managers)
+		out = append(out, checkAsymmetricPathTraversal(a, masked, ext)...)
 
-		// Check 2: TRICUT-ASYM-002 (MCP Origin/DNS-rebinding guard bypassed by global wildcard CORS + sibling router)
-		if len(transportGuards) > 0 {
-			out = append(out, checkTransportGuardBypass(a, masked, transportGuards)...)
-		}
-
-		// Check 3: TRICUT-ASYM-003 (Electron setWindowOpenHandler unvalidated shell.openExternal + iframe allow-popups)
-		if !isPy && reWindowOpenHandler.MatchString(masked) {
-			out = append(out, checkElectronWindowOpenBypass(a, masked, hasExternalGuard, externalGuards, allowPopupsFile)...)
-		}
-
-		// Check 4: TRICUT-ASYM-004 (Client-controllable SSRF override params & unfiltered browser-context dict merge)
-		if len(langSSRF) > 0 || reSSRFBoolGuard.MatchString(masked) {
-			out = append(out, checkMCPToolGuardOverride(a, masked, isPy, langSSRF)...)
-		}
-
-		// Check 5: TRICUT-ASYM-005 (Scheme-only validation on client network MCP configs & response-hook vs browser asymmetry)
-		if len(langSSRF) > 0 || (isPy && hasResponseHookPy) {
-			out = append(out, checkNetworkMCPAndBrowserAsymmetry(a, masked, isPy, langSSRF, hasResponseHookPy, responseHookFilePy)...)
-		}
-
-		// Check 6: TRICUT-ASYM-006 (Incomplete MCP stdio launcher allowlist: unfiltered env / basename-only command check)
-		if reStdioLauncherCtx.MatchString(masked) && reCmdAllowlistPresent.MatchString(masked) {
-			out = append(out, checkMCPStdioValidatorGaps(a, masked)...)
-		}
+		// Check 11: TRICUT-ASYM-011 (Unbounded subprocess CLI argument unpacking before argparse/flag-accepting CLIs)
+		out = append(out, checkSubprocessArgUnpacking(a, masked, ext)...)
 	}
+
+	// Cross-file v1.5.0 intra-repository checks:
+	// Check 7: TRICUT-ASYM-007 (Cross-domain symmetric ciphertext confusion across unauthenticated gateway routes)
+	out = append(out, checkCiphertextConfusion(group, maskedByIdx)...)
+	// Check 10: TRICUT-ASYM-010 (Asymmetric host-side Git hardening on agent-writable workspaces)
+	out = append(out, checkAsymmetricGitHardening(group, maskedByIdx)...)
 
 	return out
 }
@@ -319,7 +356,7 @@ func checkSSRFGuardConsistency(a model.Asset, masked string, isPy bool, repoGuar
 
 	// 1A. Fail-open catch/except inside an SSRF / metadata-blocking predicate function.
 	for _, fn := range funcs {
-		isGuardFn := reSSRFMetadataLiteral.MatchString(fn.body) || reSSRFGuardIdent.MatchString(fn.name)
+		isGuardFn := (reSSRFMetadataLiteral.MatchString(fn.body) && reSSRFBlockingSemantics.MatchString(fn.body) && !reCloudIPDetectName.MatchString(fn.name)) || reSSRFGuardIdent.MatchString(fn.name)
 		if !isGuardFn {
 			continue
 		}
@@ -398,6 +435,10 @@ func checkSSRFGuardConsistency(a model.Asset, masked string, isPy bool, repoGuar
 				if !strings.HasSuffix(prefix, "globalThis.") && !strings.HasSuffix(prefix, "window.") && !strings.HasSuffix(prefix, "undici.") {
 					continue
 				}
+			}
+			// Skip Python dict/mapping attribute lookups such as `state.requests.get(id)` or `self.requests.get(key)`.
+			if isPy && loc[0] > 0 && fn.body[loc[0]-1] == '.' {
+				continue
 			}
 			parenOffset := loc[1] - 1
 			callArgs := extractBalancedParens(fn.body, parenOffset, 420)
@@ -630,33 +671,45 @@ func checkMCPToolGuardOverride(a model.Asset, masked string, isPy bool, repoGuar
 // 1. Client-supplied network MCP server configs checked ONLY for URL scheme while a sibling SSRF validator exists in the repo;
 // 2. Python repo attaches a redirect-validating `hooks["response"]` to `requests.Session` while a sibling headless browser opens dynamic URLs without route interception.
 func checkNetworkMCPAndBrowserAsymmetry(a model.Asset, masked string, isPy bool, repoGuards map[string]guardInfo, hasResponseHookPy bool, responseHookFilePy string) []model.Finding {
-	// 5A. Scheme-only validation on client-supplied network MCP server definitions
+	// 5A. Scheme-only validation on client-supplied network MCP server definitions (per-function check avoids suppressing real MCP files that also construct TextBlock/ImageBlock).
 	if len(repoGuards) > 0 && reMCPNetworkConfigCtx.MatchString(masked) && reSchemeOnlyValidation.MatchString(masked) {
 		if !functionCallsAnyGuard(masked, repoGuards) && !reSSRFMetadataLiteral.MatchString(masked) {
-			loc := reSchemeOnlyValidation.FindStringIndex(masked)
-			line := lineNumber(a.Content, loc[0])
-			rep := pickRepresentativeGuard(repoGuards)
-			ev := fmt.Sprintf("scheme-only URL check on network MCP config omits repo SSRF guard %s (%s)", rep.name, rep.filePath)
-			return []model.Finding{{
-				ID:            fmt.Sprintf("TRICUT-ASYM-005:%s:%d", a.ID, line),
-				RuleID:        "TRICUT-ASYM-005",
-				Title:         fmt.Sprintf("Scheme-Only URL Check on Client Network MCP Config Bypasses Repo SSRF Guard (%s)", rep.name),
-				TitleZH:       fmt.Sprintf("客户端网络 MCP 配置仅校验协议 Scheme，绕过同仓 SSRF 防护（%s）", rep.name),
-				Description:   fmt.Sprintf("This file validates client-supplied network MCP server URLs solely by checking the URL scheme (`http`/`https`/`ws`/`wss`) without invoking the repository's SSRF / private-IP validator (%s in %s), enabling SSRF toward loopback, RFC 1918, or cloud metadata endpoints with attacker-controlled headers.", rep.name, rep.filePath),
-				DescriptionZH: fmt.Sprintf("该模块对外部传入的网络型 MCP 服务配置仅校验了协议 Scheme（`http`/`https`/`ws`/`wss`），未调用同仓既有的 SSRF / 私有网段校验函数（%s，位于 %s），攻击者可借此携带自定义请求头探测内网与云元数据服务。", rep.name, rep.filePath),
-				Severity:      model.SeverityHigh,
-				CVSS:          8.6,
-				OWASPASI:      []string{"ASI02"},
-				CWE:           []string{"CWE-918"},
-				Adapter:       a.Adapter,
-				AssetID:       a.ID,
-				FilePath:      a.Path,
-				Line:          line,
-				Evidence:      ev,
-				Remediation:   fmt.Sprintf("Enforce %s (plus connect-time DNS IP pinning and redirect blocking) on every client-supplied network MCP `url` / `connection_url` before opening the client connection.", rep.name),
-				RemediationZH: fmt.Sprintf("在连接任何客户端传入的网络型 MCP `url` / `connection_url` 前，强制调用 %s 并结合连接期 DNS IP 固定与重定向拦截。", rep.name),
-				FixCost:       1,
-			}}
+			funcs := extractFunctions(masked, isPy)
+			for _, loc := range reSchemeOnlyValidation.FindAllStringIndex(masked, -1) {
+				inDataBlockFn := false
+				for _, fn := range funcs {
+					if fn.startByte <= loc[0] && loc[0] < fn.endByte && rePureDataBlockFnName.MatchString(fn.name) {
+						inDataBlockFn = true
+						break
+					}
+				}
+				if inDataBlockFn {
+					continue
+				}
+				line := lineNumber(a.Content, loc[0])
+				rep := pickRepresentativeGuard(repoGuards)
+				ev := fmt.Sprintf("scheme-only URL check on network MCP config omits repo SSRF guard %s (%s)", rep.name, rep.filePath)
+				return []model.Finding{{
+					ID:            fmt.Sprintf("TRICUT-ASYM-005:%s:%d", a.ID, line),
+					RuleID:        "TRICUT-ASYM-005",
+					Title:         fmt.Sprintf("Scheme-Only URL Check on Client Network MCP Config Bypasses Repo SSRF Guard (%s)", rep.name),
+					TitleZH:       fmt.Sprintf("客户端网络 MCP 配置仅校验协议 Scheme，绕过同仓 SSRF 防护（%s）", rep.name),
+					Description:   fmt.Sprintf("This file validates client-supplied network MCP server URLs solely by checking the URL scheme (`http`/`https`/`ws`/`wss`) without invoking the repository's SSRF / private-IP validator (%s in %s), enabling SSRF toward loopback, RFC 1918, or cloud metadata endpoints with attacker-controlled headers.", rep.name, rep.filePath),
+					DescriptionZH: fmt.Sprintf("该模块对外部传入的网络型 MCP 服务配置仅校验了协议 Scheme（`http`/`https`/`ws`/`wss`），未调用同仓既有的 SSRF / 私有网段校验函数（%s，位于 %s），攻击者可借此携带自定义请求头探测内网与云元数据服务。", rep.name, rep.filePath),
+					Severity:      model.SeverityHigh,
+					CVSS:          8.6,
+					OWASPASI:      []string{"ASI02"},
+					CWE:           []string{"CWE-918"},
+					Adapter:       a.Adapter,
+					AssetID:       a.ID,
+					FilePath:      a.Path,
+					Line:          line,
+					Evidence:      ev,
+					Remediation:   fmt.Sprintf("Enforce %s (plus connect-time DNS IP pinning and redirect blocking) on every client-supplied network MCP `url` / `connection_url` before opening the client connection.", rep.name),
+					RemediationZH: fmt.Sprintf("在连接任何客户端传入的网络型 MCP `url` / `connection_url` 前，强制调用 %s 并结合连接期 DNS IP 固定与重定向拦截。", rep.name),
+					FixCost:       1,
+				}}
+			}
 		}
 	}
 
@@ -704,7 +757,12 @@ func checkNetworkMCPAndBrowserAsymmetry(a model.Asset, masked string, isPy bool,
 func checkMCPStdioValidatorGaps(a model.Asset, masked string) []model.Finding {
 	hasBasenameGap := reBasenameOnlyCheck.MatchString(masked) && !rePathSepRejected.MatchString(masked)
 	hasEnvGap := reUnfilteredEnvForward.MatchString(masked) && !reEnvSanitizedGuard.MatchString(masked)
-	if !hasBasenameGap && !hasEnvGap {
+	hasPartialEnvDenylistGap := reEnvDenylistPresent.MatchString(masked) &&
+		!reEnvExplicitAllowlist.MatchString(masked) &&
+		!reEnvExtendedBlocked.MatchString(masked) &&
+		reStdioInterpreterCmd.MatchString(masked) &&
+		!reStdioArgsOrCwdCheck.MatchString(masked)
+	if !hasBasenameGap && !hasEnvGap && !hasPartialEnvDenylistGap {
 		return nil
 	}
 
@@ -714,6 +772,14 @@ func checkMCPStdioValidatorGaps(a model.Asset, masked string) []model.Finding {
 		reasons = append(reasons, "forwards unfiltered caller `env` dict (allows NODE_OPTIONS/PYTHONSTARTUP/LD_PRELOAD injection)")
 		if loc := reUnfilteredEnvForward.FindStringIndex(masked); loc != nil {
 			lineIdx = loc[0]
+		}
+	}
+	if hasPartialEnvDenylistGap {
+		reasons = append(reasons, "relies on an incomplete env denylist (missing PYTHONUSERBASE/NPM_CONFIG_*/UV_PYTHON/OPENSSL_CONF) with unconstrained interpreter args/cwd")
+		if lineIdx == 0 {
+			if loc := reEnvDenylistPresent.FindStringIndex(masked); loc != nil {
+				lineIdx = loc[0]
+			}
 		}
 	}
 	if hasBasenameGap {
@@ -810,8 +876,30 @@ func extractPythonFunctions(masked string) []funcBlock {
 		indent := len(strings.ReplaceAll(m[1], "\t", "    "))
 		name := m[2]
 		startByte := offsets[i]
+		// Track balanced parentheses across multi-line typed Python def signatures so
+		// parameter type annotations (`category: str,`) never terminate sigEnd prematurely.
 		sigEnd := i
-		for sigEnd < len(lines) && !strings.Contains(lines[sigEnd], ":") {
+		parenDepth := 0
+		foundDefColon := false
+		for sigEnd < len(lines) {
+			ln := lines[sigEnd]
+			for ci := 0; ci < len(ln); ci++ {
+				switch ln[ci] {
+				case '(', '[', '{':
+					parenDepth++
+				case ')', ']', '}':
+					if parenDepth > 0 {
+						parenDepth--
+					}
+				case ':':
+					if parenDepth == 0 {
+						foundDefColon = true
+					}
+				}
+			}
+			if foundDefColon {
+				break
+			}
 			sigEnd++
 		}
 		endLine := sigEnd + 1
@@ -929,10 +1017,18 @@ func findJSFuncBodyBrace(s string, openParenIdx int) int {
 	angleDepth := 0
 	parenDepth := 0
 	inReturnType := false
+	nlCount := 0
 	for i := pos; i < limit; i++ {
 		c := s[i]
-		if c == ';' || (c == '\n' && !inReturnType && angleDepth == 0 && parenDepth == 0) {
+		if c == ';' {
 			return -1
+		}
+		if c == '\n' {
+			nlCount++
+			if !inReturnType && angleDepth == 0 && parenDepth == 0 && nlCount > 2 {
+				return -1
+			}
+			continue
 		}
 		switch c {
 		case '<':
@@ -1044,16 +1140,12 @@ func maskCodeComments(s string, isPy bool) string {
 	if isPy {
 		return maskPythonCommentsAndDocstrings(s)
 	}
+	// Single quote-aware pass so `/*` inside strings/globs (`"/**"`, `filepath.Glob("dir/*")`)
+	// never wipes subsequent code and Go raw backtick strings do not treat `\` as an escape.
 	b := []byte(s)
-	for _, loc := range reJSBlockComment.FindAllIndex(b, -1) {
-		for i := loc[0]; i < loc[1]; i++ {
-			if b[i] != '\n' {
-				b[i] = ' '
-			}
-		}
-	}
+	n := len(b)
 	var quote byte
-	for i := 0; i < len(b); i++ {
+	for i := 0; i < n; i++ {
 		c := b[i]
 		if c == '\n' {
 			if quote != '`' {
@@ -1062,7 +1154,7 @@ func maskCodeComments(s string, isPy bool) string {
 			continue
 		}
 		if quote != 0 {
-			if c == '\\' && i+1 < len(b) {
+			if c == '\\' && quote != '`' && i+1 < n {
 				i++
 				continue
 			}
@@ -1075,12 +1167,28 @@ func maskCodeComments(s string, isPy bool) string {
 			quote = c
 			continue
 		}
-		if c == '/' && i+1 < len(b) && b[i+1] == '/' {
+		if c == '/' && i+1 < n && b[i+1] == '/' {
 			if i > 0 && b[i-1] == ':' {
 				continue
 			}
-			for i < len(b) && b[i] != '\n' {
+			for i < n && b[i] != '\n' {
 				b[i] = ' '
+				i++
+			}
+			continue
+		}
+		if c == '/' && i+1 < n && b[i+1] == '*' {
+			b[i], b[i+1] = ' ', ' '
+			i += 2
+			for i < n {
+				if b[i] == '*' && i+1 < n && b[i+1] == '/' {
+					b[i], b[i+1] = ' ', ' '
+					i++
+					break
+				}
+				if b[i] != '\n' {
+					b[i] = ' '
+				}
 				i++
 			}
 		}

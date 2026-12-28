@@ -93,6 +93,9 @@ func (a GenericAgentAdapter) Discover(ctx Context) ([]model.Asset, error) {
 			base := d.Name()
 			switch {
 			case strings.EqualFold(base, "SKILL.md"):
+				if IsDefensiveOrTestSkillPath(rel) {
+					return nil
+				}
 				if content, hash, ok := ReadTextFile(path); ok {
 					ensureRepo()
 					assets = append(assets, model.Asset{
@@ -337,11 +340,28 @@ func (a WorkflowAdapter) Discover(ctx Context) ([]model.Asset, error) {
 
 func isWorkflowTestFixture(rel string) bool {
 	norm := "/" + strings.ToLower(filepath.ToSlash(rel))
-	for _, seg := range []string{"/test/", "/tests/", "/__tests__/", "/testdata/", "/evaluations/fixtures/", "/reference-workflows/", "/cypress/fixtures/"} {
+	for _, seg := range []string{"/test/", "/tests/", "/__tests__/", "/testdata/", "/testcase/", "/testcases/", "/evaluations/fixtures/", "/reference-workflows/", "/cypress/fixtures/"} {
 		if strings.Contains(norm, seg) {
 			return true
 		}
 	}
 	base := strings.ToLower(filepath.Base(rel))
 	return strings.HasSuffix(base, ".test.json") || strings.HasSuffix(base, ".spec.json")
+}
+
+// IsDefensiveOrTestSkillPath skips intentionally vulnerable scanner testcase directories
+// and defensive security-probe templates (e.g., prompt/skills/*-detection/SKILL.md) so
+// example probe payloads are not misreported as production compromises.
+func IsDefensiveOrTestSkillPath(rel string) bool {
+	norm := "/" + strings.ToLower(filepath.ToSlash(rel))
+	for _, seg := range []string{"/testcase/", "/testcases/", "/testdata/", "/__tests__/"} {
+		if strings.Contains(norm, seg) {
+			return true
+		}
+	}
+	if (strings.Contains(norm, "/prompt/skills/") || strings.Contains(norm, "/prompts/skills/")) &&
+		strings.Contains(norm, "-detection/skill.md") {
+		return true
+	}
+	return false
 }

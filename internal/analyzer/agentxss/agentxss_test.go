@@ -148,3 +148,76 @@ func TestAnalyze_DetectsHITLMarkdownFenceBreakoutEvenWithDOMPurify(t *testing.T)
 		t.Fatalf("expected TRICUT-XSS-002 on nested-call concat fence breakout, got %+v", cgot)
 	}
 }
+
+func TestAnalyze_VSCodeStaticExemptionAndOpenShadowDOMHITL(t *testing.T) {
+	// Static literal MarkdownString with isTrusted=true (no variable interpolation) -> 0% FP.
+	staticMD := model.Asset{
+		ID:      "agentcode:ext/static_tip.ts",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "ext/static_tip.ts",
+		Content: `export function tip() {
+  const md = new vscode.MarkdownString("[Run Help](command:ext.help)");
+  md.isTrusted = true;
+  return md;
+}`,
+	}
+	if got := Analyze(staticMD); len(got) != 0 {
+		t.Fatalf("expected 0 findings on static literal MarkdownString, got %+v", got)
+	}
+
+	// Narrow enabledCommands allowlist object -> 0% FP.
+	scopedMD := model.Asset{
+		ID:      "agentcode:ext/scoped_tip.ts",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "ext/scoped_tip.ts",
+		Content: `export function reviewComment(modelOutput: string) {
+  const md = new vscode.MarkdownString(modelOutput);
+  md.isTrusted = { enabledCommands: ["review.openDiff"] };
+  return md;
+}`,
+	}
+	if got := Analyze(scopedMD); len(got) != 0 {
+		t.Fatalf("expected 0 findings on enabledCommands-scoped MarkdownString, got %+v", got)
+	}
+
+	// TRICUT-XSS-003: Open Shadow DOM HITL approval overlay without event.isTrusted.
+	openShadow := model.Asset{
+		ID:      "agentcode:ext/overlay.ts",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "ext/overlay.ts",
+		Content: `export async function mountConfirm(ctx: any, onApprove: () => void) {
+  const ui = await createShadowRootUi(ctx, {
+    name: "approval-overlay",
+    onMount(container) {
+      const btn = document.createElement("button");
+      btn.addEventListener("click", () => onApprove());
+      container.appendChild(btn);
+    },
+  });
+  ui.mount();
+}`,
+	}
+	if got := Analyze(openShadow); len(got) != 1 || got[0].RuleID != "TRICUT-XSS-003" {
+		t.Fatalf("expected TRICUT-XSS-003 on open Shadow DOM approval overlay, got %+v", got)
+	}
+
+	// Hardened overlay with mode:"closed" and event.isTrusted check -> 0% FP.
+	closedShadow := model.Asset{
+		ID:      "agentcode:ext/overlay_safe.ts",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "ext/overlay_safe.ts",
+		Content: `export function mountConfirm(host: HTMLElement, onApprove: () => void) {
+  const root = host.attachShadow({ mode: "closed" });
+  const btn = document.createElement("button");
+  btn.addEventListener("click", (ev) => { if (ev.isTrusted) onApprove(); });
+  root.appendChild(btn);
+}`,
+	}
+	if got := Analyze(closedShadow); len(got) != 0 {
+		t.Fatalf("expected 0 findings on closed Shadow DOM with isTrusted check, got %+v", got)
+	}
+}

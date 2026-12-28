@@ -62,11 +62,14 @@ func newScanCmd() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "scan",
+		Use:   "scan [repo-path...]",
 		Short: "Audit host and/or repository AI agent configurations and compute Lethal Trifecta attack paths",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			lang := activeLang()
-			host, repos, err := resolveTargets(hostMode, repoDirs)
+			effectiveRepos := make([]string, 0, len(repoDirs)+len(args))
+			effectiveRepos = append(effectiveRepos, repoDirs...)
+			effectiveRepos = append(effectiveRepos, args...)
+			host, repos, err := resolveTargets(hostMode, effectiveRepos)
 			if err != nil {
 				return err
 			}
@@ -387,12 +390,13 @@ func buildUnifiedConsoleCmd(use, short string, aliases []string) *cobra.Command 
 		Aliases: aliases,
 		Short:   short,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if demoMode && !hostMode && len(repoDirs) == 0 {
+			effectiveRepos := append(append([]string(nil), repoDirs...), args...)
+			if demoMode && !hostMode && len(effectiveRepos) == 0 {
 				if fi, err := os.Stat("benchmarks/vulnerable-fixtures"); err == nil && fi.IsDir() {
-					repoDirs = []string{"benchmarks/vulnerable-fixtures"}
+					effectiveRepos = []string{"benchmarks/vulnerable-fixtures"}
 				}
 			}
-			host, repos, err := resolveTargets(hostMode, repoDirs)
+			host, repos, err := resolveTargets(hostMode, effectiveRepos)
 			if err != nil {
 				return err
 			}
@@ -472,7 +476,8 @@ func newDiffCmd() *cobra.Command {
 					return err
 				}
 			} else {
-				host, repos, rerr := resolveTargets(hostMode, repoDirs)
+				effectiveRepos := append(append([]string(nil), repoDirs...), args...)
+				host, repos, rerr := resolveTargets(hostMode, effectiveRepos)
 				if rerr != nil {
 					return rerr
 				}
@@ -791,14 +796,24 @@ func newExplainCmd() *cobra.Command {
 			}{
 				"TRICUT-TRANS-001":   {"MCP Streamable HTTP Wildcard CORS+Credentials / Disabled DNS Rebinding (CVE-2026-48989)", "Permissive CORS or disabled Origin protection enables cross-origin browser hijacking of local MCP servers.", "Enable DNS rebinding protection and restrict CORS allow_origins to explicit trusted origins.", []string{"ASI07", "ASI02"}},
 				"TRICUT-TRANS-004":   {"MCP HTTP Gateway Wildcard CORS Without Origin/Host Protection", "Exposing MCP tool-execution HTTP routes with wildcard CORS and no Origin/Host validation lets arbitrary browser tabs invoke local MCP tools and read responses.", "Restrict CORS allow_origins to explicit trusted origins and enforce Origin/Host header checks plus auth middleware.", []string{"ASI07", "ASI02"}},
+				"TRICUT-TRANS-005":   {"OAuth 2.1 DCR Unvalidated redirect_uri Scheme (`javascript:` XSS)", "Accepting arbitrary URL schemes (e.g., pydantic.AnyUrl) in OAuth 2.1 Dynamic Client Registration or passing redirect_url directly to window.location.replace/assign enables same-origin XSS.", "Validate redirect_uris strictly against http/https schemes (AnyHttpUrl / new URL().protocol allowlist) on both backend DCR and frontend consent flows.", []string{"ASI03"}},
 				"TRICUT-ASYM-001":    {"Self-Derived SSRF Guard Sibling Bypass or Fail-Open Metadata Check", "A repository establishes an SSRF/cloud-metadata guard yet either fails open on parse/resolution errors or leaves a sibling HTTP fetch function unguarded with default redirects.", "Route all outbound HTTP calls through the SSRF-guarded helper with fail-closed parsing and per-hop IP/redirect validation.", []string{"ASI02"}},
 				"TRICUT-ASYM-002":    {"MCP Transport Security Guard Bypassed by Sibling REST Routes & Wildcard CORS", "Application applies Origin/DNS-rebinding protection to MCP endpoints while mounting sibling tool/API routes under global wildcard CORS without transport security.", "Attach the MCP transport security dependency to all sibling REST/tool routes and replace wildcard CORS with a loopback allowlist.", []string{"ASI02", "ASI07"}},
 				"TRICUT-ASYM-003":    {"Electron setWindowOpenHandler Unvalidated shell.openExternal() Protocol Bypass", "Passing unvalidated URLs from Electron setWindowOpenHandler directly to shell.openExternal() bypasses http:/https:/mailto: allowlists and enables file:// or OS URI scheme abuse.", "Validate parsed URL protocols strictly against http:, https:, and mailto: inside setWindowOpenHandler before calling shell.openExternal().", []string{"ASI01", "ASI05"}},
 				"TRICUT-ASYM-004":    {"MCP Tool Client-Controllable SSRF Guard Override or Unfiltered Browser Context Dict", "MCP tool exposes caller-controllable redirect override parameters bypassing active private-IP SSRF blocking, or merges an unfiltered user options dict into browser context constructors.", "Pin safe/manual redirect enforcement inside MCP tools and filter browser context options through a strict key allowlist.", []string{"ASI02", "ASI05"}},
 				"TRICUT-ASYM-005":    {"Scheme-Only Validation on Client Network MCP Config or Headless Browser SSRF Asymmetry", "Client-supplied network MCP URLs are validated only by scheme (omitting the repository's SSRF guard), or headless browser scrapers navigate without matching requests response-hook SSRF checks.", "Apply the repository's private-IP SSRF guard and connect-time DNS pinning to all client MCP URLs and headless browser routes.", []string{"ASI02"}},
-				"TRICUT-ASYM-006":    {"Incomplete MCP Stdio Launcher Allowlist (Unfiltered env or Basename-Only Command Check)", "MCP stdio validator checks command names via basename extraction without rejecting path separators or forwards unfiltered caller env dicts (allowing NODE_OPTIONS/PYTHONSTARTUP/LD_PRELOAD injection).", "Reject path separators in command names, resolve allowlisted binaries from a fixed system PATH, and enforce an explicit env key allowlist.", []string{"ASI02", "ASI05"}},
+				"TRICUT-ASYM-006":    {"Incomplete MCP Stdio Launcher Allowlist (Unfiltered/Partial Env Denylist or Basename-Only Check)", "MCP stdio validator checks command names via basename extraction without rejecting path separators, forwards unfiltered env dicts, or uses an incomplete env denylist with unconstrained interpreter args/cwd.", "Reject path separators in command names, resolve allowlisted binaries from a fixed system PATH, constrain args/cwd, and enforce an explicit env key allowlist.", []string{"ASI02", "ASI04", "ASI05"}},
+				"TRICUT-ASYM-007":    {"Cross-Domain Symmetric Ciphertext Confusion Across Unauthenticated Gateway Routes", "Shared symmetric encrypt/decrypt helpers without AEAD associated data (AAD) or per-purpose key derivation allow ciphertext from an unauthenticated sealing route to authenticate against a sibling route.", "Bind domain-separation AAD (or HKDF purpose-derived subkeys), enforce standard auth middleware on all routes, and fail closed on schema mismatches.", []string{"ASI03"}},
+				"TRICUT-ASYM-008":    {"Agent Shell Permission-Parser Bypass (Windows cmd /c Quoting Differential or printf -v)", "Shell read-only classifier validates Windows cmd /c commands with a POSIX parser without rejecting single quotes, or allows printf without blocking -v variable mutation.", "Avoid cmd /c shell wrappers (or reject single quotes and cmd metacharacters globally) and explicitly block printf -v in read-only allowlists.", []string{"ASI02", "ASI05"}},
+				"TRICUT-ASYM-009":    {"Asymmetric Path-Traversal Validation Between Upload and Download File Managers", "File storage manager enforces canonical root containment on read/download paths while its sibling upload/save method joins caller path segments directly into a write sink.", "Validate both upload and download paths through one shared canonical root-containment check (normalize().startsWith / realpath / filepath.Rel).", []string{"ASI05"}},
+				"TRICUT-ASYM-010":    {"Unhardened Host-Side Git Execution on Agent-Writable Workspace", "Sibling helper hardens host-side git commands with core.hooksPath=/dev/null or GIT_CONFIG_NOSYSTEM=1, while another git invocation omits hook/fsmonitor/sshCommand hardening.", "Route all host-side git executions through one hardened wrapper setting core.hooksPath=/dev/null, core.fsmonitor=false, core.sshCommand=false, and GIT_CONFIG_NOSYSTEM=1.", []string{"ASI05"}},
+				"TRICUT-ASYM-011":    {"Unbounded Subprocess CLI Argument Slice Unpacking (Flag / Plugin Injection)", "Caller-supplied string slice is unpacked directly into subprocess argv after an option flag without rejecting - prefixes, enum allowlisting, or -- end-of-options separation.", "Validate every element against a strict allowlist (or reject leading '-') and separate positional operands with -- where supported.", []string{"ASI02", "ASI05"}},
+				"TRICUT-AUTH-001":    {"Cross-Route Auth Consistency Bypass or Proxy-Wasm Fail-Open Filter", "FastAPI route trusts raw X-User-ID bypassing Depends(auth), Spring MVC auth interceptor leaves sibling @RestController prefixes unprotected without SecurityFilterChain, or Go Proxy-Wasm filter fails open to ActionContinue on panic.", "Apply deny-by-default global authentication (Depends / SecurityFilterChain /**) and use fail-closed named returns with explicit url.Parse error checks in Proxy-Wasm filters.", []string{"ASI03", "ASI07"}},
 				"TRICUT-SANDBOX-001": {"Custom Python AST Sandbox Missing Dunder Attribute & Builtin Introspection Guards", "Custom Python AST interpreter evaluates ast.Attribute via getattr without rejecting _-prefixed dunder attributes or exposes getattr/setattr/type/vars/globals in safe builtins.", "Reject all _-prefixed attributes in ast.Attribute evaluation, strip introspection builtins, or isolate untrusted execution in an OS container/microVM.", []string{"ASI05"}},
+				"TRICUT-SANDBOX-002": {"Unsandboxed JVM Script Engine (Nashorn / GraalVM Polyglot) Enables OS RCE", "JVM workflow engine evaluates dynamic scripts with GraalVM allowAllAccess(true)/HostAccess.ALL or Nashorn/JSR-223 without ClassFilter and --no-java restrictions.", "Set allowAllAccess(false), disable HostAccess/IO/Process creation on GraalVM, enforce ClassFilter + --no-java on Nashorn, or isolate scripts in a container/microVM.", []string{"ASI05"}},
+				"TRICUT-SANDBOX-003": {"Unrestricted Deno Child Process (--allow-all / -A) Inside Code-Evaluation Service", "HTTP/FaaS code-execution runner launches a child Deno process with --allow-all or -A on dynamic user scripts, defeating sandbox permission boundaries.", "Remove --allow-all/-A flags, deny run/env/net/write permissions, and execute untrusted code inside a read-only network-isolated sandbox container.", []string{"ASI05"}},
 				"TRICUT-XSS-002":     {"Markdown Code-Fence Breakout in HITL Approval / Tool-Parameter HTML Renderer", "Interpolating unescaped JSON.stringify(...) into a triple-backtick Markdown fence rendered via dangerouslySetInnerHTML/v-html lets tool arguments break out and spoof approval dialogs even with DOMPurify.", "Render untrusted JSON tool parameters as plain escaped text inside <pre><code> instead of Markdown HTML.", []string{"ASI01", "ASI09"}},
+				"TRICUT-XSS-003":     {"Browser Extension HITL Approval Overlay in Open Shadow DOM Without event.isTrusted", "Content script mounts a confirmation/approval overlay in an open Shadow DOM without verifying event.isTrusted, letting untrusted page JS traverse shadowRoot and auto-approve.", "Mount security overlays in mode:'closed' ShadowRoot (or isolated extension UI) and reject synthetic clicks where !event.isTrusted.", []string{"ASI09"}},
 				"TRICUT-CIAGENT-001": {"CI-Agent Lethal Trifecta: pull_request_target Invoking Privileged AI Coding Agent", "Workflow invokes an AI coding agent under pull_request_target with secrets, write permissions, or untrusted PR head checkout and no maintainer/same-repo gate.", "Replace pull_request_target with pull_request or gate strictly on same-repo/maintainer author_association, drop write permissions, and never checkout untrusted head refs with secrets.", []string{"ASI01", "ASI03", "ASI05"}},
 				"TRICUT-CIAGENT-002": {"Unauthenticated External Issue/Comment Event Triggering Secret-Bearing CI AI Agent", "External issue/comment/review trigger feeds untrusted PR or thread data into a secret-bearing AI agent without verifying maintainer author_association.", "Enforce an explicit OWNER/MEMBER/COLLABORATOR author_association guard before invoking any secret-bearing CI AI agent step.", []string{"ASI01", "ASI03"}},
 				"TRICUT-RAG-001":   {"Unauthenticated Vector Database Exposure (Qdrant/Chroma/Milvus/Weaviate)", "Exposing vector stores without API-key/RBAC auth allows embedding poisoning and enterprise KB theft.", "Bind vector DB ports to 127.0.0.1 and enforce API-key/RBAC authentication.", []string{"ASI06", "ASI01"}},

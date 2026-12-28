@@ -20,7 +20,7 @@ match:
   condition: or
   clauses:
     - type: regex
-      pattern: '\$\{\{\s*github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)'
+      pattern: '(?m)^[ \t]*(?:[^#\n]*[ \t]+[^\s:]+\s*:[^\n]*|(?:run|prompt|script|body|message|command|args|comment|input|text|direct_prompt)\s*:[^\n]*|[^:\n#]*|[^\n]*=[ \t]*["''][^\n]*)\$\{\{\s*github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)'
 remediation:
   autofix_id: ""
   fix_cost: 2

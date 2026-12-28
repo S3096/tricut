@@ -107,6 +107,47 @@ var placeholderWords = []string{
 	"example", "placeholder", "your_api_key", "your-api-key", "changeme",
 	"dummy", "sample", "xxxx", "000000", "1234567890", "test_key", "replace_me",
 	"sk-my-", "-api-key", "my-openai", "sk-test", "sk-fake", "sk-dummy",
+	"sk-ant-test", "sk-ant-fake", "sk-ant-dummy", "sk-proj-test", "sk-proj-dummy",
+	"sk-example", "sk-placeholder", "test-key", "fake-key", "dummy-key",
+}
+
+var (
+	reDisabledToggle = regexp.MustCompile(`(?i)\benabled\b[^=\n:]{0,24}[:=]\s*(?:False|false)\b`)
+	reLocalhostURL   = regexp.MustCompile(`(?i)(?:https?://(?:127\.0\.0\.1|localhost)|host\s*[:=]\s*["'](?:127\.0\.0\.1|localhost)["'])`)
+	reSchemaDefault  = regexp.MustCompile(`(?i)(?:secret_?key|api_?key|public_?key)\s*(?::\s*str\s*)?=\s*["']sk-`)
+)
+
+func isDisabledConfigSchemaPlaceholder(lines []string, idx int, ruleID, match string) bool {
+	if ruleID != "TRICUT-SEC-002" || idx < 0 || idx >= len(lines) {
+		return false
+	}
+	// Never exempt live OpenAI project/service-account key prefixes.
+	lowMatch := strings.ToLower(match)
+	if strings.HasPrefix(lowMatch, "sk-proj-") || strings.HasPrefix(lowMatch, "sk-svcacct-") {
+		return false
+	}
+	if !reSchemaDefault.MatchString(lines[idx]) {
+		return false
+	}
+	start := idx - 5
+	if start < 0 {
+		start = 0
+	}
+	end := idx + 5
+	if end > len(lines) {
+		end = len(lines)
+	}
+	hasDisabled := false
+	hasLocal := false
+	for i := start; i < end; i++ {
+		if reDisabledToggle.MatchString(lines[i]) {
+			hasDisabled = true
+		}
+		if reLocalhostURL.MatchString(lines[i]) {
+			hasLocal = true
+		}
+	}
+	return hasDisabled && hasLocal
 }
 
 // Analyze scans asset content for plaintext secrets with entropy filtering and masked evidence.
@@ -123,7 +164,7 @@ func Analyze(asset model.Asset) []model.Finding {
 		for _, p := range patterns {
 			matches := p.regex.FindAllString(line, -1)
 			for _, m := range matches {
-				if isPlaceholder(m) {
+				if isPlaceholder(m) || isDisabledConfigSchemaPlaceholder(lines, idx, p.ruleID, m) {
 					continue
 				}
 				// Skip env-var template references like `${OPENAI_API_KEY}` without skipping real keys on the same line.

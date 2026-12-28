@@ -2,6 +2,31 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [1.5.0] — Cross-Route Auth Surface, JVM/Deno Sandbox Escape, OAuth 2.1 DCR XSS, MCP 2025-06-18 & Enterprise Zero-FPR Hardening
+
+### New Source-Level Deep Analyzers (+10 Detectors → 143 Total)
+- **Cross-Route Auth Consistency & Fail-Open Filter Analyzer (`internal/analyzer/authsurface/`)**:
+  - **`TRICUT-AUTH-001`**: Detects (a) FastAPI routes omitting `Depends(get_current_user*)` and falling back to unverified raw identity headers (`X-User-ID`), (b) Spring MVC `WebMvcConfigurer.addInterceptors` partial-prefix auth gaps leaving sibling `@RestController` routes exposed without a global `SecurityFilterChain`, and (c) Go Proxy-Wasm HTTP filter callbacks returning unnamed `types.Action` with `defer recover()` or unchecked `url.Parse` dereferences that fail open to `ActionContinue (0)`.
+- **Multi-Runtime Sandbox Escape Expansion (`internal/analyzer/sandboxguard/`)**:
+  - **`TRICUT-SANDBOX-002`**: Detects unsandboxed JVM script engines in AI workflow nodes (GraalVM Polyglot `allowAllAccess(true)` / `HostAccess.ALL` / `allowCreateProcess(true)`, and Nashorn / JSR-223 `getEngineByName` without `ClassFilter` and `--no-java`).
+  - **`TRICUT-SANDBOX-003`**: Detects unrestricted Deno child processes (`Deno.Command("deno" | Deno.execPath(), { args: ["run", "--allow-all" | "-A", tempFile] })`) inside FaaS/HTTP code-evaluation runners.
+- **Self-Derived Guard Consistency Expansion (`internal/analyzer/guardaudit/`)**:
+  - **`TRICUT-ASYM-007`**: Detects cross-domain symmetric ciphertext confusion where shared non-AAD `encrypt`/`decrypt` helpers bridge an unauthenticated sealing route and an unauthenticated decrypt-as-auth route.
+  - **`TRICUT-ASYM-008`**: Detects agent shell permission-parser bypasses (POSIX parser classifying Windows `cmd /c` without rejecting single quotes, or read-only allowlists permitting `printf` without blocking `-v`).
+  - **`TRICUT-ASYM-009`**: Detects asymmetric path-traversal validation between download/read and upload/save methods within the same file storage manager (Java, Go, Python, TS).
+  - **`TRICUT-ASYM-010`**: Detects unhardened host-side `git` subprocess calls omitting `-c core.hooksPath=/dev/null` / `GIT_CONFIG_NOSYSTEM=1` when sibling code enforces untrusted-workspace Git hardening.
+  - **`TRICUT-ASYM-011`**: Detects unbounded subprocess CLI argument slice unpacking (`append(argv, userSlice...)` / `args.extend(...)`) after option flags without `-`-prefix rejection, enum allowlisting, or `--` separation.
+  - **Enhanced `TRICUT-ASYM-006`**: Also detects incomplete MCP stdio `env` denylists (missing `PYTHONUSERBASE`, `NPM_CONFIG_*`, `UV_PYTHON`, `OPENSSL_CONF`) paired with unconstrained interpreter `args`/`cwd`.
+- **OAuth 2.1 DCR & WebExtension HITL Integrity (`internal/analyzer/mcptransport/`, `internal/analyzer/agentxss/`)**:
+  - **`TRICUT-TRANS-005`**: Detects OAuth 2.1 Dynamic Client Registration `redirect_uris` accepting arbitrary `pydantic.AnyUrl` schemes without `http`/`https` allowlists, and SPA consent flows passing unvalidated `redirect_url` into `window.location.replace`/`assign`.
+  - **`TRICUT-XSS-003`**: Detects browser extension HITL approval overlays mounted in open Shadow DOM (`attachShadow({ mode: "open" })` / `createShadowRootUi`) without `mode: "closed"` or `event.isTrusted` verification.
+  - **Enhanced `TRICUT-XSS-001`**: Distinguishes dynamic VS Code `MarkdownString.isTrusted = true` (including `.appendMarkdown(\`${var}\`)` and concatenation) from safe static literals and `{ enabledCommands: [...] }` allowlists.
+
+### Protocol, CLI & Zero-FPR Hardening
+- **MCP `2025-06-18` Server Upgrade (`internal/mcpserver/`)**: Added version negotiation (`2024-11-05`/`2025-03-26`/`2025-06-18`), `initialize.instructions`, declarative `outputSchema` + `structuredContent`, strict `resolveRepo` directory validation, non-null empty arrays, and full Glama TDQS Grade A (`4.6/5.0`) tool guidelines.
+- **CLI Positional Target Scoping & Self-Hardening**: Fixed positional repo path handling on `tricut scan`, `tricut up`, and `tricut diff` (preventing accidental CWD mixing when flags precede target paths); added all 10 new rule IDs to `tricut explain`; hardened Tricut's own read-only `git` invocations (`gitdiff.go`, `githistory.go`, `history.go`) with `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.sshCommand=false -c protocol.ext.allow=never` and `GIT_CONFIG_NOSYSTEM=1`.
+- **13 Real-World False-Positive Fixes + CLI/WASM Parity**: Tightened `TRICUT-CICD-001/002` (safe `env:` blocks including `- env:` steps, narrow `pull_request_target` linters), `TRICUT-AGENT-001` (`class ShellTool` SDK definitions), `TRICUT-CVE-2026-25130` (defensive `core.sshCommand=false`), `TRICUT-ASYM-001/005` (`.requests.get()` dict lookups, IP-detect `169.254.169.254` helpers, `create_*_block` constructors, strict per-language guard isolation), `TRICUT-UNI-002/003` (compiled `_next/static`/`monaco`/`vscode-web` bundles), `TRICUT-SEC-001/002` (placeholder prefixes & disabled-by-default localhost config schemas), `TRICUT-BROWSER-002` (localhost doc QA scripts), and defensive `*-detection/SKILL.md` templates — synced across both CLI and Browser Go WASM Playground.
+
 ## [1.4.0] — MCP Parameter-Override, Stdio Launcher, Python AST Sandbox Detectors & Real-World Zero-FPR Hardening
 
 ### New Source-Level Deep Analyzers (+5 Detectors → 133 Total)

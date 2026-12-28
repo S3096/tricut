@@ -19,7 +19,7 @@ match:
   condition: or
   clauses:
     - type: regex
-      pattern: '(?:PythonREPLTool|ShellTool|BashProcess|TerminalTool)\s*\('
+      pattern: '(?m)^[ \t]*(?:[^c\s#][^\n]*|c(?:[^l\s][^\n]*|l(?:[^a\s][^\n]*|a(?:[^s\s][^\n]*|s(?:[^s\s][^\n]*|s[^\s][^\n]*)))))?(?:PythonREPLTool|ShellTool|BashProcess|TerminalTool)\s*\('
     - type: regex
       pattern: '(?:allow_dangerous_code\s*=\s*True|allow_code_execution\s*=\s*True|allow_dangerous_deserialization\s*=\s*True)'
 exclude_patterns:

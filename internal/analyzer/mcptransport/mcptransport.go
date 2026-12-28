@@ -13,6 +13,12 @@ var (
 	// Strict MCP HTTP/SSE/Bridge transport context guard to maintain 0.0% FPR on unrelated web code.
 	reMCPTransportCtx = regexp.MustCompile(`(?i)(?:streamable[-_]?http|mcp-session-id|StreamableHTTPServerTransport|StreamableHTTP|SSEServerTransport|FastMCP|mcp\.server|mcp\.client|modelcontextprotocol|mark3labs/mcp-go|NewStreamableHTTPServer|NewSSEServer|ClientSession|StdioServerParameters|stdio_client|sse_client|streamablehttp_client|\bMCPServer\b|\bmcp_server\b|transport\s*[:=]\s*["'](?:sse|streamable-http|http)["'])`)
 
+	// TRICUT-TRANS-005: OAuth 2.1 Dynamic Client Registration redirect_uri missing http/https scheme allowlist
+	// (accepting AnyUrl/javascript: URIs) or SPA consent flow passing redirect_url directly into window.location.replace/assign()
+	reOAuthDCRAnyURL       = regexp.MustCompile(`(?i)\bredirect_uris\s*:\s*(?:(?:Optional|Annotated)\s*\[\s*)*(?:list|List|Sequence)\s*\[\s*(?:pydantic\.)?AnyUrl\s*\]`)
+	reOAuthSPALocationSink = regexp.MustCompile(`(?i)window\.location\.(?:replace|assign)\s*\(\s*[a-zA-Z0-9_$.]*redirect_?url\b`)
+	reOAuthSchemeAllowlist = regexp.MustCompile(`(?i)(?:\.scheme\s+(?:in|not\s+in)\s*[\(\[\{][^)\]\}\n]*(?:https|http)|\.protocol\s*(?:===|!==|==|!=)\s*["']https?:["']|\.(?:includes|has)\s*\([^)\n]*\.protocol\b|/\^https\?:/|startsWith\s*\(\s*["']https?://["']|HttpUrl\b|AnyHttpUrl\b)`)
+
 	// TRICUT-TRANS-001 (direct patterns): raw wildcard CORS+Credentials headers vs disabled DNS rebinding protection.
 	reRawWildcardCORSHeader = regexp.MustCompile(`(?i)Access-Control-Allow-Origin["']?\s*[:=,]\s*["']\*["'][^\n]{0,120}Access-Control-Allow-Credentials["']?\s*[:=,]\s*["']true["']`)
 	reDisabledDNSRebind     = regexp.MustCompile(`(?i)(?:enable_dns_rebinding_protection\s*[:=]\s*(?:False|false)|check_origin\s*[:=]\s*(?:False|false))`)
@@ -51,7 +57,12 @@ var (
 // and unauthenticated MCP HTTP gateways exposing tool routes with global wildcard CORS.
 func Analyze(asset model.Asset) []model.Finding {
 	content := asset.Content
-	if strings.TrimSpace(content) == "" || !reMCPTransportCtx.MatchString(content) {
+	if strings.TrimSpace(content) == "" {
+		return nil
+	}
+	hasMCPCtx := reMCPTransportCtx.MatchString(content)
+	hasOAuthDCRHint := reOAuthDCRAnyURL.MatchString(content) || reOAuthSPALocationSink.MatchString(content)
+	if !hasMCPCtx && !hasOAuthDCRHint {
 		return nil
 	}
 	switch asset.Kind {
@@ -93,82 +104,121 @@ func Analyze(asset model.Asset) []model.Finding {
 	}
 
 	trans001Hit := false
-	if idx, ev := detectCORSWildcardCredsOrDisabledRebind(active); idx >= 0 {
-		trans001Hit = true
-		line := lineNumber(content, idx)
-		add(
-			"TRICUT-TRANS-001",
-			"MCP Streamable HTTP Wildcard CORS+Credentials or Disabled DNS Rebinding Protection",
-			"MCP Streamable HTTP 开启通配符 CORS+凭证或关闭 DNS 重绑定防护",
-			"Combining wildcard/reflected CORS origins with credentials (including multi-line middleware configs or default-wildcard variables) or disabling MCP DNS rebinding / Origin validation allows any malicious browser tab to invoke local or cookie-authenticated MCP tools and exfiltrate responses cross-origin (CVE-2026-48989).",
-			"在 MCP Streamable HTTP 或 HTTP-to-MCP 网关中同时开启通配符/反射 Origin 与凭证携带（含多行中间件或默认通配符变量），或显式关闭 DNS 重绑定与 Origin 校验，会导致任意恶意网页直接跨域调用本地或带 Cookie 鉴权的 MCP 工具并窃取响应（CVE-2026-48989）。",
-			model.SeverityCritical, 9.1,
-			[]string{"ASI07", "ASI02"}, []string{"CWE-942", "CWE-346"},
-			ev,
-			"Enable DNS rebinding protection, validate exact Origin/Host headers, and restrict CORS allow_origins to an explicit trusted allowlist without wildcard credentials.",
-			"开启 DNS 重绑定防护，严格校验 Origin/Host 请求头，并将 CORS allow_origins 收紧为受控显式白名单，禁止通配符携带凭证。",
-			line,
-		)
-	}
+	if hasMCPCtx {
+		if idx, ev := detectCORSWildcardCredsOrDisabledRebind(active); idx >= 0 {
+			trans001Hit = true
+			line := lineNumber(content, idx)
+			add(
+				"TRICUT-TRANS-001",
+				"MCP Streamable HTTP Wildcard CORS+Credentials or Disabled DNS Rebinding Protection",
+				"MCP Streamable HTTP 开启通配符 CORS+凭证或关闭 DNS 重绑定防护",
+				"Combining wildcard/reflected CORS origins with credentials (including multi-line middleware configs or default-wildcard variables) or disabling MCP DNS rebinding / Origin validation allows any malicious browser tab to invoke local or cookie-authenticated MCP tools and exfiltrate responses cross-origin (CVE-2026-48989).",
+				"在 MCP Streamable HTTP 或 HTTP-to-MCP 网关中同时开启通配符/反射 Origin 与凭证携带（含多行中间件或默认通配符变量），或显式关闭 DNS 重绑定与 Origin 校验，会导致任意恶意网页直接跨域调用本地或带 Cookie 鉴权的 MCP 工具并窃取响应（CVE-2026-48989）。",
+				model.SeverityCritical, 9.1,
+				[]string{"ASI07", "ASI02"}, []string{"CWE-942", "CWE-346"},
+				ev,
+				"Enable DNS rebinding protection, validate exact Origin/Host headers, and restrict CORS allow_origins to an explicit trusted allowlist without wildcard credentials.",
+				"开启 DNS 重绑定防护，严格校验 Origin/Host 请求头，并将 CORS allow_origins 收紧为受控显式白名单，禁止通配符携带凭证。",
+				line,
+			)
+		}
 
-	if loc := reSessionFixationOrDoS.FindStringIndex(active); loc != nil {
-		line := lineNumber(content, loc[0])
-		ev := strings.TrimSpace(content[loc[0]:loc[1]])
-		add(
-			"TRICUT-TRANS-002",
-			"MCP Streamable HTTP Session Fixation, Unbound Mcp-Session-Id, or Unbounded Session DoS",
-			"MCP Streamable HTTP 会话固定、未绑定用户身份的 Mcp-Session-Id 或无上限会话 DoS",
-			"Using predictable/static Mcp-Session-Id generators, disabling session-to-principal binding, or omitting max_sessions/session_ttl bounds exposes MCP HTTP servers to cross-user session hijacking (CVE-2026-152932) and memory exhaustion DoS (CVE-2026-59951).",
-			"使用可预测/静态的 Mcp-Session-Id 生成器、禁用会话与主体绑定，或关闭 max_sessions/session_ttl 上限，会使 MCP HTTP 面临跨用户会话劫持（CVE-2026-152932）与内存耗尽 DoS（CVE-2026-59951）。",
-			model.SeverityHigh, 8.4,
-			[]string{"ASI03", "ASI07"}, []string{"CWE-384", "CWE-770"},
-			ev,
-			"Generate cryptographically random 128-bit+ Mcp-Session-Id tokens (CSPRNG/UUIDv4), bind every session to the authenticated subject, and enforce finite max_sessions and idle TTL caps.",
-			"使用密码学安全的 128 位以上随机数（CSPRNG/UUIDv4）生成 Mcp-Session-Id，将会话严格绑定至认证主体，并设置有限的 max_sessions 与空闲超时 TTL。",
-			line,
-		)
-	}
-
-	// Container Dockerfiles require binding 0.0.0.0 inside the container namespace; skip TRANS-003 on Dockerfiles.
-	baseLower := strings.ToLower(filepath.Base(asset.Path))
-	isDockerfile := asset.Kind == model.AssetContainer && strings.Contains(baseLower, "dockerfile")
-	if !isDockerfile && !reAuthPresent.MatchString(active) {
-		for _, loc := range reBindAllInterfaces.FindAllStringIndex(active, -1) {
+		if loc := reSessionFixationOrDoS.FindStringIndex(active); loc != nil {
 			line := lineNumber(content, loc[0])
 			ev := strings.TrimSpace(content[loc[0]:loc[1]])
 			add(
-				"TRICUT-TRANS-003",
-				"Unauthenticated MCP Streamable HTTP / SSE Server Exposed on All Interfaces (0.0.0.0)",
-				"未鉴权的 MCP Streamable HTTP / SSE 服务暴露在全网接口（0.0.0.0）",
-				"Binding an MCP Streamable HTTP or SSE server to 0.0.0.0 / :: without OAuth 2.1 or Bearer authentication middleware lets any LAN or cloud peer invoke tools and hijack the agent environment.",
-				"将 MCP Streamable HTTP 或 SSE 服务端绑定到 0.0.0.0 / :: 且未配置 OAuth 2.1 或 Bearer 鉴权中间件，局域网或云内任意主机均可直接调用高危工具接管智能体环境。",
-				model.SeverityHigh, 8.6,
-				[]string{"ASI07", "ASI03"}, []string{"CWE-668", "CWE-306"},
+				"TRICUT-TRANS-002",
+				"MCP Streamable HTTP Session Fixation, Unbound Mcp-Session-Id, or Unbounded Session DoS",
+				"MCP Streamable HTTP 会话固定、未绑定用户身份的 Mcp-Session-Id 或无上限会话 DoS",
+				"Using predictable/static Mcp-Session-Id generators, disabling session-to-principal binding, or omitting max_sessions/session_ttl bounds exposes MCP HTTP servers to cross-user session hijacking (CVE-2026-152932) and memory exhaustion DoS (CVE-2026-59951).",
+				"使用可预测/静态的 Mcp-Session-Id 生成器、禁用会话与主体绑定，或关闭 max_sessions/session_ttl 上限，会使 MCP HTTP 面临跨用户会话劫持（CVE-2026-152932）与内存耗尽 DoS（CVE-2026-59951）。",
+				model.SeverityHigh, 8.4,
+				[]string{"ASI03", "ASI07"}, []string{"CWE-384", "CWE-770"},
 				ev,
-				"Bind local MCP HTTP/SSE servers strictly to 127.0.0.1, or enforce OAuth 2.1 / Bearer token authentication middleware before exposing on network interfaces.",
-				"将本地 MCP HTTP/SSE 服务严格绑定至 127.0.0.1；若确需网络暴露，必须前置 OAuth 2.1 或 Bearer Token 鉴权中间件。",
+				"Generate cryptographically random 128-bit+ Mcp-Session-Id tokens (CSPRNG/UUIDv4), bind every session to the authenticated subject, and enforce finite max_sessions and idle TTL caps.",
+				"使用密码学安全的 128 位以上随机数（CSPRNG/UUIDv4）生成 Mcp-Session-Id，将会话严格绑定至认证主体，并设置有限的 max_sessions 与空闲超时 TTL。",
 				line,
 			)
-			break
+		}
+
+		// Container Dockerfiles require binding 0.0.0.0 inside the container namespace; skip TRANS-003 on Dockerfiles.
+		baseLower := strings.ToLower(filepath.Base(asset.Path))
+		isDockerfile := asset.Kind == model.AssetContainer && strings.Contains(baseLower, "dockerfile")
+		if !isDockerfile && !reAuthPresent.MatchString(active) {
+			for _, loc := range reBindAllInterfaces.FindAllStringIndex(active, -1) {
+				line := lineNumber(content, loc[0])
+				ev := strings.TrimSpace(content[loc[0]:loc[1]])
+				add(
+					"TRICUT-TRANS-003",
+					"Unauthenticated MCP Streamable HTTP / SSE Server Exposed on All Interfaces (0.0.0.0)",
+					"未鉴权的 MCP Streamable HTTP / SSE 服务暴露在全网接口（0.0.0.0）",
+					"Binding an MCP Streamable HTTP or SSE server to 0.0.0.0 / :: without OAuth 2.1 or Bearer authentication middleware lets any LAN or cloud peer invoke tools and hijack the agent environment.",
+					"将 MCP Streamable HTTP 或 SSE 服务端绑定到 0.0.0.0 / :: 且未配置 OAuth 2.1 或 Bearer 鉴权中间件，局域网或云内任意主机均可直接调用高危工具接管智能体环境。",
+					model.SeverityHigh, 8.6,
+					[]string{"ASI07", "ASI03"}, []string{"CWE-668", "CWE-306"},
+					ev,
+					"Bind local MCP HTTP/SSE servers strictly to 127.0.0.1, or enforce OAuth 2.1 / Bearer token authentication middleware before exposing on network interfaces.",
+					"将本地 MCP HTTP/SSE 服务严格绑定至 127.0.0.1；若确需网络暴露，必须前置 OAuth 2.1 或 Bearer Token 鉴权中间件。",
+					line,
+				)
+				break
+			}
+		}
+
+		// TRICUT-TRANS-004: Wildcard CORS (even without allow_credentials=True) on an MCP HTTP gateway
+		// that exposes tool-execution HTTP routes without Origin/Host protection.
+		if !trans001Hit && reMCPHTTPMutationRoute.MatchString(active) && !reOriginHostProtection.MatchString(active) {
+			if idx, ev := detectWildcardCORSOnly(active); idx >= 0 {
+				line := lineNumber(content, idx)
+				add(
+					"TRICUT-TRANS-004",
+					"MCP HTTP Gateway Exposes Tool Invocation Routes With Wildcard CORS and No Origin/Host Validation",
+					"MCP HTTP 网关开启通配符 CORS 且缺少 Origin/Host 防护，暴露跨域工具调用面",
+					"Mounting global wildcard CORS (`allow_origins=[\"*\"]` or `origin: \"*\"`) on an MCP HTTP/REST bridge exposing tool-call routes without Origin/Host validation lets any untrusted browser tab invoke local MCP tools and read responses without needing DNS rebinding.",
+					"在暴露 MCP 工具调用接口的 HTTP/REST 网关上配置全局通配符 CORS（`allow_origins=[\"*\"]` 或 `origin: \"*\"`）且缺少 Origin/Host 防护，任意网页无需 DNS 重绑定即可直接跨域触发本地工具并窃取返回数据。",
+					model.SeverityHigh, 8.1,
+					[]string{"ASI07", "ASI02"}, []string{"CWE-942", "CWE-346"},
+					ev,
+					"Restrict CORS allow_origins to explicit trusted local origins (never `\"*\"`), enforce Origin and Host header validation on all MCP/REST tool endpoints, and require authentication.",
+					"将 CORS allow_origins 严格收紧为显式受控来源（禁止 `\"*\"`），在所有 MCP 与 REST 工具路由上强制校验 Origin/Host 头并启用鉴权。",
+					line,
+				)
+			}
 		}
 	}
 
-	// TRICUT-TRANS-004: Wildcard CORS (even without allow_credentials=True) on an MCP HTTP gateway
-	// that exposes tool-execution HTTP routes without Origin/Host protection.
-	if !trans001Hit && reMCPHTTPMutationRoute.MatchString(active) && !reOriginHostProtection.MatchString(active) {
-		if idx, ev := detectWildcardCORSOnly(active); idx >= 0 {
-			line := lineNumber(content, idx)
+	// TRICUT-TRANS-005: OAuth 2.1 DCR redirect_uri missing http/https scheme allowlist (javascript: XSS).
+	if !reOAuthSchemeAllowlist.MatchString(active) {
+		if loc := reOAuthDCRAnyURL.FindStringIndex(active); loc != nil {
+			line := lineNumber(content, loc[0])
+			ev := strings.TrimSpace(content[loc[0]:loc[1]])
 			add(
-				"TRICUT-TRANS-004",
-				"MCP HTTP Gateway Exposes Tool Invocation Routes With Wildcard CORS and No Origin/Host Validation",
-				"MCP HTTP 网关开启通配符 CORS 且缺少 Origin/Host 防护，暴露跨域工具调用面",
-				"Mounting global wildcard CORS (`allow_origins=[\"*\"]` or `origin: \"*\"`) on an MCP HTTP/REST bridge exposing tool-call routes without Origin/Host validation lets any untrusted browser tab invoke local MCP tools and read responses without needing DNS rebinding.",
-				"在暴露 MCP 工具调用接口的 HTTP/REST 网关上配置全局通配符 CORS（`allow_origins=[\"*\"]` 或 `origin: \"*\"`）且缺少 Origin/Host 防护，任意网页无需 DNS 重绑定即可直接跨域触发本地工具并窃取返回数据。",
-				model.SeverityHigh, 8.1,
-				[]string{"ASI07", "ASI02"}, []string{"CWE-942", "CWE-346"},
+				"TRICUT-TRANS-005",
+				"OAuth 2.1 DCR `redirect_uris` Accepts Arbitrary URL Schemes (`AnyUrl`) Without `http`/`https` Allowlist",
+				"OAuth 2.1 动态注册 `redirect_uris` 使用宽泛 `AnyUrl` 且未限制 `http`/`https` 协议（可注入 `javascript:` 同源 XSS）",
+				"Validating OAuth 2.1 Dynamic Client Registration `redirect_uris` with `pydantic.AnyUrl` without restricting `scheme in {\"https\", \"http\"}` allows registering `javascript:` or custom-scheme URIs that execute same-origin JavaScript in the OAuth consent/polling UI.",
+				"在 OAuth 2.1 动态客户端注册（DCR）中使用 `pydantic.AnyUrl` 校验 `redirect_uris` 却未显式限制协议为 `https`/`http`，攻击者可注册 `javascript:` 回调地址并在授权同意页面触发同源 XSS。",
+				model.SeverityCritical, 9.1,
+				[]string{"ASI03"}, []string{"CWE-79", "CWE-601"},
 				ev,
-				"Restrict CORS allow_origins to explicit trusted local origins (never `\"*\"`), enforce Origin and Host header validation on all MCP/REST tool endpoints, and require authentication.",
-				"将 CORS allow_origins 严格收紧为显式受控来源（禁止 `\"*\"`），在所有 MCP 与 REST 工具路由上强制校验 Origin/Host 头并启用鉴权。",
+				"Replace `AnyUrl` with `AnyHttpUrl` / explicit `urlparse(uri).scheme in {\"https\", \"http\"}` validation on both DCR registration and authorization redirect responses.",
+				"将 `AnyUrl` 替换为 `AnyHttpUrl` 并在 DCR 注册与授权跳转前强制校验 `scheme in {\"https\", \"http\"}`。",
+				line,
+			)
+		} else if loc := reOAuthSPALocationSink.FindStringIndex(active); loc != nil {
+			line := lineNumber(content, loc[0])
+			ev := strings.TrimSpace(content[loc[0]:loc[1]])
+			add(
+				"TRICUT-TRANS-005",
+				"OAuth Consent UI Passes Unvalidated `redirect_url` Into `window.location.replace()` (`javascript:` XSS)",
+				"OAuth 授权前端未校验协议即把 `redirect_url` 传入 `window.location.replace()`（`javascript:` XSS）",
+				"Passing a server-returned OAuth `redirect_url` directly into `window.location.replace()` or `assign()` without validating `new URL(url).protocol` against `http:`/`https:` enables same-origin JavaScript execution whenever DCR accepts non-HTTP redirect schemes.",
+				"将 OAuth 返回的 `redirect_url` 未经 `new URL(url).protocol` 校验直接送入 `window.location.replace()` / `assign()`，当 DCR 允许非 HTTP 协议时可直接触发同源 XSS 窃取会话。",
+				model.SeverityCritical, 9.1,
+				[]string{"ASI03"}, []string{"CWE-79", "CWE-601"},
+				ev,
+				"Parse `redirect_url` with `new URL(...)` before navigation and reject any scheme outside `[\"https:\", \"http:\"]`.",
+				"在跳转前使用 `new URL(...)` 解析 `redirect_url` 并严格拒绝 `https:`/`http:` 之外的任意协议。",
 				line,
 			)
 		}
@@ -394,7 +444,7 @@ func maskCommentsPreservingNewlines(s string, isPy bool) string {
 			continue
 		}
 		if quote != 0 {
-			if c == '\\' && i+1 < n {
+			if c == '\\' && quote != '`' && i+1 < n {
 				i++
 				continue
 			}

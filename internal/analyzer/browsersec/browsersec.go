@@ -2,11 +2,24 @@ package browsersec
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 
 	"github.com/S3096/tricut/internal/model"
 )
+
+func isLocalDocQAScript(path, content string) bool {
+	norm := "/" + strings.ToLower(filepath.ToSlash(strings.ReplaceAll(path, `\`, "/")))
+	if !strings.Contains(norm, "/docs/scripts/") && !strings.Contains(norm, "/scripts/visual_qa") && !strings.Contains(norm, "/scripts/test-") {
+		return false
+	}
+	low := strings.ToLower(content)
+	if strings.Contains(low, "--remote-debugging-address=0.0.0.0") || strings.Contains(low, "--disable-web-security") {
+		return false
+	}
+	return strings.Contains(low, "127.0.0.1") || strings.Contains(low, "localhost")
+}
 
 var (
 	reBrowserAgentCtx = regexp.MustCompile(`(?i)(?:playwright|puppeteer|browser-use|browser_use|computer[-_]use|chromium|chrome|cdp|remote-debugging-port|user-data-dir|storage-state|browser_run_code)`)
@@ -71,6 +84,10 @@ func Analyze(asset model.Asset) []model.Finding {
 
 	if loc := reBrowserUnsafe.FindStringIndex(content); loc != nil {
 		ev := strings.TrimSpace(content[loc[0]:loc[1]])
+		// Only exempt `--no-sandbox` in local doc/QA scripts targeting localhost; never suppress DevTools/SOP bypasses.
+		if strings.EqualFold(ev, "--no-sandbox") && isLocalDocQAScript(asset.Path, content) {
+			return out
+		}
 		// Only flag `--no-sandbox` when paired with browser automation context (not generic unrelated text).
 		if strings.EqualFold(ev, "--no-sandbox") && !strings.Contains(strings.ToLower(content), "playwright") && !strings.Contains(strings.ToLower(content), "puppeteer") && !strings.Contains(strings.ToLower(content), "browser") && !strings.Contains(strings.ToLower(content), "chrome") {
 			return out

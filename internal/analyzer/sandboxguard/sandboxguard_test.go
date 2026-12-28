@@ -85,3 +85,87 @@ def inspect_file(src: str):
 		t.Fatalf("expected 0 findings on non-sandbox AST linter, got %+v", lgot)
 	}
 }
+
+func TestAnalyze_DetectsJVMSandboxEscapeAndDenoFaaS(t *testing.T) {
+	graalVuln := model.Asset{
+		ID:      "agentcode:ScriptProcessor.java",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/main/java/ScriptProcessor.java",
+		Content: `import org.graalvm.polyglot.Context;
+public class ScriptProcessor {
+  public Object run(String userCode) {
+    try (Context ctx = Context.newBuilder("python").allowAllAccess(true).build()) {
+      return ctx.eval("python", userCode);
+    }
+  }
+}`,
+	}
+	if got := Analyze(graalVuln); len(got) != 1 || got[0].RuleID != "TRICUT-SANDBOX-002" {
+		t.Fatalf("expected TRICUT-SANDBOX-002 on GraalVM allowAllAccess(true), got %+v", got)
+	}
+
+	nashornVuln := model.Asset{
+		ID:      "agentcode:NashornRunner.java",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/main/java/NashornRunner.java",
+		Content: `public class NashornRunner {
+  public Object run(String script) throws Exception {
+    var engine = new NashornScriptEngineFactory().getScriptEngine();
+    return engine.eval(script);
+  }
+}`,
+	}
+	if got := Analyze(nashornVuln); len(got) != 1 || got[0].RuleID != "TRICUT-SANDBOX-002" {
+		t.Fatalf("expected TRICUT-SANDBOX-002 on Nashorn without ClassFilter, got %+v", got)
+	}
+
+	jvmSafe := model.Asset{
+		ID:      "agentcode:SafeSandbox.java",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "src/main/java/SafeSandbox.java",
+		Content: `public class SafeSandbox {
+  public Object run(String script) throws Exception {
+    var engine = new NashornScriptEngineFactory().getScriptEngine(new String[]{"--no-java"}, null, new StrictClassFilter());
+    return engine.eval(script);
+  }
+}`,
+	}
+	if got := Analyze(jvmSafe); len(got) != 0 {
+		t.Fatalf("expected 0 findings on ClassFilter-hardened Nashorn, got %+v", got)
+	}
+
+	denoVuln := model.Asset{
+		ID:      "agentcode:faas/runner.ts",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "faas/runner.ts",
+		Content: `Deno.serve(async (req) => {
+  const { code } = await req.json();
+  const tempFile = await Deno.makeTempFile({ suffix: ".ts" });
+  await Deno.writeTextFile(tempFile, code);
+  const cmd = new Deno.Command("deno", { args: ["run", "--allow-all", tempFile] });
+  return new Response((await cmd.output()).stdout);
+});`,
+	}
+	if got := Analyze(denoVuln); len(got) != 1 || got[0].RuleID != "TRICUT-SANDBOX-003" {
+		t.Fatalf("expected TRICUT-SANDBOX-003 on Deno FaaS --allow-all, got %+v", got)
+	}
+
+	denoSafe := model.Asset{
+		ID:      "agentcode:faas/runner_safe.ts",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "faas/runner_safe.ts",
+		Content: `Deno.serve(async (req) => {
+  const tempFile = await Deno.makeTempFile({ suffix: ".ts" });
+  const cmd = new Deno.Command("deno", { args: ["run", "--no-prompt", tempFile] });
+  return new Response((await cmd.output()).stdout);
+});`,
+	}
+	if got := Analyze(denoSafe); len(got) != 0 {
+		t.Fatalf("expected 0 findings on restricted Deno runner, got %+v", got)
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"github.com/S3096/tricut/internal/adapter"
 	"github.com/S3096/tricut/internal/analyzer/agentguard"
 	"github.com/S3096/tricut/internal/analyzer/agentxss"
+	"github.com/S3096/tricut/internal/analyzer/authsurface"
 	"github.com/S3096/tricut/internal/analyzer/browsersec"
 	"github.com/S3096/tricut/internal/analyzer/ciagent"
 	"github.com/S3096/tricut/internal/analyzer/githistory"
@@ -179,6 +180,7 @@ func Run(opts Options) (model.ScanResult, error) {
 		}
 		findings = append(findings, toolsquat.AnalyzeAssets(assets)...)
 		findings = append(findings, guardaudit.AnalyzeAssets(assets)...)
+		findings = append(findings, authsurface.AnalyzeAssets(assets)...)
 	}
 	if opts.GitHistory > 0 {
 		for _, repo := range opts.RepoDirs {

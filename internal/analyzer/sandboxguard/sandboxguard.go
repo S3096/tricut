@@ -22,22 +22,48 @@ var (
 	// Dangerous Python introspection primitives exposed inside safe/sandbox builtins dict
 	reSafeBuiltinsDictStart = regexp.MustCompile(`(?i)(?:safe_builtins|allowed_builtins|sandbox_builtins|restricted_builtins|BASE_PYTHON_TOOLS|DEFAULT_BUILTINS)\s*(?::[^=\n]+)?=\s*\{`)
 	reDangerousBuiltin      = regexp.MustCompile(`["'](?:getattr|setattr|delattr|type|vars|globals|locals|__import__|eval|exec|compile)["']\s*:\s*(?:getattr|setattr|delattr|type|vars|globals|locals|__import__|eval|exec|compile)\b`)
+
+	// TRICUT-SANDBOX-002: Unsandboxed JVM script engines (GraalVM Polyglot allowAllAccess(true) & Nashorn/JSR-223 without ClassFilter)
+	reGraalAllowAll        = regexp.MustCompile(`Context\s*\.\s*newBuilder\s*\([^)]*\)(?:[\s\S]{0,240}?)\.\s*allowAllAccess\s*\(\s*true\s*\)`)
+	reGraalHostAllOrProc   = regexp.MustCompile(`Context\s*\.\s*newBuilder\s*\([^)]*\)(?:[\s\S]{0,240}?)(?:HostAccess\.ALL|allowCreateProcess\s*\(\s*true\s*\)|IOAccess\.ALL)`)
+	reGraalEvalCall        = regexp.MustCompile(`\.\s*eval\s*\(`)
+	reNashornFactory       = regexp.MustCompile(`new\s+NashornScriptEngineFactory\s*\(\s*\)\s*\.\s*getScriptEngine\s*\(`)
+	reJSR223Engine         = regexp.MustCompile(`(?i)getEngineByName\s*\(\s*"(?:nashorn|javascript|js|groovy)"\s*\)`)
+	reJVMClassFilterGuard  = regexp.MustCompile(`(?:ClassFilter|--no-java|setClassFilter)`)
+	reJVMEvalDynamic       = regexp.MustCompile(`\.\s*eval\s*\(\s*(?:["'][a-zA-Z0-9_-]+["']\s*,\s*[^"'\s)]|[^"'\s)])`)
+
+	// TRICUT-SANDBOX-003: Unrestricted Deno child-process invocation (--allow-all / -A) inside FaaS/HTTP code runner
+	reDenoCmdStart        = regexp.MustCompile(`new\s+Deno\.Command\s*\(\s*(?:["']deno["']|Deno\.execPath\s*\(\s*\))\s*,\s*\{`)
+	reDenoAllowAllFlag    = regexp.MustCompile(`["'](?:--allow-all|-A)["']`)
+	reDenoServerOrTempCtx = regexp.MustCompile(`(?i)(?:Deno\.serve|Deno\.makeTempFile|writeTextFile|/run_code|/eval|/execute|req\.json|request\.json|c\.req|\bOak\b|\bHono\b|\bApplication\b)`)
+	reDenoStaticScriptArg = regexp.MustCompile(`(?i)["'](?:--allow-all|-A)["']\s*,\s*["'][./a-zA-Z0-9_-]+\.(?:ts|js|mjs)["']`)
 )
 
-// Analyze inspects custom Python AST-walking interpreters / AI agent code-execution sandboxes
-// for dunder attribute traversal (missing `_`-prefix blocking in `ast.Attribute` -> `getattr`)
-// and dangerous introspection builtins (`getattr`, `setattr`, `type`, `vars`, `globals`) exposed
-// inside a purported safe/restricted execution contract (TRICUT-SANDBOX-001).
+// Analyze inspects custom Python AST-walking sandboxes (TRICUT-SANDBOX-001),
+// unsandboxed JVM Nashorn/GraalVM script engines (TRICUT-SANDBOX-002), and
+// unrestricted Deno FaaS code-execution subprocesses (TRICUT-SANDBOX-003).
 func Analyze(asset model.Asset) []model.Finding {
 	if strings.TrimSpace(asset.Content) == "" {
-		return nil
-	}
-	if !strings.EqualFold(filepath.Ext(asset.Path), ".py") {
 		return nil
 	}
 	if asset.Adapter != "agentcode" && asset.Kind != model.AssetWorkflow && asset.Kind != model.AssetSkill {
 		return nil
 	}
+
+	ext := strings.ToLower(filepath.Ext(asset.Path))
+	switch ext {
+	case ".py":
+		return analyzePythonASTSandbox(asset)
+	case ".java", ".kt":
+		return analyzeJVMScriptSandbox(asset)
+	case ".ts", ".js", ".mjs":
+		return analyzeDenoFaaSSandbox(asset)
+	default:
+		return nil
+	}
+}
+
+func analyzePythonASTSandbox(asset model.Asset) []model.Finding {
 
 	active := maskPythonCommentsAndDocstrings(asset.Content)
 	if !reASTParseCall.MatchString(active) || !reSandboxContract.MatchString(active) {
@@ -204,4 +230,155 @@ func lineNumber(s string, byteIdx int) int {
 		byteIdx = len(s)
 	}
 	return strings.Count(s[:byteIdx], "\n") + 1
+}
+
+func analyzeJVMScriptSandbox(asset model.Asset) []model.Finding {
+	active := maskCStyleComments(asset.Content)
+	if !reJVMEvalDynamic.MatchString(active) {
+		return nil
+	}
+
+	hitIdx := -1
+	reason := ""
+	if loc := reGraalAllowAll.FindStringIndex(active); loc != nil && reGraalEvalCall.MatchString(active) {
+		hitIdx = loc[0]
+		reason = "GraalVM Polyglot Context configured with allowAllAccess(true) evaluates dynamic script input"
+	} else if loc := reGraalHostAllOrProc.FindStringIndex(active); loc != nil && reGraalEvalCall.MatchString(active) {
+		hitIdx = loc[0]
+		reason = "GraalVM Polyglot Context enables HostAccess.ALL / allowCreateProcess(true) / IOAccess.ALL for dynamic eval()"
+	} else if loc := reNashornFactory.FindStringIndex(active); loc != nil {
+		if !reJVMClassFilterGuard.MatchString(active) {
+			hitIdx = loc[0]
+			reason = "NashornScriptEngineFactory.getScriptEngine() lacks ClassFilter and --no-java restrictions"
+		}
+	} else if loc := reJSR223Engine.FindStringIndex(active); loc != nil {
+		if !reJVMClassFilterGuard.MatchString(active) {
+			hitIdx = loc[0]
+			reason = "JSR-223 ScriptEngineManager evaluates dynamic script without ClassFilter / sandbox isolation"
+		}
+	}
+	if hitIdx < 0 {
+		return nil
+	}
+
+	line := lineNumber(asset.Content, hitIdx)
+	return []model.Finding{{
+		ID:            fmt.Sprintf("TRICUT-SANDBOX-002:%s:%d", asset.ID, line),
+		RuleID:        "TRICUT-SANDBOX-002",
+		Title:         "Unsandboxed JVM Script Engine (Nashorn / GraalVM Polyglot) Enables Sandbox Escape to OS RCE",
+		TitleZH:       "JVM 工作流脚本引擎（Nashorn / GraalVM Polyglot）未启用沙箱隔离，可逃逸至宿主机 RCE",
+		Description:   "This JVM workflow/agent component evaluates dynamic script code using an unrestricted script engine (" + reason + "). Untrusted workflow or LLM-generated scripts can access `java.lang.Runtime` / `ProcessBuilder` / host I/O to achieve full JVM and OS remote code execution.",
+		DescriptionZH: "该 JVM 智能体/工作流组件在未隔离条件下执行动态脚本（" + reason + "）。不可信脚本或大模型生成代码可直接调用 `java.lang.Runtime` / `ProcessBuilder` 与宿主 I/O，实现完整的 JVM 与操作系统级 RCE。",
+		Severity:      model.SeverityCritical,
+		CVSS:          9.6,
+		OWASPASI:      []string{"ASI05"},
+		CWE:           []string{"CWE-94", "CWE-693"},
+		Adapter:       asset.Adapter,
+		AssetID:       asset.ID,
+		FilePath:      asset.Path,
+		Line:          line,
+		Evidence:      reason,
+		Remediation:   "Set `allowAllAccess(false)` with deny-by-default `HostAccess`, `IOAccess.NONE`, and `allowCreateProcess(false)` on GraalVM Contexts; supply a strict `ClassFilter` plus `--no-java` on Nashorn; or execute untrusted code inside an isolated container/microVM.",
+		RemediationZH: "对 GraalVM Context 强制配置 `allowAllAccess(false)`、禁止 `HostAccess.ALL`/`allowCreateProcess`/`IOAccess.ALL`；对 Nashorn 启用严格 `ClassFilter` 与 `--no-java`；或将不可信脚本完全隔离在容器/微虚机沙箱中运行。",
+		FixCost:       2,
+	}}
+}
+
+func analyzeDenoFaaSSandbox(asset model.Asset) []model.Finding {
+	active := maskCStyleComments(asset.Content)
+	if !reDenoServerOrTempCtx.MatchString(active) {
+		return nil
+	}
+	for _, loc := range reDenoCmdStart.FindAllStringIndex(active, -1) {
+		openBrace := loc[1] - 1
+		optsSlice := extractBalancedBraces(active, openBrace, 1024)
+		if !reDenoAllowAllFlag.MatchString(optsSlice) {
+			continue
+		}
+		// Exempt static hardcoded build/dev script filenames (e.g., `args: ["run", "--allow-all", "./scripts/build.ts"]`).
+		if reDenoStaticScriptArg.MatchString(optsSlice) {
+			continue
+		}
+		line := lineNumber(asset.Content, loc[0])
+		ev := strings.Join(strings.Fields(active[loc[0]:openBrace]+optsSlice), " ")
+		if len(ev) > 150 {
+			ev = ev[:147] + "..."
+		}
+		return []model.Finding{{
+			ID:            fmt.Sprintf("TRICUT-SANDBOX-003:%s:%d", asset.ID, line),
+			RuleID:        "TRICUT-SANDBOX-003",
+			Title:         "Unrestricted Deno Child Process (`--allow-all` / `-A`) Inside Code-Evaluation Service",
+			TitleZH:       "代码执行服务启动无权限限制的 Deno 子进程（`--allow-all` / `-A`），导致沙箱完全失效",
+			Description:   "This HTTP/FaaS code-evaluation runner launches a child `deno run --allow-all` (or `-A`) process on a dynamic/temporary script file, defeating any permission boundaries configured on the parent process and granting untrusted code unrestricted filesystem, environment, network, and subprocess access.",
+			DescriptionZH: "该 HTTP/FaaS 代码求值服务以 `--allow-all`（或 `-A`）全权限标志启动子进程运行动态/临时脚本，完全架空了父进程的最小权限边界，使不可信代码获得任意文件读写、环境变量读取、内网探测与命令执行权限。",
+			Severity:      model.SeverityCritical,
+			CVSS:          9.5,
+			OWASPASI:      []string{"ASI05"},
+			CWE:           []string{"CWE-250", "CWE-693"},
+			Adapter:       asset.Adapter,
+			AssetID:       asset.ID,
+			FilePath:      asset.Path,
+			Line:          line,
+			Evidence:      ev,
+			Remediation:   "Remove `--allow-all` / `-A` from child `Deno.Command` invocations, deny `--allow-run`/`--allow-env`/`--allow-net`/`--allow-write`, and run untrusted code in an isolated ephemeral sandbox container with read-only rootfs and no internal network access.",
+			RemediationZH: "立即移除子进程中的 `--allow-all` / `-A` 标志，显式关闭 `--allow-run`/`--allow-env`/`--allow-net`/`--allow-write`，并在只读根文件系统且断网的隔离沙箱容器中执行不可信代码。",
+			FixCost:       1,
+		}}
+	}
+	return nil
+}
+
+func maskCStyleComments(s string) string {
+	b := []byte(s)
+	n := len(b)
+	var quote byte
+	for i := 0; i < n; i++ {
+		c := b[i]
+		if c == '\n' {
+			if quote != '`' {
+				quote = 0
+			}
+			continue
+		}
+		if quote != 0 {
+			if c == '\\' && quote != '`' && i+1 < n {
+				i++
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' || c == '`' {
+			quote = c
+			continue
+		}
+		if c == '/' && i+1 < n && b[i+1] == '/' {
+			if i > 0 && b[i-1] == ':' {
+				continue
+			}
+			for i < n && b[i] != '\n' {
+				b[i] = ' '
+				i++
+			}
+			continue
+		}
+		if c == '/' && i+1 < n && b[i+1] == '*' {
+			b[i], b[i+1] = ' ', ' '
+			i += 2
+			for i < n {
+				if b[i] == '*' && i+1 < n && b[i+1] == '/' {
+					b[i], b[i+1] = ' ', ' '
+					i++
+					break
+				}
+				if b[i] != '\n' {
+					b[i] = ' '
+				}
+				i++
+			}
+		}
+	}
+	return string(b)
 }

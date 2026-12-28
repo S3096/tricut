@@ -178,7 +178,7 @@ func toolDefinitions() []toolSpec {
 		{
 			Name:  "tricut_scan",
 			Title: "Audit AI Agent & MCP Security Posture",
-			Description: "Audit a local repository (and optionally workstation AI configs) across 19+ AI ecosystems and 133 static detectors. " +
+			Description: "Audit a local repository (and optionally workstation AI configs) across 19+ AI ecosystems and 143 static detectors. " +
 				"Strictly read-only, offline, unauthenticated, and idempotent: never executes repo code or modifies files. " +
 				"Returns JSON with score (0-100), grade (A-F), summary, trifecta_chain_count, min_cut_actions, score_after_min_cut, and up to 25 severity-sorted top_findings (isError=true if repo is missing or not a directory). " +
 				"Use first for overall risk assessment; do not use for Min-Cut severance plans (use tricut_explain_mincut), patch diffs (use tricut_preview_fix), or lockfile verification (use tricut_verify_lockfile).",

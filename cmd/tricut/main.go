@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/spf13/cobra"
@@ -125,11 +126,20 @@ func resolveTargets(host bool, repos []string) (bool, []string, error) {
 		return false, []string{cwd}, nil
 	}
 	absRepos := make([]string, 0, len(repos))
+	seen := make(map[string]bool, len(repos))
 	for _, r := range repos {
-		abs, err := filepath.Abs(r)
+		trimmed := strings.TrimSpace(r)
+		if trimmed == "" {
+			return false, nil, fmt.Errorf("empty repository path argument is not allowed")
+		}
+		abs, err := filepath.Abs(trimmed)
 		if err != nil {
 			return false, nil, err
 		}
+		if seen[abs] {
+			continue
+		}
+		seen[abs] = true
 		absRepos = append(absRepos, abs)
 	}
 	return host, absRepos, nil

@@ -158,6 +158,46 @@ func hasSecuritySurfaceHint(lower string) bool {
 	if strings.Contains(lower, "ast.parse") && strings.Contains(lower, "ast.attribute") && strings.Contains(lower, "getattr(") {
 		return true
 	}
+	// Deno FaaS code-execution sandbox surface
+	if strings.Contains(lower, "deno.command") && (strings.Contains(lower, "--allow-all") || strings.Contains(lower, `"-a"`) || strings.Contains(lower, `'-a'`)) {
+		return true
+	}
+	// VS Code extension trusted MarkdownString surface & WebExtension Shadow DOM HITL overlay surface
+	if (strings.Contains(lower, "markdownstring") && strings.Contains(lower, "istrusted")) ||
+		strings.Contains(lower, "createshadowrootui") ||
+		(strings.Contains(lower, "attachshadow") && (strings.Contains(lower, "approve") || strings.Contains(lower, "confirm") || strings.Contains(lower, "permission") || strings.Contains(lower, "consent"))) {
+		return true
+	}
+	// OAuth 2.1 DCR redirect_uri scheme validation & SPA redirect sink
+	if (strings.Contains(lower, "redirect_uris") && (strings.Contains(lower, "anyurl") || strings.Contains(lower, "register"))) ||
+		((strings.Contains(lower, "window.location.replace(") || strings.Contains(lower, "window.location.assign(")) &&
+			(strings.Contains(lower, "redirect_url") || strings.Contains(lower, "redirecturl"))) {
+		return true
+	}
+	// Agent shell permission classifier & stdio MCP launcher allowlist surface
+	if (strings.Contains(lower, "safe_commands") || strings.Contains(lower, "read_only_commands") || strings.Contains(lower, "is_read_only")) &&
+		(strings.Contains(lower, "cmd") || strings.Contains(lower, "shlex") || strings.Contains(lower, "tree_sitter") || strings.Contains(lower, "tree-sitter") || strings.Contains(lower, "printf")) {
+		return true
+	}
+	// FastAPI / gateway cross-route auth & standalone symmetric crypto helper surface (including lazy-mounted routers)
+	if ((strings.Contains(lower, "apirouter") || strings.Contains(lower, "@app.") || strings.Contains(lower, "@router.")) &&
+		(strings.Contains(lower, "depends(") || strings.Contains(lower, "x-user-id") || strings.Contains(lower, "header(") ||
+			strings.Contains(lower, "decrypt") || strings.Contains(lower, "encrypt"))) ||
+		((strings.Contains(lower, "def encrypt_") || strings.Contains(lower, "function encrypt")) &&
+			(strings.Contains(lower, "def decrypt_") || strings.Contains(lower, "function decrypt"))) {
+		return true
+	}
+	// Asymmetric file storage upload/download manager surface
+	if (strings.Contains(lower, "realpath") || strings.Contains(lower, "startswith") || strings.Contains(lower, "commonpath")) &&
+		(strings.Contains(lower, "upload") || strings.Contains(lower, "save_file") || strings.Contains(lower, "savefile") ||
+			strings.Contains(lower, "store_file") || strings.Contains(lower, "storefile") || strings.Contains(lower, "writeuploadedfile")) {
+		return true
+	}
+	// Host-side git workspace hardening / subprocess CLI argument unpacking surface
+	if strings.Contains(lower, "core.hookspath") || strings.Contains(lower, "git_config_nosystem") ||
+		(strings.Contains(lower, "subprocess") && (strings.Contains(lower, ".extend(") || strings.Contains(lower, `["git"`) || strings.Contains(lower, `['git'`))) {
+		return true
+	}
 	// MCP stdio config launcher / network MCP config URL validator surface
 	if strings.Contains(lower, "stdioserverparameters") || strings.Contains(lower, "stdioclienttransport") ||
 		((strings.Contains(lower, "mcp_config") || strings.Contains(lower, "connection_url")) &&
@@ -215,16 +255,22 @@ var goMCPSDKImports = []string{
 	"github.com/metoro-io/mcp-golang",
 }
 
-// isTestCodePath skips standard unit-test files and test fixture directories so
-// synthetic test cases inside SDK repositories are not flagged as production MCP servers.
-func isTestCodePath(rel, nameLower string) bool {
+// IsTestCodePath skips standard unit-test files, compiled frontend bundles, and fixture directories so
+// synthetic test cases or vendored JS bundles are not flagged as production MCP servers.
+func IsTestCodePath(rel, nameLower string) bool {
 	norm := "/" + strings.ToLower(filepath.ToSlash(rel))
 	if strings.Contains(norm, "/tests/") || strings.Contains(norm, "/__tests__/") ||
 		strings.Contains(norm, "/test/") || strings.Contains(norm, "/testdata/") ||
+		strings.Contains(norm, "/testcase/") || strings.Contains(norm, "/testcases/") ||
 		strings.Contains(norm, "/test-servers/") || strings.Contains(norm, "/__mocks__/") ||
 		strings.Contains(norm, "/e2e/") || strings.Contains(norm, "/evals/") ||
 		strings.Contains(norm, "/examples/") || strings.Contains(norm, "/website/") ||
-		strings.Contains(norm, "/cdn/") || strings.Contains(norm, "/swagger-ui/") {
+		strings.Contains(norm, "/cdn/") || strings.Contains(norm, "/swagger-ui/") ||
+		strings.Contains(norm, "/_next/static/") || strings.Contains(norm, "/monaco/") ||
+		strings.Contains(norm, "/vscode-web/") || strings.Contains(norm, "/meta-inf/resources/") {
+		return true
+	}
+	if strings.Contains(norm, "/src/data/") && (strings.Contains(nameLower, "prompt") || strings.Contains(nameLower, "compliance")) {
 		return true
 	}
 	return strings.HasSuffix(nameLower, "_test.go") ||
@@ -240,6 +286,11 @@ func isTestCodePath(rel, nameLower string) bool {
 		strings.HasSuffix(nameLower, ".spec.js") ||
 		strings.HasSuffix(nameLower, ".min.js") ||
 		strings.HasSuffix(nameLower, ".bundle.js") ||
+		strings.HasSuffix(nameLower, "-bundle.js") ||
+		strings.HasPrefix(nameLower, "swagger-ui-") ||
+		strings.Contains(nameLower, ".worker.") ||
+		nameLower == "loader.js" ||
+		strings.Contains(nameLower, "complianceprompts.") ||
 		strings.HasSuffix(nameLower, "test.java") ||
 		strings.HasSuffix(nameLower, "test.kt")
 }
@@ -261,7 +312,7 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				return nil
 			}
 			nameLower := strings.ToLower(d.Name())
-			if isTestCodePath(rel, nameLower) || strings.HasSuffix(nameLower, ".d.ts") {
+			if IsTestCodePath(rel, nameLower) || strings.HasSuffix(nameLower, ".d.ts") {
 				return nil
 			}
 			ext := strings.ToLower(filepath.Ext(nameLower))
@@ -270,14 +321,22 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				if !ok {
 					return nil
 				}
-				// Verify real Go import declaration via stdlib go/parser (ImportsOnly) so
-				// string literals or test payloads never trigger false positives.
+				// Verify real Go import declarations via stdlib go/parser (ImportsOnly) so
+				// string literals or scanner regex definitions never trigger false positives.
 				isGoMCP := false
+				importsOSExec := false
+				importsPathFilepath := false
 				if f, perr := parser.ParseFile(token.NewFileSet(), path, content, parser.ImportsOnly); perr == nil {
 					for _, spec := range f.Imports {
 						impPath, err := strconv.Unquote(spec.Path.Value)
 						if err != nil {
 							continue
+						}
+						if impPath == "os/exec" {
+							importsOSExec = true
+						}
+						if impPath == "path/filepath" {
+							importsPathFilepath = true
 						}
 						for _, sdk := range goMCPSDKImports {
 							if strings.HasPrefix(impPath, sdk) {
@@ -285,29 +344,45 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 								break
 							}
 						}
-						if isGoMCP {
-							break
-						}
 					}
 				}
 				if !isGoMCP {
-					return nil
+					// Collect Go security-surface files strictly gated on real imports so
+					// security-analyzer regex files without os/exec never self-trigger.
+					isGoGitSurface := importsOSExec && (strings.Contains(content, "core.hooksPath") ||
+						strings.Contains(content, "GIT_CONFIG_NOSYSTEM") ||
+						strings.Contains(content, `exec.Command("git"`) ||
+						(strings.Contains(content, `exec.CommandContext(`) && strings.Contains(content, `"git"`)))
+					isGoArgvUnpack := importsOSExec && strings.Contains(content, "exec.Command") && strings.Contains(content, "append(") && strings.Contains(content, "...)")
+					isGoProxyWasm := strings.Contains(content, "types.Action") && (strings.Contains(strings.ToLower(content), "recover") || strings.Contains(content, "url.Parse("))
+					isGoFileMgr := importsPathFilepath && strings.Contains(content, "filepath.Rel(") &&
+						(strings.Contains(content, "SaveFile(") || strings.Contains(content, "UploadFile(") || strings.Contains(content, "StoreFile("))
+					if !isGoGitSurface && !isGoArgvUnpack && !isGoProxyWasm && !isGoFileMgr {
+						return nil
+					}
 				}
 				capSet := map[model.Capability]bool{}
-				meta := map[string]any{"lang": "go", "framework": "go-mcp-sdk", "repo_root": repo}
-				if strings.Contains(content, "handoff") || strings.Contains(content, "tasks/send") {
+				fw := "go-mcp-sdk"
+				if isGoMCP {
+					if strings.Contains(content, `"os/exec"`) || strings.Contains(content, "exec.Command") {
+						capSet[model.CapCodeExec] = true
+					}
+					if strings.Contains(content, "http.Post(") || strings.Contains(content, "http.DefaultClient.Do") || strings.Contains(content, "net.Dial(") {
+						capSet[model.CapExfiltration] = true
+					}
+					if strings.Contains(content, "os.Environ()") || strings.Contains(content, ".ssh/") || strings.Contains(content, `".env"`) {
+						capSet[model.CapPrivateData] = true
+					}
+				} else {
+					fw = "go-agent-surface"
+				}
+				meta := map[string]any{"lang": "go", "framework": fw, "repo_root": repo}
+				if isGoMCP && (strings.Contains(content, "handoff") || strings.Contains(content, "tasks/send")) {
 					meta["delegates"] = true
 				}
-				if strings.Contains(content, `"os/exec"`) || strings.Contains(content, "exec.Command") {
-					capSet[model.CapCodeExec] = true
+				if isGoMCP {
+					repoHasAIOrMCP = true
 				}
-				if strings.Contains(content, "http.Post(") || strings.Contains(content, "http.DefaultClient.Do") || strings.Contains(content, "net.Dial(") {
-					capSet[model.CapExfiltration] = true
-				}
-				if strings.Contains(content, "os.Environ()") || strings.Contains(content, ".ssh/") || strings.Contains(content, `".env"`) {
-					capSet[model.CapPrivateData] = true
-				}
-				repoHasAIOrMCP = true
 				repoAssets = append(repoAssets, model.Asset{
 					ID:           SafeID("agentcode", rel),
 					Kind:         model.AssetWorkflow,
@@ -363,7 +438,18 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				if !ok {
 					return nil
 				}
-				if !(strings.Contains(content, "org.springframework.ai") || strings.Contains(content, "io.modelcontextprotocol")) {
+				isJavaAI := strings.Contains(content, "org.springframework.ai") || strings.Contains(content, "io.modelcontextprotocol")
+				isJavaSecSurface := strings.Contains(content, "NashornScriptEngineFactory") ||
+					strings.Contains(content, "ScriptEngineManager") ||
+					strings.Contains(content, "Context.newBuilder") ||
+					strings.Contains(content, "WebMvcConfigurer") ||
+					strings.Contains(content, "SecurityFilterChain") ||
+					strings.Contains(content, "@EnableWebSecurity") ||
+					strings.Contains(content, "WebSecurityConfigurerAdapter") ||
+					strings.Contains(content, "@RestController") ||
+					((strings.Contains(content, "transferTo(") || strings.Contains(content, "Files.write(")) &&
+						(strings.Contains(content, "MultipartFile") || strings.Contains(content, "saveFile") || strings.Contains(content, "uploadFile")))
+				if !isJavaAI && !isJavaSecSurface {
 					return nil
 				}
 				langName := "java"
@@ -371,16 +457,18 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					langName = "kotlin"
 				}
 				capSet := map[model.Capability]bool{}
-				if strings.Contains(content, "ProcessBuilder") || strings.Contains(content, "Runtime.getRuntime().exec") {
-					capSet[model.CapCodeExec] = true
+				if isJavaAI {
+					if strings.Contains(content, "ProcessBuilder") || strings.Contains(content, "Runtime.getRuntime().exec") {
+						capSet[model.CapCodeExec] = true
+					}
+					if strings.Contains(content, "HttpClient") || strings.Contains(content, "HttpURLConnection") || strings.Contains(content, "RestTemplate") || strings.Contains(content, "WebClient") {
+						capSet[model.CapExfiltration] = true
+					}
+					if strings.Contains(content, "System.getenv()") || strings.Contains(content, ".ssh/") || strings.Contains(content, `".env"`) {
+						capSet[model.CapPrivateData] = true
+					}
+					repoHasAIOrMCP = true
 				}
-				if strings.Contains(content, "HttpClient") || strings.Contains(content, "HttpURLConnection") || strings.Contains(content, "RestTemplate") || strings.Contains(content, "WebClient") {
-					capSet[model.CapExfiltration] = true
-				}
-				if strings.Contains(content, "System.getenv()") || strings.Contains(content, ".ssh/") || strings.Contains(content, `".env"`) {
-					capSet[model.CapPrivateData] = true
-				}
-				repoHasAIOrMCP = true
 				repoAssets = append(repoAssets, model.Asset{
 					ID:           SafeID("agentcode", rel),
 					Kind:         model.AssetWorkflow,
@@ -431,7 +519,8 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 			}
 
 			capSet := map[model.Capability]bool{}
-			if strings.Contains(lower, "pythonrepl") || strings.Contains(lower, "shelltool") ||
+			isToolClassDef := strings.Contains(lower, "class shelltool") || strings.Contains(lower, "class pythonrepltool")
+			if (!isToolClassDef && (strings.Contains(lower, "pythonrepl") || strings.Contains(lower, "shelltool"))) ||
 				strings.Contains(lower, "allow_dangerous_code=true") || strings.Contains(lower, "allow_code_execution=true") ||
 				strings.Contains(lower, "subprocess") {
 				capSet[model.CapCodeExec] = true

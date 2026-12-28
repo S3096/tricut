@@ -189,11 +189,24 @@ func detectGitMeta(repoDir string) (commit, branch string) {
 	if strings.TrimSpace(repoDir) == "" {
 		repoDir = "."
 	}
-	if out, err := exec.Command("git", "-C", repoDir, "rev-parse", "--short", "HEAD").Output(); err == nil {
-		commit = strings.TrimSpace(string(out))
+	runSafeGit := func(args ...string) (string, error) {
+		full := append([]string{
+			"-c", "core.hooksPath=/dev/null",
+			"-c", "core.fsmonitor=false",
+			"-c", "core.sshCommand=false",
+			"-c", "protocol.ext.allow=never",
+			"-C", repoDir,
+		}, args...)
+		cmd := exec.Command("git", full...)
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1")
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err
 	}
-	if out, err := exec.Command("git", "-C", repoDir, "branch", "--show-current").Output(); err == nil {
-		branch = strings.TrimSpace(string(out))
+	if out, err := runSafeGit("rev-parse", "--short", "HEAD"); err == nil {
+		commit = out
+	}
+	if out, err := runSafeGit("branch", "--show-current"); err == nil {
+		branch = out
 	}
 	return commit, branch
 }

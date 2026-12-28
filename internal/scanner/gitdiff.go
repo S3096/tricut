@@ -3,6 +3,7 @@ package scanner
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -25,7 +26,14 @@ func ResolveGitChangedFiles(repoDir string, staged bool, sinceRef string) (map[s
 		realRepo = eval
 	}
 
-	args := []string{"-C", absRepo, "diff", "--name-only", "--diff-filter=ACMR"}
+	args := []string{
+		"-c", "core.hooksPath=/dev/null",
+		"-c", "core.fsmonitor=false",
+		"-c", "core.sshCommand=false",
+		"-c", "diff.external=",
+		"-c", "protocol.ext.allow=never",
+		"-C", absRepo, "diff", "--name-only", "--diff-filter=ACMR",
+	}
 	if staged {
 		args = append(args, "--cached")
 	} else {
@@ -37,13 +45,22 @@ func ResolveGitChangedFiles(repoDir string, staged bool, sinceRef string) (map[s
 	}
 
 	cmd := exec.Command("git", args...)
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1")
 	var out, errBuf bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errBuf
 	if err := cmd.Run(); err != nil {
 		// Fallback for single-branch / shallow repos where A...HEAD fails: try direct `git diff --name-only <ref> HEAD`
 		if !staged {
-			fb := exec.Command("git", "-C", absRepo, "diff", "--name-only", "--diff-filter=ACMR", strings.TrimSpace(sinceRef), "HEAD")
+			fb := exec.Command("git",
+				"-c", "core.hooksPath=/dev/null",
+				"-c", "core.fsmonitor=false",
+				"-c", "core.sshCommand=false",
+				"-c", "diff.external=",
+				"-c", "protocol.ext.allow=never",
+				"-C", absRepo, "diff", "--name-only", "--diff-filter=ACMR", strings.TrimSpace(sinceRef), "HEAD",
+			)
+			fb.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1")
 			out.Reset()
 			errBuf.Reset()
 			fb.Stdout = &out

@@ -9,6 +9,7 @@ import (
 	"github.com/S3096/tricut/internal/adapter"
 	"github.com/S3096/tricut/internal/analyzer/agentguard"
 	"github.com/S3096/tricut/internal/analyzer/agentxss"
+	"github.com/S3096/tricut/internal/analyzer/authsurface"
 	"github.com/S3096/tricut/internal/analyzer/browsersec"
 	"github.com/S3096/tricut/internal/analyzer/ciagent"
 	"github.com/S3096/tricut/internal/analyzer/guardaudit"
@@ -95,6 +96,7 @@ func RunInMemory(files []VirtualFile) (model.ScanResult, error) {
 	}
 	findings = append(findings, toolsquat.AnalyzeAssets(assets)...)
 	findings = append(findings, guardaudit.AnalyzeAssets(assets)...)
+	findings = append(findings, authsurface.AnalyzeAssets(assets)...)
 	findings = deduplicateFindings(findings)
 
 	gOut := graph.Analyze(assets, findings)
@@ -191,6 +193,9 @@ func classifyVirtualFile(agentID, rel, content string) []model.Asset {
 	if base == "skill.md" || strings.HasSuffix(base, ".mdc") || base == "claude.md" || base == "agents.md" ||
 		base == "gemini.md" || base == "memory.md" || base == ".cursorrules" || base == ".windsurfrules" ||
 		base == ".goosehints" || base == "hermes.md" {
+		if base == "skill.md" && adapter.IsDefensiveOrTestSkillPath(rel) {
+			return nil
+		}
 		kind := model.AssetRuleFile
 		trust := model.TrustUntrusted
 		if base == "skill.md" {
@@ -226,6 +231,9 @@ func classifyVirtualFile(agentID, rel, content string) []model.Asset {
 		case strings.Contains(base, "docker-compose") || strings.Contains(base, "compose"):
 			eco, kind = "container", model.AssetContainer
 		case strings.Contains(lowRel, ".github/workflows"):
+			if adapter.IsSafeNonAIWorkflow(content) {
+				return nil
+			}
 			eco, kind = "cicd", model.AssetWorkflow
 		}
 		out := []model.Asset{{
@@ -266,6 +274,9 @@ func classifyVirtualFile(agentID, rel, content string) []model.Asset {
 	}
 
 	// 5. Agent / MCP source code (Python, TypeScript, JS, Go, Rust, Java)
+	if adapter.IsTestCodePath(rel, base) {
+		return nil
+	}
 	return []model.Asset{{
 		ID:           adapter.SafeID("agentcode", rel),
 		Kind:         model.AssetWorkflow,
