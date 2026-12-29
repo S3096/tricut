@@ -12,7 +12,7 @@
 
 **Find and stop secret leaks and hijacked tool calls in Claude Code, Cursor, and MCP.**
 
-<sub>Single zero-CGO Go binary (<code>v1.6.0</code>) · 2 direct dependencies · 0 telemetry · 0 external CDN</sub>
+<sub>Single zero-CGO Go binary (<code>v1.7.0</code>) · 2 direct dependencies · 0 telemetry · 0 external CDN</sub>
 
 <p>
   <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/Live_WASM_Playground-7C3AED?style=for-the-badge&logo=webassembly&logoColor=white" alt="Live WASM Playground" /></a>
@@ -22,7 +22,7 @@
 
 <p>
   <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/S3096/tricut/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status" /></a>
-  <a href="https://github.com/S3096/tricut/releases/tag/v1.6.0"><img src="https://img.shields.io/badge/release-v1.6.0-3B82F6?style=flat-square" alt="Release v1.6.0" /></a>
+  <a href="https://github.com/S3096/tricut/releases/tag/v1.7.0"><img src="https://img.shields.io/badge/release-v1.7.0-3B82F6?style=flat-square" alt="Release v1.7.0" /></a>
   <a href="https://www.npmjs.com/package/tricut"><img src="https://img.shields.io/npm/v/tricut?style=flat-square&color=CB3837&logo=npm&logoColor=white" alt="npm tricut" /></a>
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 License" /></a>
@@ -78,7 +78,7 @@ AI coding assistants (**Claude Code, Cursor, Windsurf, OpenCode, DeepSeek, WorkB
 
 | Layer | Command | What It Does |
 | :--- | :--- | :--- |
-| **Static Audit** | `tricut scan` | Zero-execution scan across **19+ AI ecosystems** (148 detectors) with exact `11.5 µs` **Min-Cut** hardening. |
+| **Static Audit** | `tricut scan` | Zero-execution scan across **19+ AI ecosystems** (154 detectors) with exact `11.5 µs` **Min-Cut** hardening. |
 | **Native Hooks** | `tricut hook` | One-line **Claude Code & Cursor** hooks (`<5 ms`) with zero-plaintext SHA-256 cross-turn taint (`7/7` tests). |
 | **Vet & Fix** | `tricut vet` · `fix` | `SAFE / REVIEW / BLOCK` pre-install gate, **22 rollback-safe patches**, and Ed25519 lockfiles. |
 | **Runtime Shield** | `tricut proxy` · `run` | Layer-7 MCP/LLM firewall (IFC, slow-drip, canaries, HITL approvals) + OS sandboxes (**80/80** red-team). |
@@ -103,7 +103,7 @@ AI coding assistants (**Claude Code, Cursor, Windsurf, OpenCode, DeepSeek, WorkB
 | **Homebrew** | `brew install S3096/tap/tricut` | macOS & Linux |
 | **Install Script** | `curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh \| sh` | Static binary · SHA-256 verified |
 | **Docker** | `docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo` | Multi-arch `scratch` · 0 OS CVEs |
-| **Go / CI / Prebuilt** | `go install github.com/S3096/tricut/cmd/tricut@latest` | Go 1.24+ · `uses: S3096/tricut@v1` · [Releases & `.vsix`](https://github.com/S3096/tricut/releases/tag/v1.6.0) |
+| **Go / CI / Prebuilt** | `go install github.com/S3096/tricut/cmd/tricut@latest` | Go 1.24+ · `uses: S3096/tricut@v1` · [Releases & `.vsix`](https://github.com/S3096/tricut/releases/tag/v1.7.0) |
 
 ### Run in 10 Seconds
 
@@ -218,7 +218,7 @@ One zero-CGO binary closes the full **Discover → Detect → Graph & Min-Cut �
       <sub><code>tricut scan</code> · Zero-execution discovery before you trust a repo or host.</sub>
       <ul>
         <li>Scans <strong>19+ AI ecosystems</strong> across repos, hosts, or PR diffs without executing code.</li>
-        <li><strong>148 detectors</strong> (75 bilingual YAML rules + 73 deep analyzers) covering 2025–2026 CVEs, self-derived Guard Consistency &amp; Go AST route-auth/egress asymmetries, Rust local bridge &amp; PowerShell/CDP/BiDi guards, JVM/Deno/Python AST sandbox escapes, OAuth 2.1 DCR XSS, HITL Shadow DOM breakouts, CI-Agent taint chains, RAG, and MCP stdio/HTTP bridges.</li>
+        <li><strong>154 detectors</strong> (75 bilingual YAML rules + 79 deep analyzers) covering 2025–2026 CVEs, self-derived Guard Consistency &amp; Go AST route-auth/egress/CORS/WS asymmetries, Rust local bridge, PowerShell <code>QuoteState</code>, <code>tmux</code> PTY &amp; browser subframe/DNR/<code>file://</code> guards, container privesc &amp; <code>trust_remote_code</code>, JVM/Deno/Python AST sandbox escapes, OAuth 2.1 DCR XSS, HITL Shadow DOM breakouts, CI-Agent taint chains, RAG, and MCP stdio/HTTP bridges.</li>
         <li><strong>4-hop static de-obfuscation</strong> &amp; reflection across 5 languages, elevating hidden sinks straight into the attack graph.</li>
         <li>Wild-repo resilient: UTF-8 BOM, CRLF, JSONC, explicit parse warnings, and custom corporate CAs.</li>
       </ul>

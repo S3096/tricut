@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 )
 
 type secretPattern struct {
@@ -115,6 +116,9 @@ var (
 	reDisabledToggle = regexp.MustCompile(`(?i)\benabled\b[^=\n:]{0,24}[:=]\s*(?:False|false)\b`)
 	reLocalhostURL   = regexp.MustCompile(`(?i)(?:https?://(?:127\.0\.0\.1|localhost)|host\s*[:=]\s*["'](?:127\.0\.0\.1|localhost)["'])`)
 	reSchemaDefault  = regexp.MustCompile(`(?i)(?:secret_?key|api_?key|public_?key)\s*(?::\s*str\s*)?=\s*["']sk-`)
+	// Reject lowercase hyphenated CSS class names / English slug tokens such as "sk-accent-card-highlight".
+	reLowerHyphenSlug = regexp.MustCompile(`^sk-[a-z]+(?:-[a-z]+)+$`)
+	reHasDigitOrUpper = regexp.MustCompile(`[0-9A-Z]`)
 )
 
 func isDisabledConfigSchemaPlaceholder(lines []string, idx int, ruleID, match string) bool {
@@ -155,8 +159,9 @@ func Analyze(asset model.Asset) []model.Finding {
 	if asset.Content == "" {
 		return nil
 	}
+	content := sourcemask.MaskRustPath(asset.Path, asset.Content)
 	var findings []model.Finding
-	lines := strings.Split(asset.Content, "\n")
+	lines := strings.Split(content, "\n")
 
 	for idx, line := range lines {
 		lineNum := idx + 1
@@ -165,6 +170,9 @@ func Analyze(asset model.Asset) []model.Finding {
 			matches := p.regex.FindAllString(line, -1)
 			for _, m := range matches {
 				if isPlaceholder(m) || isDisabledConfigSchemaPlaceholder(lines, idx, p.ruleID, m) {
+					continue
+				}
+				if p.ruleID == "TRICUT-SEC-002" && isBenignSKSlug(m) {
 					continue
 				}
 				// Skip env-var template references like `${OPENAI_API_KEY}` without skipping real keys on the same line.
@@ -220,6 +228,17 @@ func ShannonEntropy(s string) float64 {
 		entropy -= p * math.Log2(p)
 	}
 	return entropy
+}
+
+func isBenignSKSlug(val string) bool {
+	if reLowerHyphenSlug.MatchString(val) {
+		return true
+	}
+	// Bare sk- tokens with zero digits and zero uppercase letters are almost always CSS classes or slugs.
+	if strings.HasPrefix(val, "sk-") && !strings.HasPrefix(val, "sk-proj-") && !strings.HasPrefix(val, "sk-svcacct-") && !reHasDigitOrUpper.MatchString(val[3:]) {
+		return true
+	}
+	return false
 }
 
 func isPlaceholder(val string) bool {

@@ -53,7 +53,13 @@ func Analyze(asset model.Asset) []model.Finding {
 	ext := strings.ToLower(filepath.Ext(asset.Path))
 	switch ext {
 	case ".py":
-		return analyzePythonASTSandbox(asset)
+		var out []model.Finding
+		out = append(out, analyzePythonASTSandbox(asset)...)
+		out = append(out, analyzeClientControlledContainerPrivEsc(asset, ext)...)
+		out = append(out, analyzeCallerTrustRemoteCode(asset)...)
+		return out
+	case ".go":
+		return analyzeClientControlledContainerPrivEsc(asset, ext)
 	case ".java", ".kt":
 		return analyzeJVMScriptSandbox(asset)
 	case ".ts", ".js", ".mjs":

@@ -74,9 +74,10 @@ func RunInMemory(files []VirtualFile) (model.ScanResult, error) {
 		assets = append(assets, classifyVirtualFile(agentID, p, vf.Content)...)
 	}
 
+	scanAssets := prepareAssetsForAnalysis(assets)
 	findings := []model.Finding{}
-	findings = append(findings, eng.Evaluate(assets)...)
-	for _, a := range assets {
+	findings = append(findings, eng.Evaluate(scanAssets)...)
+	for _, a := range scanAssets {
 		findings = append(findings, unicode.Analyze(a)...)
 		findings = append(findings, secret.Analyze(a)...)
 		findings = append(findings, script.Analyze(a)...)
@@ -87,7 +88,6 @@ func RunInMemory(files []VirtualFile) (model.ScanResult, error) {
 		findings = append(findings, ragsec.Analyze(a)...)
 		findings = append(findings, agentguard.Analyze(a)...)
 		findings = append(findings, hostperm.Analyze(a)...)
-		findings = append(findings, agentxss.Analyze(a)...)
 		findings = append(findings, ideext.Analyze(a)...)
 		findings = append(findings, memguard.Analyze(a)...)
 		findings = append(findings, browsersec.Analyze(a)...)
@@ -95,10 +95,11 @@ func RunInMemory(files []VirtualFile) (model.ScanResult, error) {
 		findings = append(findings, sandboxguard.Analyze(a)...)
 		findings = append(findings, supplychain.Analyze(a)...)
 	}
-	findings = append(findings, toolsquat.AnalyzeAssets(assets)...)
-	findings = append(findings, guardaudit.AnalyzeAssets(assets)...)
-	findings = append(findings, authsurface.AnalyzeAssets(assets)...)
-	findings = append(findings, bridgeguard.AnalyzeAssets(assets)...)
+	findings = append(findings, agentxss.AnalyzeAssets(scanAssets)...)
+	findings = append(findings, toolsquat.AnalyzeAssets(scanAssets)...)
+	findings = append(findings, guardaudit.AnalyzeAssets(scanAssets)...)
+	findings = append(findings, authsurface.AnalyzeAssets(scanAssets)...)
+	findings = append(findings, bridgeguard.AnalyzeAssets(scanAssets)...)
 	findings = deduplicateFindings(findings)
 
 	gOut := graph.Analyze(assets, findings)
@@ -232,7 +233,11 @@ func classifyVirtualFile(agentID, rel, content string) []model.Asset {
 			eco = "nextgen-agents"
 		case strings.Contains(base, "docker-compose") || strings.Contains(base, "compose"):
 			eco, kind = "container", model.AssetContainer
-		case strings.Contains(lowRel, ".github/workflows"):
+		case isGitHubWorkflowPath(lowRel):
+			// GitHub Actions ignores subdirectories under .github/workflows/ (e.g. .github/workflows/disabled/).
+			if !isDirectGitHubWorkflowPath(lowRel) {
+				return nil
+			}
 			if adapter.IsSafeNonAIWorkflow(content) {
 				return nil
 			}
@@ -292,6 +297,20 @@ func classifyVirtualFile(agentID, rel, content string) []model.Asset {
 		Content:      content,
 		ParentID:     agentID,
 	}}
+}
+
+func isGitHubWorkflowPath(lowRel string) bool {
+	idx := strings.Index(lowRel, ".github/workflows/")
+	return idx >= 0 && (idx == 0 || lowRel[idx-1] == '/')
+}
+
+func isDirectGitHubWorkflowPath(lowRel string) bool {
+	idx := strings.Index(lowRel, ".github/workflows/")
+	if idx < 0 || (idx > 0 && lowRel[idx-1] != '/') {
+		return false
+	}
+	rest := lowRel[idx+len(".github/workflows/"):]
+	return rest != "" && !strings.Contains(rest, "/")
 }
 
 func inferVirtualCaps(content string) []model.Capability {

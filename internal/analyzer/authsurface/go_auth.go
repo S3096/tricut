@@ -15,10 +15,13 @@ import (
 
 var (
 	// Matches Go auth / authorization middleware and helper identifiers (including CamelCase
-	// Gin/Echo/Fiber helpers like BasicAuth, KeyAuth, TokenAuth, NewAuthMiddleware, validateToken,
-	// isAdmin, hasPermission, canAccess) while excluding CSRF / CORS / logging / metrics helpers.
-	reGoAuthIdent = regexp.MustCompile(`(?i)(?:^|_)(?:auth|jwt|session|rbac|acl|casbin|oauth|oidc|bearer|apikey|api_?key|require_?(?:auth|login|user|role|admin|owner|member|writer|editor|project|workspace|tenant|org|perm|token|session)|check_?(?:auth|role|admin|owner|member|writer|perm|access|project|workspace|tenant)|verify_?(?:auth|jwt|token|session|user|role|owner|perm|access)|validate_?(?:auth|jwt|token|session|key|user|role|perm|access)|authorize|ensure_?(?:auth|role|owner|member|writer|admin|access)|must_?(?:auth|admin|owner|role|login)|is_?(?:admin|owner|authenticated|authorized)|(?:has|can)_?(?:role|perm|access|write|edit)|protect|with_?auth|authenticated|login_?required|admin_?only|member_?only)|(?:Basic|Key|Token|Cookie|Header|Bearer|JWT|Admin|User|APIKey|New|Create|With)Auth(?:Middleware|Required|Guard|Handler|Func)?\b`)
-	reGoNonAuthMW = regexp.MustCompile(`(?i)(?:csrf|cors|checkmutation|checkbrowserwrite|logger|logging|recovery|recover|ratelimit|throttle|timeout|compress|gzip|prometheus|metrics|otel|trace|requestid|bodylimit)`)
+	// Gin/Echo/Fiber/Chi helpers like BasicAuth, KeyAuth, TokenAuth, ServiceAuth, DaemonAuth,
+	// NewAuthMiddleware, validateToken, isAdmin, hasPermission, canAccess) while excluding
+	// rate-limiters, CSRF/CORS/logging helpers, and data/config objects like AuthDB/AuthConfig.
+	reGoAuthIdent = regexp.MustCompile(`(?i)(?:^|_)(?:auth|jwt|session|rbac|acl|casbin|oauth|oidc|bearer|apikey|api_?key|require_?(?:auth|login|user|role|admin|owner|member|writer|editor|project|workspace|tenant|org|perm|token|session)|check_?(?:auth|role|admin|owner|member|writer|perm|access|project|workspace|tenant)|verify_?(?:auth|jwt|token|session|user|role|owner|perm|access)|validate_?(?:auth|jwt|token|session|key|user|role|perm|access)|authorize|ensure_?(?:auth|role|owner|member|writer|admin|access)|must_?(?:auth|admin|owner|role|login)|is_?(?:admin|owner|authenticated|authorized)|(?:has|can)_?(?:role|perm|access|write|edit)|protect|with_?auth|authenticated|login_?required|admin_?only|member_?only)|[A-Za-z0-9_]+Auth(?:z|Middleware|Required|Guard|Handler|Func|Check|Verify)?\b`)
+	reGoNonAuthMW = regexp.MustCompile(`(?i)(?:csrf|cors|checkmutation|checkbrowserwrite|logger|logging|recovery|recover|ratelimit|limiter|throttle|timeout|compress|gzip|prometheus|metrics|otel|trace|requestid|bodylimit|authdb|authstore|authconfig|authcfg|authrepo|authclient|authmodel|authservice|authpool|(?:no|skip|bypass|optional|un|disable|mock|fake|guest|public)_?auth)|[A-Za-z0-9_]RL$`)
+	reGoMWChainFn = regexp.MustCompile(`(?i)^(?:chain|compose|wrap|then|thenfunc|use|with|middleware)$`)
+	reGoHelperFn  = regexp.MustCompile(`^(?:decode|encode|write|read|parse|format|render|extract|respond|reply|send|log|build|make|bind|marshal|unmarshal)[A-Z]`)
 
 	// High-specificity inline authorization helper names for same-package handler consistency checks.
 	reGoInlineAuthzHelper = regexp.MustCompile(`(?i)^(?:require|assert|ensure|check|verify|authorize|enforce|must)(?:project|workspace|tenant|org|team|owner|admin|role|perm|auth|access|member|writer|editor|user)[a-z0-9_]*$`)
@@ -32,11 +35,12 @@ var (
 )
 
 type parsedGoFile struct {
-	asset  model.Asset
-	fset   *token.FileSet
-	file   *ast.File
-	pkgDir string
-	pkg    string
+	asset       model.Asset
+	fset        *token.FileSet
+	file        *ast.File
+	pkgDir      string
+	pkg         string
+	importsEcho bool
 }
 
 type goRouteReg struct {
@@ -72,11 +76,12 @@ func checkGoWebAuthConsistency(group []model.Asset) []model.Finding {
 			continue
 		}
 		files = append(files, parsedGoFile{
-			asset:  a,
-			fset:   fset,
-			file:   f,
-			pkgDir: filepath.Clean(filepath.Dir(a.Path)),
-			pkg:    f.Name.Name,
+			asset:       a,
+			fset:        fset,
+			file:        f,
+			pkgDir:      filepath.Clean(filepath.Dir(a.Path)),
+			pkg:         f.Name.Name,
+			importsEcho: importsGoEcho(f),
 		})
 	}
 	if len(files) == 0 {
@@ -124,8 +129,21 @@ func checkGoWebAuthConsistency(group []model.Asset) []model.Finding {
 			fnScopeID := nextScopeID
 			nextScopeID++
 
-			// Track 1-hop local handler vars `h := authMW(mux)` for `&http.Server{Handler: h}` / `ListenAndServe(addr, h)`.
+			// Track 1-hop local handler vars `h := authMW(mux)` for `&http.Server{Handler: h}` / `ListenAndServe(addr, h)`,
+			// and root router vars initialized via `echo.New()` / `gin.New()` / `gin.Default()` / `fiber.New()` / `chi.NewRouter()`.
 			localAuthWrappedVars := map[string]bool{}
+			rootRouterVars := map[string]bool{}
+			if fd.Type != nil && fd.Type.Params != nil {
+				for _, field := range fd.Type.Params.List {
+					tStr := exprTypeString(field.Type)
+					if strings.Contains(tStr, "echo.Echo") || strings.Contains(tStr, "gin.Engine") ||
+						strings.Contains(tStr, "fiber.App") || strings.Contains(tStr, "server.Hertz") {
+						for _, n := range field.Names {
+							rootRouterVars[n.Name] = true
+						}
+					}
+				}
+			}
 
 			var walkBlock func(stmts []ast.Stmt, scopeID int, scopeMap map[string]string)
 			walkBlock = func(stmts []ast.Stmt, scopeID int, scopeMap map[string]string) {
@@ -153,22 +171,28 @@ func checkGoWebAuthConsistency(group []model.Asset) []model.Finding {
 									localAuthWrappedVars[lhsIdent.Name] = true
 								}
 								if call, ok := asgn.Rhs[0].(*ast.CallExpr); ok {
-									if sel, ok := call.Fun.(*ast.SelectorExpr); ok && isGroupMethod(sel.Sel.Name) {
-										parentVar := directRouterVarName(sel.X)
-										if parentVar != "" {
-											parentKey := lookupKey(parentVar)
-											childKey := fmt.Sprintf("f%d:s%d:%s@%d", idx, scopeID, lhsIdent.Name, asgn.Pos())
-											scopeMap[lhsIdent.Name] = childKey
-											routerParent[childKey] = parentKey
-											if len(call.Args) >= 1 {
-												if lit, ok := stringLitValue(call.Args[0]); ok {
-													routerSegment[childKey] = lit
+									if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
+										if isRootRouterCtor(sel) {
+											rootRouterVars[lhsIdent.Name] = true
+										}
+										if isGroupMethod(sel.Sel.Name) {
+											parentVar := directRouterVarName(sel.X)
+											if parentVar != "" {
+												parentKey := lookupKey(parentVar)
+												childKey := fmt.Sprintf("f%d:s%d:%s@%d", idx, scopeID, lhsIdent.Name, asgn.Pos())
+												scopeMap[lhsIdent.Name] = childKey
+												routerParent[childKey] = parentKey
+												delete(rootRouterVars, lhsIdent.Name)
+												if len(call.Args) >= 1 {
+													if lit, ok := stringLitValue(call.Args[0]); ok {
+														routerSegment[childKey] = lit
+													}
 												}
-											}
-											for _, arg := range call.Args[minInt(1, len(call.Args)):] {
-												if exprMiddlewareAuthIdent(arg) != "" {
-													routerGlobalAuth[childKey] = true
-													break
+												for _, arg := range call.Args[minInt(1, len(call.Args)):] {
+													if exprMiddlewareAuthIdent(arg) != "" {
+														routerGlobalAuth[childKey] = true
+														break
+													}
 												}
 											}
 										}
@@ -252,6 +276,9 @@ func checkGoWebAuthConsistency(group []model.Asset) []model.Finding {
 									for _, arg := range call.Args {
 										if exprMiddlewareAuthIdent(arg) != "" {
 											routerGlobalAuth[rKey] = true
+											if rootRouterVars[rVar] && routerParent[rKey] == "" && routerSegment[rKey] == "" {
+												pkgHasGlobalRouterAuth[pf.pkgDir] = true
+											}
 											break
 										}
 									}
@@ -280,18 +307,30 @@ func checkGoWebAuthConsistency(group []model.Asset) []model.Finding {
 								reg.hasAuthMW = true
 								reg.authMWName = chainAuth
 							}
-							// Middleware args = all args BEFORE the final handler!
+							// Extract middleware args for both Gin/Hertz/Fiber (`mw..., handler`) and Echo (`handler, mw...`),
+							// while NEVER mistaking handler-factory constructor arguments like `newChatHandler(app.AuthDB())` for middleware.
+							handlerIdx := len(handlerArgs) - 1
 							if len(handlerArgs) > 1 {
-								for _, mwArg := range handlerArgs[:len(handlerArgs)-1] {
+								// In Echo, `e.GET("/p", handler, mw...)` always places the handler first.
+								firstLooksLikeHandler := pf.importsEcho ||
+									(isLikelyHandlerArg(handlerArgs[0]) && !isLikelyHandlerArg(handlerArgs[len(handlerArgs)-1])) ||
+									(exprMiddlewareAuthIdent(handlerArgs[len(handlerArgs)-1]) != "" && exprMiddlewareAuthIdent(handlerArgs[0]) == "")
+								if firstLooksLikeHandler {
+									handlerIdx = 0
+								}
+								for ai, mwArg := range handlerArgs {
+									if ai == handlerIdx {
+										continue
+									}
 									if mwName := exprMiddlewareAuthIdent(mwArg); mwName != "" {
 										reg.hasAuthMW = true
 										reg.authMWName = mwName
 									}
 								}
 							}
-							if len(handlerArgs) > 0 {
-								lastArg := handlerArgs[len(handlerArgs)-1]
-								switch h := lastArg.(type) {
+							if len(handlerArgs) > 0 && handlerIdx >= 0 && handlerIdx < len(handlerArgs) {
+								targetArg := handlerArgs[handlerIdx]
+								switch h := targetArg.(type) {
 								case *ast.FuncLit:
 									reg.handlerLit = h
 								case *ast.Ident:
@@ -299,19 +338,20 @@ func checkGoWebAuthConsistency(group []model.Asset) []model.Finding {
 								case *ast.SelectorExpr:
 									reg.handlerSym = h.Sel.Name
 								case *ast.CallExpr:
-									// e.g. mux.Handle("/api/x", requireAuth(handler)) — check outer wrapper Fun/non-FuncLit args ONLY
+									// e.g. mux.Handle("/api/x", requireAuth(handler)) — check ONLY outer wrapper call target,
+									// never constructor dependency args like `newChatHandler(app.AuthDB())`.
 									if wrapAuth := exprWrapperAuthIdent(h); wrapAuth != "" {
 										reg.hasAuthMW = true
 										reg.authMWName = wrapAuth
-									}
-									if len(h.Args) > 0 {
-										switch inner := h.Args[len(h.Args)-1].(type) {
-										case *ast.FuncLit:
-											reg.handlerLit = inner
-										case *ast.Ident:
-											reg.handlerSym = inner.Name
-										case *ast.SelectorExpr:
-											reg.handlerSym = inner.Sel.Name
+										if len(h.Args) > 0 {
+											switch inner := h.Args[len(h.Args)-1].(type) {
+											case *ast.FuncLit:
+												reg.handlerLit = inner
+											case *ast.Ident:
+												reg.handlerSym = inner.Name
+											case *ast.SelectorExpr:
+												reg.handlerSym = inner.Sel.Name
+											}
 										}
 									}
 								}
@@ -564,7 +604,7 @@ func checkGoWebAuthConsistency(group []model.Asset) []model.Finding {
 				continue
 			}
 			fnName := h.decl.Name.Name
-			if reGoPublicFn.MatchString(fnName) {
+			if reGoPublicFn.MatchString(fnName) || reGoHelperFn.MatchString(fnName) {
 				continue
 			}
 			// Skip handlers already proven mounted under global/middleware auth in Part A.
@@ -631,6 +671,16 @@ func importsGoWebOrHTTP(f *ast.File) bool {
 			strings.HasPrefix(p, "github.com/labstack/echo") ||
 			strings.HasPrefix(p, "github.com/gofiber/fiber") ||
 			strings.HasPrefix(p, "github.com/go-chi/chi") {
+			return true
+		}
+	}
+	return false
+}
+
+func importsGoEcho(f *ast.File) bool {
+	for _, spec := range f.Imports {
+		p, err := strconv.Unquote(spec.Path.Value)
+		if err == nil && strings.HasPrefix(p, "github.com/labstack/echo") {
 			return true
 		}
 	}
@@ -770,28 +820,105 @@ func routeReceiverVarName(expr ast.Expr) string {
 	return ""
 }
 
-// exprMiddlewareAuthIdent inspects a middleware argument expression without ever descending into
-// a FuncLit body (so local variable names like `sessionID` inside an inline handler never false-negative).
-func exprMiddlewareAuthIdent(expr ast.Expr) string {
-	found := ""
-	ast.Inspect(expr, func(n ast.Node) bool {
-		if found != "" {
-			return false
-		}
-		if _, isLit := n.(*ast.FuncLit); isLit {
-			return false
-		}
-		if id, ok := n.(*ast.Ident); ok && isAuthIdentName(id.Name) {
-			found = id.Name
-			return false
-		}
+func isRootRouterCtor(sel *ast.SelectorExpr) bool {
+	pkg, ok := sel.X.(*ast.Ident)
+	if !ok {
+		return false
+	}
+	switch pkg.Name {
+	case "echo", "fiber":
+		return sel.Sel.Name == "New"
+	case "gin":
+		return sel.Sel.Name == "New" || sel.Sel.Name == "Default"
+	case "chi":
+		return sel.Sel.Name == "NewRouter" || sel.Sel.Name == "NewMux"
+	case "server":
+		return sel.Sel.Name == "New" || sel.Sel.Name == "Default"
+	case "http":
+		return sel.Sel.Name == "NewServeMux"
+	}
+	return false
+}
+
+func isLikelyHandlerArg(expr ast.Expr) bool {
+	if _, ok := expr.(*ast.FuncLit); ok {
 		return true
-	})
-	return found
+	}
+	if exprMiddlewareAuthIdent(expr) != "" {
+		return false
+	}
+	if call, ok := expr.(*ast.CallExpr); ok {
+		if exprWrapperAuthIdent(call) != "" {
+			return false
+		}
+		var name string
+		switch f := call.Fun.(type) {
+		case *ast.Ident:
+			name = f.Name
+		case *ast.SelectorExpr:
+			name = f.Sel.Name
+		}
+		low := strings.ToLower(name)
+		if strings.Contains(low, "handler") || strings.Contains(low, "endpoint") {
+			return true
+		}
+	}
+	return false
+}
+
+// exprMiddlewareAuthIdent inspects a middleware argument expression without ever descending into
+// a FuncLit body (so local variable names like `sessionID` inside an inline handler never false-negative)
+// or into arguments of a non-auth call like `newChatHandler(app.AuthDB())`.
+func exprMiddlewareAuthIdent(expr ast.Expr) string {
+	switch e := expr.(type) {
+	case *ast.Ident:
+		if isAuthIdentName(e.Name) {
+			return e.Name
+		}
+		return ""
+	case *ast.SelectorExpr:
+		if isAuthIdentName(e.Sel.Name) {
+			return e.Sel.Name
+		}
+		return ""
+	case *ast.CallExpr:
+		// Check chained receiver calls (e.g., `r.With(middleware.ServiceAuth(cfg))`)
+		if sel, ok := e.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "With" {
+			for _, arg := range e.Args {
+				if name := exprMiddlewareAuthIdent(arg); name != "" {
+					return name
+				}
+			}
+			return exprMiddlewareAuthIdent(sel.X)
+		}
+		// Direct middleware factory call like `middleware.ServiceAuth(cfg)` or `RequireAuth()`
+		if name := exprMiddlewareAuthIdent(e.Fun); name != "" {
+			return name
+		}
+		// Only inspect args if the outer call is a middleware chain combinator.
+		var fnName string
+		switch f := e.Fun.(type) {
+		case *ast.Ident:
+			fnName = f.Name
+		case *ast.SelectorExpr:
+			fnName = f.Sel.Name
+		}
+		if reGoMWChainFn.MatchString(fnName) {
+			for _, arg := range e.Args {
+				if name := exprMiddlewareAuthIdent(arg); name != "" {
+					return name
+				}
+			}
+		}
+		return ""
+	case *ast.FuncLit:
+		return ""
+	}
+	return ""
 }
 
 // exprWrapperAuthIdent checks outer wrapper call targets (e.g. `requireAuth(handler)` or `authMW(mux)`)
-// without inspecting the wrapped final handler symbol or FuncLit body.
+// without inspecting arbitrary handler-factory constructor arguments (e.g. `newChatHandler(app.AuthDB())`).
 func exprWrapperAuthIdent(expr ast.Expr) string {
 	call, ok := expr.(*ast.CallExpr)
 	if !ok {
@@ -800,9 +927,16 @@ func exprWrapperAuthIdent(expr ast.Expr) string {
 	if name := exprMiddlewareAuthIdent(call.Fun); name != "" {
 		return name
 	}
-	for _, arg := range call.Args {
-		if _, isCall := arg.(*ast.CallExpr); isCall {
-			if name := exprWrapperAuthIdent(arg); name != "" {
+	var fnName string
+	switch f := call.Fun.(type) {
+	case *ast.Ident:
+		fnName = f.Name
+	case *ast.SelectorExpr:
+		fnName = f.Sel.Name
+	}
+	if reGoMWChainFn.MatchString(fnName) {
+		for _, arg := range call.Args {
+			if name := exprMiddlewareAuthIdent(arg); name != "" {
 				return name
 			}
 		}
@@ -937,23 +1071,65 @@ func isGoHTTPHandlerFunc(fd *ast.FuncDecl) bool {
 	if fd.Type == nil || fd.Type.Params == nil {
 		return false
 	}
+	paramCount := 0
+	for _, field := range fd.Type.Params.List {
+		if len(field.Names) == 0 {
+			paramCount++
+		} else {
+			paramCount += len(field.Names)
+		}
+	}
+	resultCount := 0
+	singleErrorReturn := false
+	if fd.Type.Results != nil {
+		for _, field := range fd.Type.Results.List {
+			if len(field.Names) == 0 {
+				resultCount++
+			} else {
+				resultCount += len(field.Names)
+			}
+		}
+		if resultCount == 1 && len(fd.Type.Results.List) == 1 && exprTypeString(fd.Type.Results.List[0].Type) == "error" {
+			singleErrorReturn = true
+		}
+	}
+
+	hasGin := false
+	hasHertz := false
+	hasEchoOrFiber := false
 	hasRW := false
 	hasReq := false
+	hasCtx := false
 	for _, field := range fd.Type.Params.List {
 		tStr := exprTypeString(field.Type)
 		switch {
-		case strings.Contains(tStr, "gin.Context"),
-			strings.Contains(tStr, "app.RequestContext"),
-			strings.Contains(tStr, "echo.Context"),
+		case strings.Contains(tStr, "gin.Context"):
+			hasGin = true
+		case strings.Contains(tStr, "app.RequestContext"):
+			hasHertz = true
+		case strings.Contains(tStr, "echo.Context"),
 			strings.Contains(tStr, "fiber.Ctx"):
-			return true
+			hasEchoOrFiber = true
+		case strings.Contains(tStr, "context.Context"):
+			hasCtx = true
 		case strings.Contains(tStr, "http.ResponseWriter"):
 			hasRW = true
 		case strings.Contains(tStr, "http.Request"):
 			hasReq = true
 		}
 	}
-	return hasRW && hasReq
+	if hasGin {
+		return paramCount == 1 && resultCount == 0
+	}
+	if hasHertz {
+		return (paramCount == 1 || (paramCount == 2 && hasCtx)) && resultCount == 0
+	}
+	if hasEchoOrFiber {
+		return paramCount == 1 && (resultCount == 0 || singleErrorReturn)
+	}
+	// Standard net/http.HandlerFunc must have exact params (http.ResponseWriter, *http.Request) and 0 return values,
+	// excluding helper functions like `decodeInput(w, r) (string, bool)` or `writeErrorResp(w, r, err) bool`.
+	return hasRW && hasReq && paramCount == 2 && resultCount == 0
 }
 
 func exprTypeString(e ast.Expr) string {

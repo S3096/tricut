@@ -15,10 +15,10 @@ import (
 )
 
 var (
-	reGoEgressGuardFn   = regexp.MustCompile(`(?i)(?:egress|ssrf|safe.*(?:http|client|dial)|guard.*(?:client|http|dial)|validate.*(?:url|endpoint|host|target|egress|webhook)|check.*ssrf|block.*(?:private|metadata|ip)|is.*(?:blocked|private|safe|public).*(?:ip|host|url|endpoint))`)
-	reGoPrivateIPStrict = regexp.MustCompile(`(?i)(?:IsPrivate|IsLinkLocalUnicast|IsLinkLocalMulticast|IsUnspecified|169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200|isBlockedMetadata|isPrivateIP|blockedCIDR|privateCIDR)`)
+	reGoEgressGuardFn   = regexp.MustCompile(`(?i)(?:egress|ssrf|safe.*(?:http|client|dial)|guard.*(?:client|http|dial)|validate.*(?:url|endpoint|host|target|egress|webhook)|check.*ssrf|block.*(?:private|metadata|ip)|is.*(?:blocked|private|safe|public).*(?:ip|host|url|endpoint)|withexternalonly)`)
+	reGoPrivateIPStrict = regexp.MustCompile(`(?i)(?:IsPrivate|IsLinkLocalUnicast|IsLinkLocalMulticast|IsUnspecified|IsPublicIP|IsGlobalUnicast|169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200|isBlockedMetadata|isPrivateIP|blockedCIDR|privateCIDR|WithExternalOnly|ValidateExternalURL)`)
 	reGoProbeOrFetchFn  = regexp.MustCompile(`(?i)(?:probe|discover|model|provider|webhook|mcp|upstream|proxy|scrape|crawl|download|remote|workflow|tool|agent|fetchurl|fetchpage|forward|connect|analyze|review|eval)`)
-	reGoStaticHostURL   = regexp.MustCompile(`(?i)^https?://(?:127\.0\.0\.1|localhost|\[::1\]|[a-z0-9.-]+\.[a-z]{2,})(?::\d+)?/`)
+	reGoStaticHostURL   = regexp.MustCompile(`(?i)^https?://(?:127\.0\.0\.1|localhost|\[::1\]|[a-z0-9.-]+\.[a-z]{2,})(?::\d+)?(?:/|$)`)
 	reGoHTTPSenderName  = regexp.MustCompile(`(?i)(?:do|send|fetch|post|get|probe|call|eval|evaluate|request|query|submit|invoke|forward)`)
 )
 
@@ -35,7 +35,9 @@ type parsedGoEgressFile struct {
 	file           *ast.File
 	pkgDir         string
 	importsNetHTTP bool
+	importsWebFW   bool
 	pkgStaticStrs  map[string]bool
+	staticURLFns   map[string]bool
 }
 
 // checkGoEgressClientAsymmetry detects TRICUT-ASYM-012 using Go's stdlib go/ast parser:
@@ -56,6 +58,7 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 		}
 		impHTTP := false
 		impNet := false
+		impWebFW := false
 		for _, spec := range f.Imports {
 			p, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {
@@ -67,6 +70,13 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 			if p == "net" || p == "net/netip" {
 				impNet = true
 			}
+			if strings.HasPrefix(p, "github.com/gin-gonic/gin") ||
+				strings.HasPrefix(p, "github.com/cloudwego/hertz") ||
+				strings.HasPrefix(p, "github.com/labstack/echo") ||
+				strings.HasPrefix(p, "github.com/gofiber/fiber") ||
+				strings.HasPrefix(p, "github.com/go-chi/chi") {
+				impWebFW = true
+			}
 		}
 		if !impHTTP && !impNet {
 			continue
@@ -77,19 +87,46 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 			file:           f,
 			pkgDir:         filepath.Clean(filepath.Dir(a.Path)),
 			importsNetHTTP: impHTTP,
+			importsWebFW:   impWebFW,
 			pkgStaticStrs:  collectPkgStaticStrings(f),
+			staticURLFns:   collectStaticURLFuncs(f),
 		})
 	}
 	if len(files) == 0 {
 		return nil
 	}
 
-	// Pass 1: Discover repository-defined Go SSRF / safe egress guards via comment-free AST inspection
-	// (including split DialContext/Control -> helper functions and package-level GenDecl clients).
-	pkgHasPrivateIPHelper := map[string]bool{}
+	// Merge static strings and static URL getter funcs across files in the same package directory.
+	pkgMergedStaticStrs := map[string]map[string]bool{}
+	pkgMergedStaticFns := map[string]map[string]bool{}
 	for _, pf := range files {
-		if astHasPrivateIPSignal(pf.file) {
-			pkgHasPrivateIPHelper[pf.pkgDir] = true
+		if pkgMergedStaticStrs[pf.pkgDir] == nil {
+			pkgMergedStaticStrs[pf.pkgDir] = map[string]bool{}
+		}
+		for k, v := range pf.pkgStaticStrs {
+			pkgMergedStaticStrs[pf.pkgDir][k] = v
+		}
+		if pkgMergedStaticFns[pf.pkgDir] == nil {
+			pkgMergedStaticFns[pf.pkgDir] = map[string]bool{}
+		}
+		for k, v := range pf.staticURLFns {
+			pkgMergedStaticFns[pf.pkgDir][k] = v
+		}
+	}
+
+	// Pass 1: Discover repository-defined Go SSRF / safe egress guards via comment-free AST inspection.
+	// Require genuine private-IP/metadata blocking semantics (either inline or via a directly called
+	// private-IP helper) so generic connection pools or K8s exec DialContext helpers never act as oracles.
+	privateIPHelperFns := map[string]bool{}
+	for _, pf := range files {
+		for _, d := range pf.file.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Body == nil || fd.Name == nil {
+				continue
+			}
+			if astHasPrivateIPSignal(fd.Body) && !reCloudIPDetectName.MatchString(fd.Name.Name) {
+				privateIPHelperFns[strings.ToLower(fd.Name.Name)] = true
+			}
 		}
 	}
 
@@ -131,13 +168,15 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 					continue
 				}
 				hasPriv := astHasPrivateIPSignal(decl.Body)
+				callsPrivHelper := astCallsAnyFuncName(decl.Body, privateIPHelperFns)
 				hasLoop := astHasIdent(decl.Body, "IsLoopback")
 				hasDialPin := astHasDialerPinning(decl.Body)
 				hasRedirect := astHasFieldOrIdent(decl.Body, "CheckRedirect")
-				// Require real private/metadata IP check, or IsLoopback paired with dialer pinning,
-				// or DialContext/Control in a package containing a private-IP check helper.
-				isRealGuard := (hasPriv && (hasDialPin || hasRedirect || reGoEgressGuardFn.MatchString(fnName))) ||
-					(hasDialPin && (hasLoop || pkgHasPrivateIPHelper[pf.pkgDir]))
+				// Require real private/metadata IP check (inline or directly invoked helper), or
+				// explicit SSRF/egress-named dialer pinning with IsLoopback, so generic connection-pool
+				// DialContext wrappers are never misclassified as SSRF guards.
+				isRealGuard := ((hasPriv || callsPrivHelper) && (hasDialPin || hasRedirect || reGoEgressGuardFn.MatchString(fnName))) ||
+					(hasDialPin && hasLoop && reGoEgressGuardFn.MatchString(fnName))
 				if !isRealGuard {
 					continue
 				}
@@ -158,7 +197,7 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 						val := vs.Values[i]
 						hasDialPin := astHasDialerPinning(val)
 						hasRedirect := astHasFieldOrIdent(val, "CheckRedirect")
-						if (hasDialPin || hasRedirect) && (astHasPrivateIPSignal(val) || pkgHasPrivateIPHelper[pf.pkgDir]) {
+						if (hasDialPin || hasRedirect) && (astHasPrivateIPSignal(val) || astCallsAnyFuncName(val, privateIPHelperFns)) {
 							registerGuard(name.Name, fileBase, pf.pkgDir, hasDialPin || hasRedirect)
 						}
 					}
@@ -176,10 +215,12 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 		if !pf.importsNetHTTP {
 			continue
 		}
-		if strings.EqualFold(filepath.Base(pf.pkgDir), "tui") {
+		if strings.EqualFold(filepath.Base(pf.pkgDir), "tui") || isGoNonServerToolPath(pf.asset.Path, pf.importsWebFW) {
 			continue
 		}
 		samePkgAsGuard := guardPkgDirs[pf.pkgDir]
+		pkgStatics := pkgMergedStaticStrs[pf.pkgDir]
+		pkgStaticFns := pkgMergedStaticFns[pf.pkgDir]
 
 		for _, d := range pf.file.Decls {
 			fd, ok := d.(*ast.FuncDecl)
@@ -198,8 +239,8 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 			}
 
 			// Collect local compile-time static string assignments & *http.Request parameter names.
-			localStaticStrs := make(map[string]bool, len(pf.pkgStaticStrs)+4)
-			for k, v := range pf.pkgStaticStrs {
+			localStaticStrs := make(map[string]bool, len(pkgStatics)+4)
+			for k, v := range pkgStatics {
 				localStaticStrs[k] = v
 			}
 			reqParams := collectHTTPRequestParams(fd)
@@ -230,7 +271,7 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 						if !ok {
 							continue
 						}
-						if isStaticGoStringExpr(x.Rhs[i], localStaticStrs) {
+						if isStaticGoStringExpr(x.Rhs[i], localStaticStrs, pkgStaticFns) {
 							localStaticStrs[lhsIdent.Name] = true
 						} else {
 							delete(localStaticStrs, lhsIdent.Name)
@@ -240,7 +281,7 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 						}
 						if call, ok := x.Rhs[i].(*ast.CallExpr); ok {
 							if urlArg, isNewReq := extractHTTPNewRequestURLArg(call); isNewReq {
-								dyn := isDynamicGoURL(urlArg, localStaticStrs)
+								dyn := isDynamicGoURL(urlArg, localStaticStrs, pkgStaticFns)
 								reqDynamic[lhsIdent.Name] = dyn
 								if dyn {
 									anyDynamicNewReq = true
@@ -253,7 +294,7 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 				case *ast.ValueSpec:
 					for i, name := range x.Names {
 						if i < len(x.Values) {
-							if isStaticGoStringExpr(x.Values[i], localStaticStrs) {
+							if isStaticGoStringExpr(x.Values[i], localStaticStrs, pkgStaticFns) {
 								localStaticStrs[name.Name] = true
 							}
 							if isUnguardedHTTPClientLit(x.Values[i]) {
@@ -261,7 +302,7 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 							}
 							if call, ok := x.Values[i].(*ast.CallExpr); ok {
 								if urlArg, isNewReq := extractHTTPNewRequestURLArg(call); isNewReq {
-									dyn := isDynamicGoURL(urlArg, localStaticStrs)
+									dyn := isDynamicGoURL(urlArg, localStaticStrs, pkgStaticFns)
 									reqDynamic[name.Name] = dyn
 									if dyn {
 										anyDynamicNewReq = true
@@ -277,7 +318,7 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 					}
 				case *ast.CallExpr:
 					if urlArg, isNewReq := extractHTTPNewRequestURLArg(x); isNewReq {
-						if isDynamicGoURL(urlArg, localStaticStrs) {
+						if isDynamicGoURL(urlArg, localStaticStrs, pkgStaticFns) {
 							anyDynamicNewReq = true
 						} else {
 							anyStaticNewReq = true
@@ -308,7 +349,7 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 				if pkgID, ok := sel.X.(*ast.Ident); ok && pkgID.Name == "http" {
 					switch sel.Sel.Name {
 					case "Get", "Post", "PostForm", "Head":
-						if len(call.Args) >= 1 && isDynamicGoURL(call.Args[0], localStaticStrs) {
+						if len(call.Args) >= 1 && isDynamicGoURL(call.Args[0], localStaticStrs, pkgStaticFns) {
 							hitPos = call.Pos()
 							sinkDesc = "http." + sel.Sel.Name + "(...)"
 							return false
@@ -321,13 +362,13 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 					if pkgID, ok := innerSel.X.(*ast.Ident); ok && pkgID.Name == "http" && innerSel.Sel.Name == "DefaultClient" {
 						switch sel.Sel.Name {
 						case "Do":
-							if len(call.Args) >= 1 && goReqArgIsDynamic(call.Args[0], reqDynamic, reqParams, anyDynamicNewReq, anyStaticNewReq, localStaticStrs) {
+							if len(call.Args) >= 1 && goReqArgIsDynamic(call.Args[0], reqDynamic, reqParams, anyDynamicNewReq, anyStaticNewReq, localStaticStrs, pkgStaticFns) {
 								hitPos = call.Pos()
 								sinkDesc = "http.DefaultClient.Do(...)"
 								return false
 							}
 						case "Get", "Post", "PostForm", "Head":
-							if len(call.Args) >= 1 && isDynamicGoURL(call.Args[0], localStaticStrs) {
+							if len(call.Args) >= 1 && isDynamicGoURL(call.Args[0], localStaticStrs, pkgStaticFns) {
 								hitPos = call.Pos()
 								sinkDesc = "http.DefaultClient." + sel.Sel.Name + "(...)"
 								return false
@@ -342,13 +383,13 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 					if isUnguardedHTTPClientLit(recvExpr) {
 						switch sel.Sel.Name {
 						case "Do":
-							if len(call.Args) >= 1 && goReqArgIsDynamic(call.Args[0], reqDynamic, reqParams, anyDynamicNewReq, anyStaticNewReq, localStaticStrs) {
+							if len(call.Args) >= 1 && goReqArgIsDynamic(call.Args[0], reqDynamic, reqParams, anyDynamicNewReq, anyStaticNewReq, localStaticStrs, pkgStaticFns) {
 								hitPos = call.Pos()
 								sinkDesc = "&http.Client{}." + sel.Sel.Name + "(...)"
 								return false
 							}
 						case "Get", "Post", "PostForm", "Head":
-							if len(call.Args) >= 1 && isDynamicGoURL(call.Args[0], localStaticStrs) {
+							if len(call.Args) >= 1 && isDynamicGoURL(call.Args[0], localStaticStrs, pkgStaticFns) {
 								hitPos = call.Pos()
 								sinkDesc = "&http.Client{}." + sel.Sel.Name + "(...)"
 								return false
@@ -362,13 +403,13 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 					if _, isUnguarded := unguardedClients[recvID.Name]; isUnguarded {
 						switch sel.Sel.Name {
 						case "Do":
-							if len(call.Args) >= 1 && goReqArgIsDynamic(call.Args[0], reqDynamic, reqParams, anyDynamicNewReq, anyStaticNewReq, localStaticStrs) {
+							if len(call.Args) >= 1 && goReqArgIsDynamic(call.Args[0], reqDynamic, reqParams, anyDynamicNewReq, anyStaticNewReq, localStaticStrs, pkgStaticFns) {
 								hitPos = call.Pos()
 								sinkDesc = "&http.Client{}." + sel.Sel.Name + "(...)"
 								return false
 							}
 						case "Get", "Post", "PostForm", "Head":
-							if len(call.Args) >= 1 && isDynamicGoURL(call.Args[0], localStaticStrs) {
+							if len(call.Args) >= 1 && isDynamicGoURL(call.Args[0], localStaticStrs, pkgStaticFns) {
 								hitPos = call.Pos()
 								sinkDesc = "&http.Client{}." + sel.Sel.Name + "(...)"
 								return false
@@ -388,7 +429,7 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 				}
 				sort.Slice(ordered, func(i, j int) bool { return ordered[i].pos < ordered[j].pos })
 				for _, ce := range ordered {
-					if clientPassedToHTTPSender(fd.Body, ce.name, localStaticStrs) {
+					if clientPassedToHTTPSender(fd.Body, ce.name, localStaticStrs, pkgStaticFns) {
 						hitPos = ce.pos
 						sinkDesc = "&http.Client{} (missing Transport/CheckRedirect)"
 						break
@@ -431,6 +472,23 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 	return out
 }
 
+func isGoNonServerToolPath(p string, importsWebFW bool) bool {
+	norm := "/" + strings.ToLower(filepath.ToSlash(strings.ReplaceAll(p, `\`, "/")))
+	if strings.Contains(norm, "/.github/") || strings.Contains(norm, "/tools/") ||
+		strings.Contains(norm, "/scripts/") || strings.Contains(norm, "/hack/") ||
+		strings.Contains(norm, "/benchmarks/") {
+		return true
+	}
+	// Standalone CLI entrypoints under cmd/ without web framework imports are operator diagnostics, not HTTP servers.
+	if !importsWebFW && strings.Contains(norm, "/cmd/") {
+		base := strings.ToLower(filepath.Base(norm))
+		if strings.Contains(base, "doctor") || strings.Contains(base, "cli") || strings.Contains(base, "diag") || strings.Contains(base, "check") {
+			return true
+		}
+	}
+	return false
+}
+
 func collectPkgStaticStrings(f *ast.File) map[string]bool {
 	out := map[string]bool{}
 	for _, d := range f.Decls {
@@ -444,13 +502,75 @@ func collectPkgStaticStrings(f *ast.File) map[string]bool {
 				continue
 			}
 			for i, name := range vs.Names {
-				if i < len(vs.Values) && isStaticGoStringExpr(vs.Values[i], out) {
+				if i < len(vs.Values) && isStaticGoStringExpr(vs.Values[i], out, nil) {
 					out[name.Name] = true
 				}
 			}
 		}
 	}
 	return out
+}
+
+func collectStaticURLFuncs(f *ast.File) map[string]bool {
+	out := map[string]bool{}
+	for _, d := range f.Decls {
+		fd, ok := d.(*ast.FuncDecl)
+		if !ok || fd.Body == nil || fd.Name == nil || len(fd.Body.List) == 0 {
+			continue
+		}
+		allStaticHost := true
+		hasReturn := false
+		ast.Inspect(fd.Body, func(n ast.Node) bool {
+			if !allStaticHost {
+				return false
+			}
+			ret, ok := n.(*ast.ReturnStmt)
+			if !ok || len(ret.Results) != 1 {
+				return true
+			}
+			hasReturn = true
+			if bl, ok := ret.Results[0].(*ast.BasicLit); ok && bl.Kind == token.STRING {
+				if v, err := strconv.Unquote(bl.Value); err == nil && reGoStaticHostURL.MatchString(v) {
+					return true
+				}
+			}
+			allStaticHost = false
+			return false
+		})
+		if hasReturn && allStaticHost {
+			out[fd.Name.Name] = true
+		}
+	}
+	return out
+}
+
+func astCallsAnyFuncName(node ast.Node, names map[string]bool) bool {
+	if len(names) == 0 {
+		return false
+	}
+	found := false
+	ast.Inspect(node, func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		var fnName string
+		switch f := call.Fun.(type) {
+		case *ast.Ident:
+			fnName = f.Name
+		case *ast.SelectorExpr:
+			fnName = f.Sel.Name
+		}
+		if names[strings.ToLower(fnName)] {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
 }
 
 func collectHTTPRequestParams(fd *ast.FuncDecl) map[string]bool {
@@ -646,40 +766,73 @@ func extractHTTPNewRequestURLArg(call *ast.CallExpr) (ast.Expr, bool) {
 	return nil, false
 }
 
-func isStaticGoStringExpr(expr ast.Expr, staticStrs map[string]bool) bool {
+func isStaticGoStringExpr(expr ast.Expr, staticStrs, staticFns map[string]bool) bool {
 	switch e := expr.(type) {
 	case *ast.BasicLit:
 		return e.Kind == token.STRING
 	case *ast.Ident:
 		return staticStrs[e.Name]
+	case *ast.CallExpr:
+		var fnName string
+		switch f := e.Fun.(type) {
+		case *ast.Ident:
+			fnName = f.Name
+		case *ast.SelectorExpr:
+			fnName = f.Sel.Name
+		}
+		if fnName != "" && staticFns != nil && staticFns[fnName] {
+			return true
+		}
 	case *ast.BinaryExpr:
 		if e.Op == token.ADD {
-			return isStaticGoStringExpr(e.X, staticStrs) && isStaticGoStringExpr(e.Y, staticStrs)
+			return isStaticGoStringExpr(e.X, staticStrs, staticFns) && isStaticGoStringExpr(e.Y, staticStrs, staticFns)
 		}
 	}
 	return false
 }
 
-func isDynamicGoURL(expr ast.Expr, staticStrs map[string]bool) bool {
-	if isStaticGoStringExpr(expr, staticStrs) {
+func isStaticGoHostPrefix(expr ast.Expr, staticStrs, staticFns map[string]bool) bool {
+	if bl, ok := expr.(*ast.BasicLit); ok && bl.Kind == token.STRING {
+		if v, err := strconv.Unquote(bl.Value); err == nil && reGoStaticHostURL.MatchString(v) {
+			return true
+		}
+	}
+	if isStaticGoStringExpr(expr, staticStrs, staticFns) {
+		// Identifiers / static-URL functions resolved in this package pin the scheme+host.
+		if _, isLit := expr.(*ast.BasicLit); !isLit {
+			return true
+		}
+	}
+	if bin, ok := expr.(*ast.BinaryExpr); ok && bin.Op == token.ADD {
+		return isStaticGoHostPrefix(bin.X, staticStrs, staticFns)
+	}
+	return false
+}
+
+func isDynamicGoURL(expr ast.Expr, staticStrs, staticFns map[string]bool) bool {
+	if isStaticGoStringExpr(expr, staticStrs, staticFns) {
 		return false
 	}
 	switch e := expr.(type) {
 	case *ast.BinaryExpr:
 		if e.Op == token.ADD {
-			// Hardcoded origin + path prefix (e.g., "https://api.github.com/repos/" + owner) pins the host statically.
-			if bl, ok := e.X.(*ast.BasicLit); ok && bl.Kind == token.STRING {
-				if v, err := strconv.Unquote(bl.Value); err == nil && reGoStaticHostURL.MatchString(v) {
-					return false
-				}
+			// Hardcoded origin + path prefix (e.g., "https://api.github.com/repos/" + owner) or
+			// AST-verified constant baseURL / BaseURL() + "/v1/" + id pins the host statically.
+			if isStaticGoHostPrefix(e.X, staticStrs, staticFns) {
+				return false
 			}
-			return isDynamicGoURL(e.X, staticStrs) || isDynamicGoURL(e.Y, staticStrs)
+			return isDynamicGoURL(e.X, staticStrs, staticFns) || isDynamicGoURL(e.Y, staticStrs, staticFns)
 		}
 	case *ast.CallExpr:
 		if sel, ok := e.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Sprintf" && len(e.Args) >= 1 {
 			if bl, ok := e.Args[0].(*ast.BasicLit); ok && bl.Kind == token.STRING {
-				if v, err := strconv.Unquote(bl.Value); err == nil && (reGoStaticHostURL.MatchString(v) || strings.HasPrefix(strings.ToLower(v), "http://127.0.0.1:") || strings.HasPrefix(strings.ToLower(v), "http://localhost:")) {
-					return false
+				if v, err := strconv.Unquote(bl.Value); err == nil {
+					if reGoStaticHostURL.MatchString(v) || strings.HasPrefix(strings.ToLower(v), "http://127.0.0.1:") || strings.HasPrefix(strings.ToLower(v), "http://localhost:") {
+						return false
+					}
+					if strings.HasPrefix(v, "%s/") && len(e.Args) >= 2 && isStaticGoStringExpr(e.Args[1], staticStrs, staticFns) {
+						return false
+					}
 				}
 			}
 		}
@@ -687,7 +840,7 @@ func isDynamicGoURL(expr ast.Expr, staticStrs map[string]bool) bool {
 	return true
 }
 
-func goReqArgIsDynamic(arg ast.Expr, reqDynamic, reqParams map[string]bool, anyDynamicNewReq, anyStaticNewReq bool, staticStrs map[string]bool) bool {
+func goReqArgIsDynamic(arg ast.Expr, reqDynamic, reqParams map[string]bool, anyDynamicNewReq, anyStaticNewReq bool, staticStrs, staticFns map[string]bool) bool {
 	if id, ok := arg.(*ast.Ident); ok {
 		if dyn, known := reqDynamic[id.Name]; known {
 			return dyn
@@ -705,13 +858,13 @@ func goReqArgIsDynamic(arg ast.Expr, reqDynamic, reqParams map[string]bool, anyD
 	}
 	if call, ok := arg.(*ast.CallExpr); ok {
 		if urlArg, okReq := extractHTTPNewRequestURLArg(call); okReq {
-			return isDynamicGoURL(urlArg, staticStrs)
+			return isDynamicGoURL(urlArg, staticStrs, staticFns)
 		}
 	}
 	return anyDynamicNewReq
 }
 
-func clientPassedToHTTPSender(body *ast.BlockStmt, clientVar string, staticStrs map[string]bool) bool {
+func clientPassedToHTTPSender(body *ast.BlockStmt, clientVar string, staticStrs, staticFns map[string]bool) bool {
 	found := false
 	ast.Inspect(body, func(n ast.Node) bool {
 		if found {
@@ -738,7 +891,7 @@ func clientPassedToHTTPSender(body *ast.BlockStmt, clientVar string, staticStrs 
 				hasClient = true
 				continue
 			}
-			if !isStaticGoStringExpr(arg, staticStrs) {
+			if !isStaticGoStringExpr(arg, staticStrs, staticFns) {
 				hasDynamicOtherArg = true
 			}
 		}

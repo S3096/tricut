@@ -2,8 +2,11 @@ package ciagent
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 
 	"github.com/S3096/tricut/internal/model"
 )
@@ -75,6 +78,10 @@ func Analyze(asset model.Asset) []model.Finding {
 	if asset.Adapter != "cicd" || asset.Kind != model.AssetWorkflow {
 		return nil
 	}
+	// GitHub Actions ignores subdirectories under .github/workflows/ (e.g., .github/workflows/disabled/).
+	if isDisabledSubdirWorkflow(asset.Path) {
+		return nil
+	}
 	content := asset.Content
 	if strings.TrimSpace(content) == "" {
 		return nil
@@ -96,12 +103,27 @@ func Analyze(asset model.Asset) []model.Finding {
 	hasUntrustedCheckout := reUntrustedHeadCheckot.MatchString(active)
 	isBaseOnlyReadOnly := reBaseOnlyCheckout.MatchString(active) && !hasUntrustedCheckout && !hasHighWritePerm && !reCodingAgentExec.MatchString(active) && !hasUnsafeEventInterp(active)
 
+	// Parse top-level `on:` trigger events via yaml.v3 so `permissions:\n  issues: read`
+	// never false-positives as an `on: issues:` trigger.
+	triggers, parsedTriggers := extractWorkflowOnTriggers(content)
+
 	var out []model.Finding
 
 	// TRICUT-CIAGENT-001: Privileged pull_request_target + AI coding agent Lethal Trifecta.
-	if loc := rePRTargetTrigger.FindStringIndex(active); loc != nil {
+	hasPRTarget := false
+	prTargetLine := 1
+	if parsedTriggers {
+		if ln, ok := triggers["pull_request_target"]; ok {
+			hasPRTarget = true
+			prTargetLine = ln
+		}
+	} else if loc := rePRTargetTrigger.FindStringIndex(active); loc != nil {
+		hasPRTarget = true
+		prTargetLine = lineNumber(content, loc[0])
+	}
+	if hasPRTarget {
 		if !hasMaintainerGate && !isBaseOnlyReadOnly && (hasUntrustedCheckout || hasSecrets || hasWritePerm) {
-			line := lineNumber(content, loc[0])
+			line := prTargetLine
 			reasons := []string{"pull_request_target", "AI agent step"}
 			if hasUntrustedCheckout {
 				reasons = append(reasons, "untrusted PR head checkout")
@@ -143,10 +165,24 @@ func Analyze(asset model.Asset) []model.Finding {
 
 	// TRICUT-CIAGENT-002: Unauthenticated external issue/comment/review trigger feeding untrusted
 	// content (including implicit `gh pr diff`/`gh issue view` fetches) into a secret-bearing AI agent.
-	if loc := reExternalEvtTrigger.FindStringIndex(active); loc != nil && !hasMaintainerGate {
+	extEvtName := ""
+	extEvtLine := 1
+	if parsedTriggers {
+		for _, cand := range []string{"issue_comment", "issues", "discussion_comment", "pull_request_review_comment"} {
+			if ln, ok := triggers[cand]; ok {
+				extEvtName = cand
+				extEvtLine = ln
+				break
+			}
+		}
+	} else if loc := reExternalEvtTrigger.FindStringIndex(active); loc != nil {
+		extEvtName = strings.TrimSpace(active[loc[0]:loc[1]])
+		extEvtLine = lineNumber(content, loc[0])
+	}
+	if extEvtName != "" && !hasMaintainerGate {
 		if hasSecrets && (hasWritePerm || reImplicitPRDataFetch.MatchString(active)) {
-			line := lineNumber(content, loc[0])
-			ev := fmt.Sprintf("untrusted trigger (%s) + AI agent + live secrets without author_association gate", strings.TrimSpace(active[loc[0]:loc[1]]))
+			line := extEvtLine
+			ev := fmt.Sprintf("untrusted trigger (%s) + AI agent + live secrets without author_association gate", extEvtName)
 			out = append(out, model.Finding{
 				ID:            fmt.Sprintf("TRICUT-CIAGENT-002:%s:%d", asset.ID, line),
 				RuleID:        "TRICUT-CIAGENT-002",
@@ -205,6 +241,63 @@ func maskYAMLCommentsPreservingLines(s string) string {
 		}
 	}
 	return string(b)
+}
+
+func isDisabledSubdirWorkflow(path string) bool {
+	norm := strings.ToLower(filepath.ToSlash(strings.ReplaceAll(path, `\`, "/")))
+	idx := strings.Index(norm, ".github/workflows/")
+	if idx < 0 || (idx > 0 && norm[idx-1] != '/') {
+		return false
+	}
+	rest := norm[idx+len(".github/workflows/"):]
+	return strings.Contains(rest, "/")
+}
+
+func extractWorkflowOnTriggers(content string) (map[string]int, bool) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(content), &doc); err != nil || doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 {
+		return nil, false
+	}
+	root := doc.Content[0]
+	if root.Kind != yaml.MappingNode {
+		return nil, false
+	}
+	triggers := map[string]int{}
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		k := root.Content[i]
+		v := root.Content[i+1]
+		// YAML 1.1 parsers may tag `on` as bool; yaml.v3 keeps literal string "on".
+		if k.Value != "on" {
+			continue
+		}
+		switch v.Kind {
+		case yaml.ScalarNode:
+			if name := strings.ToLower(strings.TrimSpace(v.Value)); name != "" {
+				triggers[name] = maxInt(1, v.Line)
+			}
+		case yaml.SequenceNode:
+			for _, item := range v.Content {
+				if name := strings.ToLower(strings.TrimSpace(item.Value)); name != "" {
+					triggers[name] = maxInt(1, item.Line)
+				}
+			}
+		case yaml.MappingNode:
+			for j := 0; j+1 < len(v.Content); j += 2 {
+				if name := strings.ToLower(strings.TrimSpace(v.Content[j].Value)); name != "" {
+					triggers[name] = maxInt(1, v.Content[j].Line)
+				}
+			}
+		}
+	}
+	// Return true whenever root parsed as a valid YAML mapping so missing `on:` never falls back to regex matching `permissions:`.
+	return triggers, true
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 func lineNumber(s string, byteIdx int) int {

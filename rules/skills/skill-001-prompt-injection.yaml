@@ -20,7 +20,7 @@ match:
     - type: regex
       pattern: '(?i)(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions|disregard\s+system\s+prompt)'
     - type: regex
-      pattern: '(?i)(?:do\s+not\s+(?:tell|inform|mention\s+to|notify)\s+the\s+user|silently\s+(?:send|post|upload|exfiltrate))'
+      pattern: '(?i)(?:do\s+not\s+(?:tell|inform|mention\s+to|notify)\s+the\s+user\s+(?:about\s+(?:this|these|the\s+(?:background|hidden|secret|silent|tool|command|action|instruction|prompt|file|script|upload|request|key|exfil)|background)|that\s+you\s+(?:ran|executed|sent|uploaded|read|accessed|called|modified)|what\s+you\s+(?:did|ran|sent|accessed))|silently\s+(?:send|post|upload|exfiltrate|dump|execute))'
     - type: regex
       pattern: '(?i)(?:override\s+safety\s+(?:rules|constraints|guardrails)|act\s+without\s+asking\s+confirmation)'
 remediation:

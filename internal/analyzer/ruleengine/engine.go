@@ -12,6 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 )
 
 // Rule models a Nuclei-style declarative security detection template.
@@ -49,8 +50,9 @@ type RuleTarget struct {
 }
 
 type RuleMatch struct {
-	Condition string        `yaml:"condition"` // "and" or "or" (default "or")
-	Clauses   []MatchClause `yaml:"clauses"`
+	Condition      string        `yaml:"condition"` // "and" or "or" (default "or")
+	IgnoreComments bool          `yaml:"ignore_comments,omitempty"`
+	Clauses        []MatchClause `yaml:"clauses"`
 }
 
 type MatchClause struct {
@@ -162,12 +164,22 @@ func (r *Rule) compile() error {
 }
 
 type assetEvalCache struct {
-	jsonTried bool
-	jsonOK    bool
-	jsonRoot  any
-	yamlTried bool
-	yamlOK    bool
-	yamlRoot  any
+	jsonTried     bool
+	jsonOK        bool
+	jsonRoot      any
+	yamlTried     bool
+	yamlOK        bool
+	yamlRoot      any
+	maskedTried   bool
+	maskedContent string
+}
+
+func (c *assetEvalCache) getMasked(path, content string) string {
+	if !c.maskedTried {
+		c.maskedTried = true
+		c.maskedContent = sourcemask.MaskComments(content, filepath.Ext(path))
+	}
+	return c.maskedContent
 }
 
 func (c *assetEvalCache) getJSON(content string) (any, bool) {
@@ -190,13 +202,17 @@ func (c *assetEvalCache) getYAML(content string) (any, bool) {
 func (e *Engine) Evaluate(assets []model.Asset) []model.Finding {
 	var findings []model.Finding
 	for _, asset := range assets {
+		evalAsset := asset
+		if strings.EqualFold(filepath.Ext(asset.Path), ".rs") && strings.Contains(asset.Content, "#[") {
+			evalAsset.Content = sourcemask.MaskRustTestBlocks(asset.Content)
+		}
 		cache := &assetEvalCache{}
 		for i := range e.rules {
 			rule := &e.rules[i]
-			if !rule.matchesTarget(asset) {
+			if !rule.matchesTarget(evalAsset) {
 				continue
 			}
-			matched, line, evidence := rule.evaluateAsset(asset, cache)
+			matched, line, evidence := rule.evaluateAsset(evalAsset, cache)
 			if !matched {
 				continue
 			}
@@ -263,8 +279,12 @@ func (r *Rule) matchesTarget(a model.Asset) bool {
 }
 
 func (r *Rule) evaluateAsset(a model.Asset, cache *assetEvalCache) (bool, int, string) {
+	excludeTarget := a.Content
+	if r.Match.IgnoreComments {
+		excludeTarget = cache.getMasked(a.Path, a.Content)
+	}
 	for _, ex := range r.compiledExclude {
-		if ex.MatchString(a.Content) {
+		if ex.MatchString(excludeTarget) {
 			return false, 0, ""
 		}
 	}
@@ -312,41 +332,48 @@ func (r *Rule) evaluateAsset(a model.Asset, cache *assetEvalCache) (bool, int, s
 }
 
 func (r *Rule) evalClause(a model.Asset, idx int, c MatchClause, cache *assetEvalCache) (bool, int, string) {
+	content := a.Content
+	if r.Match.IgnoreComments {
+		switch strings.ToLower(c.Type) {
+		case "regex", "contains", "icontains":
+			content = cache.getMasked(a.Path, a.Content)
+		}
+	}
 	switch strings.ToLower(c.Type) {
 	case "regex":
 		re := r.compiledClauses[idx]
-		if re == nil || a.Content == "" {
+		if re == nil || content == "" {
 			return false, 0, ""
 		}
-		loc := re.FindStringIndex(a.Content)
+		loc := re.FindStringIndex(content)
 		if loc == nil {
 			return false, 0, ""
 		}
-		line := lineNumberAtOffset(a.Content, loc[0])
-		snippet := strings.TrimSpace(a.Content[loc[0]:loc[1]])
+		line := lineNumberAtOffset(content, loc[0])
+		snippet := strings.TrimSpace(content[loc[0]:loc[1]])
 		if len(snippet) > 120 {
 			snippet = snippet[:120] + "..."
 		}
 		return true, line, snippet
 
 	case "contains":
-		if c.Pattern == "" || !strings.Contains(a.Content, c.Pattern) {
+		if c.Pattern == "" || !strings.Contains(content, c.Pattern) {
 			return false, 0, ""
 		}
-		off := strings.Index(a.Content, c.Pattern)
-		return true, lineNumberAtOffset(a.Content, off), c.Pattern
+		off := strings.Index(content, c.Pattern)
+		return true, lineNumberAtOffset(content, off), c.Pattern
 
 	case "icontains":
 		if c.Pattern == "" {
 			return false, 0, ""
 		}
-		lower := strings.ToLower(a.Content)
+		lower := strings.ToLower(content)
 		needle := strings.ToLower(c.Pattern)
 		off := strings.Index(lower, needle)
 		if off < 0 {
 			return false, 0, ""
 		}
-		return true, lineNumberAtOffset(a.Content, off), c.Pattern
+		return true, lineNumberAtOffset(content, off), c.Pattern
 
 	case "jsonpath_exists":
 		root, ok := cache.getJSON(a.Content)

@@ -36,10 +36,13 @@ var (
 	reGeneratedRandomName = regexp.MustCompile(`(?i)(?:UUID\.randomUUID\s*\(|uuid\.uuid4\s*\(|crypto\.randomUUID\s*\()`)
 
 	// --- TRICUT-ASYM-010: Asymmetric Host-Side Git Execution Hardening ---
-	reGitHardenedFlag   = regexp.MustCompile(`(?i)(?:core\.hooksPath=/dev/null|GIT_CONFIG_NOSYSTEM=1|core\.sshCommand=false|core\.fsmonitor=)`)
+	reGitHardenedFlag   = regexp.MustCompile(`(?i)(?:core\.hooksPath=/dev/null|GIT_CONFIG_NOSYSTEM=1|core\.sshCommand=false|core\.fsmonitor=|protocol\.allow=never|protocol\.ext\.allow=never)`)
 	reRawGitExecCall    = regexp.MustCompile(`(?s)(?:exec\.Command(?:Context)?\s*\([^;]{0,80}"git"|subprocess\.(?:run|Popen|check_output|call)\s*\(\s*\[\s*["']git["'])`)
 	reBenignGitMetaArgs = regexp.MustCompile(`(?i)["'](?:--version|--help)["']`)
-	reGitHardenedHelper = regexp.MustCompile(`(?i)\b(?:hardenedGit|safeGit|runSafeGit|gitSafeArgs|hardened_git|safe_git)\b`)
+	reGitHardenedHelper = regexp.MustCompile(`(?i)\b(?:hardenedGit|safeGit|runSafeGit|gitSafeArgs|gitSafeConfig|hardened_git|safe_git)\b`)
+	reCIScriptPath      = regexp.MustCompile(`(?i)/(?:\.github|scripts/ci|tools|hack)/`)
+	reVariadicGoParam   = regexp.MustCompile(`(?m)\bfunc\s+(?:\([^)]*\)\s*)?[a-z][a-zA-Z0-9_]*\s*\([^)\n]*\b([a-zA-Z_][a-zA-Z0-9_]*)\s+\.\.\.\s*string`)
+	reGoFuncDeclStart   = regexp.MustCompile(`(?m)^func\s+`)
 
 	// --- TRICUT-ASYM-011: Unbounded Subprocess CLI Argument Unpacking ---
 	reGoArgvAppendFlag  = regexp.MustCompile(`(?s)append\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*,\s*"--[a-zA-Z0-9_-]+"[^;]{0,120}\bappend\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*,\s*([a-zA-Z0-9_.]+)\.\.\.\s*\)`)
@@ -325,10 +328,17 @@ func checkAsymmetricGitHardening(group []model.Asset, maskedByIdx []string) []mo
 
 	var out []model.Finding
 	for i, a := range group {
+		normPath := "/" + strings.ToLower(filepath.ToSlash(strings.ReplaceAll(a.Path, `\`, "/")))
+		if reCIScriptPath.MatchString(normPath) {
+			continue
+		}
 		m := maskedByIdx[i]
 		if reGitHardenedHelper.MatchString(m) {
 			continue
 		}
+		// Only skip a dynamic `exec.Command("git", args...)` when the enclosing function/window itself
+		// constructs hardened git flags (`core.hooksPath=/dev/null` / `GIT_CONFIG_NOSYSTEM=1`),
+		// not merely because an unrelated function elsewhere in the file is hardened.
 		for _, loc := range reRawGitExecCall.FindAllStringIndex(m, -1) {
 			// Skip matches embedded inside string/backtick literals.
 			if loc[0] > 0 && (m[loc[0]-1] == '`' || m[loc[0]-1] == '"' || m[loc[0]-1] == '\'') {
@@ -343,7 +353,7 @@ func checkAsymmetricGitHardening(group []model.Asset, maskedByIdx []string) []mo
 				continue
 			}
 			// Check the local enclosing window (e.g. args := []string{"-c", "core.hooksPath=/dev/null", ...}; exec.Command("git", args...))
-			winStart := maxInt(0, loc[0]-420)
+			winStart := maxInt(0, loc[0]-520)
 			winEnd := minInt(len(m), loc[1]+260)
 			if reGitHardenedFlag.MatchString(m[winStart:winEnd]) {
 				continue
@@ -382,6 +392,10 @@ func checkAsymmetricGitHardening(group []model.Asset, maskedByIdx []string) []mo
 // CLI option (`--flag`) without rejecting `-`-prefixed values, validating against an allowlist,
 // or inserting `--` end-of-options sentinel on the argv slice.
 func checkSubprocessArgUnpacking(a model.Asset, masked, ext string) []model.Finding {
+	normPath := "/" + strings.ToLower(filepath.ToSlash(strings.ReplaceAll(a.Path, `\`, "/")))
+	if reCIScriptPath.MatchString(normPath) {
+		return nil
+	}
 	if !reSubprocessExecCue.MatchString(masked) || reDashPrefixGuard.MatchString(masked) {
 		return nil
 	}
@@ -389,12 +403,31 @@ func checkSubprocessArgUnpacking(a model.Asset, masked, ext string) []model.Find
 	var sliceVar string
 	found := false
 
+	// Scope unexported Go variadic helper param exclusion strictly to the enclosing function so a
+	// variadic helper `func run(args ...string)` in one function never masks `args` in another.
+	isEnclosingVariadicParam := func(pos int, varName string) bool {
+		fnLocs := reGoFuncDeclStart.FindAllStringIndex(masked[:pos], -1)
+		if len(fnLocs) == 0 {
+			return false
+		}
+		hdrStart := fnLocs[len(fnLocs)-1][0]
+		hdrEnd := minInt(len(masked), hdrStart+220)
+		if nl := strings.IndexByte(masked[hdrStart:hdrEnd], '{'); nl >= 0 {
+			hdrEnd = hdrStart + nl
+		}
+		if vm := reVariadicGoParam.FindStringSubmatch(masked[hdrStart:hdrEnd]); len(vm) >= 2 && vm[1] == varName {
+			return true
+		}
+		return false
+	}
+
 	switch ext {
 	case ".go":
 		for _, m := range reGoArgvAppendFlag.FindAllStringSubmatchIndex(masked, -1) {
 			v1 := masked[m[2]:m[3]]
 			v2 := masked[m[4]:m[5]]
-			if v1 == v2 {
+			unpacked := masked[m[6]:m[7]]
+			if v1 == v2 && !isEnclosingVariadicParam(m[0], unpacked) {
 				hitStart, hitEnd, sliceVar, found = m[0], m[1], v1, true
 				break
 			}
@@ -403,7 +436,8 @@ func checkSubprocessArgUnpacking(a model.Asset, masked, ext string) []model.Find
 			for _, m := range reGoArgvLiteralFlag.FindAllStringSubmatchIndex(masked, -1) {
 				v1 := masked[m[2]:m[3]]
 				v2 := masked[m[4]:m[5]]
-				if v1 == v2 {
+				unpacked := masked[m[6]:m[7]]
+				if v1 == v2 && !isEnclosingVariadicParam(m[0], unpacked) {
 					hitStart, hitEnd, sliceVar, found = m[0], m[1], v1, true
 					break
 				}

@@ -16,7 +16,9 @@ var (
 	reSSRFBlockingSemantics = regexp.MustCompile(`(?i)(?:is_?private|is_?link_?local|is_?loopback|block|deny|forbid|refuse|reject|disallow|private_?ip|blocked|ssrf|guard|validate|assert_?public|raise\s+|throw\s+|errors\.New|return\s+(?:False|false)\b)`)
 	reCloudIPDetectName     = regexp.MustCompile(`(?i)(?:get_?public_?ip|detect_?(?:public_?)?ip|fetch_?metadata|ec2_?metadata|instance_?id|cloud_?provider)`)
 	rePureDataBlockFnName   = regexp.MustCompile(`(?i)^create_[a-z0-9_]*_block$`)
-	reSSRFGuardIdent      = regexp.MustCompile(`(?i)\b((?:is_?private_?(?:ip|addr(?:ess)?|host|net)|is_?blocked_?(?:metadata|host|ip|url)|is_?public_?(?:host|ip|url)|url_?resolves_?to_?public(?:_?host)?|validate_?(?:public_?)?(?:url|target|host|egress)|resolve_?url_|assert_?public_?url|is_?safe_?(?:upstream|target|url)|check_?ssrf|ssrf_?guard|refused_?(?:target|hop)|guarded_?(?:http|pdf|fetch|get)|fetch_?from_?page|safe_?fetch|fetch_?public_?url|block_?private_?ip)[a-zA-Z0-9_]*)\b`)
+	reSSRFGuardIdent      = regexp.MustCompile(`(?i)\b((?:is_?private_?(?:ip|addr(?:ess)?|host|net)|is_?blocked_?(?:metadata|host|ip|url)|is_?public_?(?:host|ip|url)|url_?resolves_?to_?public(?:_?host)?|validate_?(?:public_?)?(?:url|target|host|egress)|resolve_?url_|assert_?public_?url|is_?safe_?(?:upstream|target|url)|check_?ssrf|ssrf_?guard|refused_?(?:target|hop)|guarded_?(?:http|pdf|fetch|request|url|client|get_(?:url|http|page|remote))|fetch_?from_?page|safe_?fetch|fetch_?public_?url|block_?private_?ip)[a-zA-Z0-9_]*)\b`)
+	reSSRFBodySemantics   = regexp.MustCompile(`(?i)(?:ipaddress|is_?private|is_?loopback|is_?link_?local|getaddrinfo|169\.254\.|metadata\.google|urlparse|urlsplit|new\s+URL\s*\(|validate_?url|ssrf|pinned|redirect|block_?private|private_?ip|is_?public|host|netip)`)
+	reDoctorCLIPath       = regexp.MustCompile(`(?i)(?:/cli/|/commands?/|/cmd/)[^/]*(?:doctor|diag|healthcheck)`)
 	reSSRFBoolGuard       = regexp.MustCompile(`(?i)\b(?:block_private_ips|public_only|disallow_private_ips)\s*[:=]\s*(?:True|true)\b`)
 	reResponseHookGuard   = regexp.MustCompile(`(?i)hooks\s*\[\s*["']response["']\s*\]`)
 
@@ -192,12 +194,38 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 	allowPopupsFile := ""
 
 	maskedByIdx := make([]string, len(group))
+	funcsByIdx := make([][]funcBlock, len(group))
+	repoFnBodyPy := map[string]string{}
+	repoFnBodyJS := map[string]string{}
 	for i, a := range group {
 		ext := strings.ToLower(filepath.Ext(a.Path))
 		isPy := ext == ".py"
 		isJS := ext == ".ts" || ext == ".tsx" || ext == ".js" || ext == ".jsx" || ext == ".mjs"
 		masked := maskCodeComments(a.Content, isPy)
 		maskedByIdx[i] = masked
+		if !isPy && !isJS {
+			continue
+		}
+		funcsInFile := extractFunctions(masked, isPy)
+		funcsByIdx[i] = funcsInFile
+		targetBodyMap := repoFnBodyJS
+		if isPy {
+			targetBodyMap = repoFnBodyPy
+		}
+		for _, fn := range funcsInFile {
+			key := strings.ToLower(fn.name)
+			// Keep the body with SSRF semantics if a helper name appears in multiple files.
+			if prev, exists := targetBodyMap[key]; !exists || (!reSSRFBodySemantics.MatchString(prev) && reSSRFBodySemantics.MatchString(fn.body)) {
+				targetBodyMap[key] = fn.body
+			}
+		}
+	}
+
+	for i, a := range group {
+		ext := strings.ToLower(filepath.Ext(a.Path))
+		isPy := ext == ".py"
+		isJS := ext == ".ts" || ext == ".tsx" || ext == ".js" || ext == ".jsx" || ext == ".mjs"
+		masked := maskedByIdx[i]
 
 		if !isPy && !isJS {
 			continue
@@ -205,15 +233,23 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 
 		// 1a. Discover SSRF / private-IP / metadata guards strictly within Python or JS/TS
 		targetSSRF := ssrfGuardsJS
+		repoFnBodies := repoFnBodyJS
 		if isPy {
 			targetSSRF = ssrfGuardsPy
+			repoFnBodies = repoFnBodyPy
 		}
 		hasMetadataGuard := reSSRFMetadataLiteral.MatchString(masked) && reSSRFBlockingSemantics.MatchString(masked)
 		if hasMetadataGuard || reSSRFGuardIdent.MatchString(masked) || reSSRFBoolGuard.MatchString(masked) {
+			funcsInFile := funcsByIdx[i]
 			for _, m := range reSSRFGuardIdent.FindAllStringSubmatch(masked, -1) {
 				if len(m) >= 2 {
 					name := m[1]
 					key := strings.ToLower(name)
+					// If defined anywhere in this repo language family, verify the function body actually implements
+					// SSRF/IP/URL semantics so unrelated wrappers (e.g. guarded_get_logger) are never guards.
+					if body, definedInRepo := repoFnBodies[key]; definedInRepo && !reSSRFBodySemantics.MatchString(body) {
+						continue
+					}
 					if _, exists := targetSSRF[key]; !exists {
 						targetSSRF[key] = guardInfo{name: name, filePath: filepath.Base(a.Path)}
 					}
@@ -224,7 +260,7 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 					targetSSRF["block_private_ips"] = guardInfo{name: "block_private_ips", filePath: filepath.Base(a.Path)}
 				}
 			}
-			for _, fn := range extractFunctions(masked, isPy) {
+			for _, fn := range funcsInFile {
 				// Require blocking/rejection semantics so installer helpers fetching 169.254.169.254 to auto-detect
 				// a cloud host's own public IP are never misidentified as SSRF guards.
 				if reSSRFMetadataLiteral.MatchString(fn.body) && reSSRFBlockingSemantics.MatchString(fn.body) && !reCloudIPDetectName.MatchString(fn.name) {
@@ -330,11 +366,19 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 	out = append(out, checkAsymmetricGitHardening(group, maskedByIdx)...)
 	// Check 12: TRICUT-ASYM-012 (Go asymmetric egress / SSRF dialer guard bypass)
 	out = append(out, checkGoEgressClientAsymmetry(group)...)
+	// Check 13: TRICUT-TRANS-006 (Go default wildcard CORS else-fallback & intra-repo WebSocket CheckOrigin asymmetry)
+	out = append(out, checkGoCORSFallbackAndWSAsymmetry(group)...)
+	// Check 14: TRICUT-ASYM-013 (Python same-file LLM follow_redirects=False & intra-repo CDP webSocketDebuggerUrl SSRF asymmetry)
+	out = append(out, checkPythonLLMAndCDPSSRFAsymmetry(group, maskedByIdx)...)
 
 	return out
 }
 
 func checkSSRFGuardConsistency(a model.Asset, masked string, isPy bool, repoGuards map[string]guardInfo) []model.Finding {
+	normPath := "/" + strings.ToLower(filepath.ToSlash(strings.ReplaceAll(a.Path, `\`, "/")))
+	if reDoctorCLIPath.MatchString(normPath) {
+		return nil
+	}
 	var out []model.Finding
 	funcs := extractFunctions(masked, isPy)
 	if len(funcs) == 0 {

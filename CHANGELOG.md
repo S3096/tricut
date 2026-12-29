@@ -2,6 +2,27 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [1.7.0] — Global Rust Test Masking, Sandbox & Fine-Tuning RCE, PTY/Subframe/DNR Guards & Precision Hardening
+
+### New Source-Level Deep Analyzers (+6 Rule IDs & 2 Expanded Checks → 154 Total)
+- **Container & Model-Serving Privilege Escalation (`internal/analyzer/sandboxguard/v17_checks.go`)**:
+  - **`TRICUT-SANDBOX-004`**: Detects sandbox orchestrators (Python & Go) where caller-controlled API request fields (`platform`, `extensions`, `profile`) inject host-escape container privileges (`privileged: true`, `CAP_SYS_ADMIN`, `seccomp/apparmor=unconfined`, `MaskedPaths=[]`, or `/dev/kvm`) without a server-side operator opt-in gate.
+  - **`TRICUT-SANDBOX-005`**: Detects Python serving and fine-tuning APIs forwarding caller-controlled `trust_remote_code=True` into `from_pretrained(...)` or `load_dataset(...)` without an explicit server-side opt-in environment guard (`ALLOW_TRUST_REMOTE_CODE`).
+- **Local Bridge, PTY & Browser-Agent Isolation Guards (`internal/analyzer/bridgeguard/v17_checks.go`)**:
+  - **`TRICUT-BRIDGE-004`**: Detects interactive PTY / `tmux send-keys` command injection in coding-agent runners invoking `tmux send-keys` with dynamic strings without both `-l` literal mode and ASCII control-byte filtering (`0x00`–`0x1F`, `0x7F`).
+  - **`TRICUT-BRIDGE-005`**: Detects (a) MV3 `declarativeNetRequest` domain policies listing `"websocket"`/`"webtransport"` while anchoring `regexFilter` strictly to `^https?://`, (b) browser-agent navigation & HITL write gates exempting cross-origin subframes (`<iframe>` / OOPIF) or evaluating only top-level `tab.url`, and (c) custom browser network loaders serving `file://` under `allow_file_access` without verifying `request.initiator` scheme.
+  - **Expanded `TRICUT-BRIDGE-001` (Sub-check 1C) & `TRICUT-BRIDGE-002` (Variant 2C)**: Flags static Windows global named pipes (`\\.\pipe\*`) missing DACL/SID `SECURITY_ATTRIBUTES`, unauthenticated loopback `/admin/*` control routes missing `Host`/`Origin`/token checks, and PowerShell security-policy tokenizers that reject Unicode smart quotes (`U+2018`–`U+201E`) only in `QuoteState::None` while ignoring them in `Single`/`Double` quote states.
+- **Go CORS/WebSocket & Python LLM/CDP SSRF Asymmetry (`internal/analyzer/guardaudit/go_cors_ws.go`, `internal/analyzer/guardaudit/v17_checks.go`)**:
+  - **`TRICUT-TRANS-006`**: Pure-Go `go/ast` detector for inverted CORS fallback logic (`if cfg.CORS { ... } else { e.Use(middleware.CORS()) }`) that enables wildcard CORS by default, plus intra-repo Go WebSocket `CheckOrigin: return true` CSWSH asymmetry.
+  - **`TRICUT-ASYM-013`**: Detects Python same-file LLM dispatch paths omitting `follow_redirects=False` (including indentation-aware conditional-only provider guards) and intra-repo raw `connect_over_cdp(...)` calls bypassing guarded `/json/version` `webSocketDebuggerUrl` / IP-pinning relays.
+
+### Global Rust Test Masking & Major False-Positive Reduction
+- **Shared Lexical Masking Package (`internal/sourcemask/`)**: Added byte-offset- and line-preserving `MaskRustTestBlocks` (`#[cfg(test)]`, `#![cfg(test)]`, `#[test]`, `#[tokio::test]`, `#[rstest]`) and multi-language `MaskComments` (Rust raw strings, escaped char literals `'\''`, nested block comments, JS regex/template literals, Python standalone docstrings), wired globally into `scanner`, `memscan`, `ruleengine`, `secret`, `bridgeguard`, `browsersec`, and `agentxss` — eliminating 90%+ false positives in Rust crates (verified with 1.14M+ fuzz executions).
+- **Precision & CLI/WASM Parity Hardening**:
+  - Hardened `TRICUT-AUTH-002` (strict Go HTTP handler signatures, `*RL`/`*Limiter`/`AuthDB`/`NoAuth`/`OptionalAuth` exclusions, Echo named-handler trailing middleware, Chi `r.Route` scoping) and `TRICUT-ASYM-012` (verified private-IP dialer semantics, CLI/tool path exclusions, AST multi-return static URL tracking).
+  - Hardened `TRICUT-CIAGENT-001/002` (YAML AST top-level `on:` parsing + CLI/WASM `.github/workflows/<subdir>/` filtering), `TRICUT-BROWSER-001/002` (ephemeral temp-dir & `psutil` cleanup exemptions, help/CI `--no-sandbox` exemptions, plus `--remote-allow-origins=*` / `--enable-unsafe-extension-debugging`), `TRICUT-GUARD-001` (multiline comment/quote-aware `extractBalancedCall`), `TRICUT-XSS-001` (repo-scoped balanced-body 1-hop `DOMPurify` wrappers), `TRICUT-SEC-002` (CSS slug exclusions), `TRICUT-ASYM-001/010/011`, and YAML rules (`agent-004` `ignore_comments: true`, `mcp-008` `/.well-known/mcp`, `skill-001` covert-context narrowing).
+  - Updated `tricut explain` catalog (including MCP `tricut_explain_rule` tool), attack-graph capabilities, and WXT browser-extension manifest discovery across both CLI and Browser Go WASM Playground.
+
 ## [1.6.0] — Rust Local Bridge Daemons, Browser CDP/BiDi Protocol Guards & Go AST Cross-Route Auth / Egress Asymmetry
 
 ### New Source-Level Deep Analyzers (+5 Detectors → 148 Total)

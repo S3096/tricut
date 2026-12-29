@@ -2,10 +2,12 @@ package agentxss
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 )
 
 var (
@@ -26,6 +28,8 @@ var (
 
 	// Sanitizer presence indicator so properly DOMPurify/rehype-sanitize protected components have 0% FPR on XSS-001.
 	reSanitizerPresent = regexp.MustCompile(`(?i)(?:DOMPurify\.sanitize|rehypeSanitize|rehype-sanitize|sanitizeHtml|sanitize-html|isomorphic-dompurify)`)
+	reSanitizingFnDecl = regexp.MustCompile(`(?m)(?:export\s+)?(?:function\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(|(?:const|let|var)\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*(?:async\s+)?(?:\([^)\n]*\)|[a-zA-Z_$][a-zA-Z0-9_$]*)\s*=>)`)
+	reDangerouslyFnRef = regexp.MustCompile(`(?i)dangerouslySetInnerHTML\s*=\s*\{\{\s*__html\s*:\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(`)
 
 	// TRICUT-XSS-002: Markdown code-fence breakout via unescaped JSON.stringify(...) interpolated into
 	// triple-backtick fences rendered as HTML (dangerouslySetInnerHTML / v-html / innerHTML / renderMarkdown).
@@ -36,12 +40,143 @@ var (
 	reBacktickEscaped   = regexp.MustCompile(`(?i)(?:\.replace(?:All)?\s*\(\s*(?:/\\?` + "`" + `+/[gimsuy]*|["']` + "`" + `+["'])|escapeBackticks|escapeMarkdownFence|sanitizeCodeFence)`)
 )
 
+// AnalyzeAssets runs Agent XSS & HITL approval checks across a repository so 1-hop local
+// sanitizer wrappers (e.g. `renderMarkdown` calling `DOMPurify.sanitize` in a sibling module)
+// cleanly suppress false positives on `dangerouslySetInnerHTML={{ __html: renderMarkdown(...) }}`.
+func AnalyzeAssets(assets []model.Asset) []model.Finding {
+	sanitizingByRepo := map[string]map[string]bool{}
+	for _, a := range assets {
+		if strings.TrimSpace(a.Content) == "" {
+			continue
+		}
+		ext := strings.ToLower(filepath.Ext(a.Path))
+		switch ext {
+		case ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs":
+		default:
+			continue
+		}
+		active := sourcemask.MaskComments(a.Content, ext)
+		if !reSanitizerPresent.MatchString(active) {
+			continue
+		}
+		repoKey := xssRepoScopeKey(a)
+		for _, m := range reSanitizingFnDecl.FindAllStringSubmatchIndex(active, -1) {
+			fnName := ""
+			if m[2] >= 0 && m[3] > m[2] {
+				fnName = active[m[2]:m[3]]
+			} else if len(m) >= 6 && m[4] >= 0 && m[5] > m[4] {
+				fnName = active[m[4]:m[5]]
+			}
+			if fnName == "" {
+				continue
+			}
+			body := extractJSFuncBody(active, m[1], ext)
+			if body != "" && reSanitizerPresent.MatchString(body) {
+				if sanitizingByRepo[repoKey] == nil {
+					sanitizingByRepo[repoKey] = map[string]bool{}
+				}
+				sanitizingByRepo[repoKey][strings.ToLower(fnName)] = true
+			}
+		}
+	}
+	var out []model.Finding
+	for _, a := range assets {
+		out = append(out, analyzeAssetWithSanitizers(a, sanitizingByRepo[xssRepoScopeKey(a)])...)
+	}
+	return out
+}
+
+func extractJSFuncBody(active string, declEnd int, ext string) string {
+	n := len(active)
+	if declEnd < 0 || declEnd >= n {
+		return ""
+	}
+	// If declEnd stopped after `function foo(`, scan past the parameter list `(...)` + optional return type to `{`.
+	pos := declEnd
+	if declEnd > 0 && active[declEnd-1] == '(' {
+		pDepth := 1
+		limit := minInt(n, declEnd+400)
+		for pos < limit && pDepth > 0 {
+			switch active[pos] {
+			case '(':
+				pDepth++
+			case ')':
+				pDepth--
+			}
+			pos++
+		}
+	}
+	// Skip optional TypeScript return type annotation up to `{` or expression end.
+	scanLimit := minInt(n, pos+160)
+	braceIdx := -1
+	for i := pos; i < scanLimit; i++ {
+		if active[i] == '{' {
+			braceIdx = i
+			break
+		}
+		if active[i] == ';' || active[i] == '\n' {
+			break
+		}
+	}
+	if braceIdx >= 0 {
+		endIdx := sourcemask.FindMatchingBrace(active, braceIdx, 4096, ext)
+		if endIdx > braceIdx {
+			return active[braceIdx:endIdx]
+		}
+		return active[braceIdx:minInt(n, braceIdx+512)]
+	}
+	// Concise arrow expression `const renderMarkdown = (s) => DOMPurify.sanitize(marked(s));`
+	exprEnd := minInt(n, pos+260)
+	for i := pos; i < exprEnd; i++ {
+		if active[i] == ';' || active[i] == '\n' {
+			exprEnd = i
+			break
+		}
+	}
+	return active[pos:exprEnd]
+}
+
+func xssRepoScopeKey(a model.Asset) string {
+	if a.Metadata != nil {
+		if root, ok := a.Metadata["repo_root"].(string); ok && strings.TrimSpace(root) != "" {
+			return filepath.Clean(root)
+		}
+	}
+	p := filepath.ToSlash(strings.ReplaceAll(strings.TrimSpace(a.Path), `\`, "/"))
+	isWinDrive := len(p) >= 3 && ((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) && p[1] == ':' && p[2] == '/'
+	if !strings.HasPrefix(p, "/") && !isWinDrive {
+		return "virtual-repo"
+	}
+	parts := strings.Split(p, "/")
+	for i := len(parts) - 1; i >= 1; i-- {
+		seg := strings.ToLower(parts[i])
+		if seg == "src" || seg == "web" || seg == "app" || seg == "packages" || seg == "frontend" || seg == "ui" || seg == "client" {
+			prefix := strings.Join(parts[:i], "/")
+			if prefix != "" && !(isWinDrive && i == 1) {
+				return prefix
+			}
+		}
+	}
+	return filepath.Dir(filepath.Clean(a.Path))
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
 // Analyze audits AI coding agent webviews, IDE extensions, HITL approval dialogs, and chat
 // frontends for:
 //  1. TRICUT-XSS-001: Unsanitized Markdown/HTML injection (CVE-2026-22813, CVE-2026-156671).
 //  2. TRICUT-XSS-002: Markdown triple-backtick fence breakout when rendering untrusted JSON tool
 //     parameters into HTML/Markdown approval modals (even when DOMPurify is enabled).
 func Analyze(asset model.Asset) []model.Finding {
+	return AnalyzeAssets([]model.Asset{asset})
+}
+
+func analyzeAssetWithSanitizers(asset model.Asset, sanitizingFns map[string]bool) []model.Finding {
 	content := asset.Content
 	if strings.TrimSpace(content) == "" || !reAgentXSSCtx.MatchString(content) {
 		return nil
@@ -53,7 +188,11 @@ func Analyze(asset model.Asset) []model.Finding {
 	}
 	// Mask line/block comments with spaces (preserving byte offsets & newlines!) so decoy
 	// `// TODO: DOMPurify.sanitize` comments cannot suppress findings and line numbers stay exact.
-	activeCode := maskJSCommentsPreservingLines(content)
+	ext := strings.ToLower(filepath.Ext(asset.Path))
+	if ext == "" {
+		ext = ".js"
+	}
+	activeCode := sourcemask.MaskComments(content, ext)
 
 	var out []model.Finding
 
@@ -100,6 +239,12 @@ func Analyze(asset model.Asset) []model.Finding {
 				reStaticMarkdownStringOnly.MatchString(activeCode) &&
 				!reDynamicMarkdownString.MatchString(activeCode)
 			if skipStaticVSCode {
+				continue
+			}
+			// 1-hop wrapper check: exempt `dangerouslySetInnerHTML={{ __html: renderMarkdown(...) }}`
+			// when `renderMarkdown` is defined in the same repo and unconditionally applies DOMPurify/sanitizeHtml.
+			callProbe := activeCode[loc[0]:minInt(len(activeCode), loc[1]+24)]
+			if mFn := reDangerouslyFnRef.FindStringSubmatch(callProbe); len(mFn) >= 2 && sanitizingFns[strings.ToLower(mFn[1])] {
 				continue
 			}
 			line := lineNumber(content, loc[0])
@@ -161,63 +306,6 @@ func Analyze(asset model.Asset) []model.Finding {
 	}
 
 	return out
-}
-
-// maskJSCommentsPreservingLines masks JS/TS block and line comments with spaces while
-// keeping every newline and exact byte offset intact (and leaving URLs like https:// untouched).
-func maskJSCommentsPreservingLines(s string) string {
-	b := []byte(s)
-	n := len(b)
-	var quote byte
-	for i := 0; i < n; i++ {
-		c := b[i]
-		if c == '\n' {
-			if quote != '`' {
-				quote = 0
-			}
-			continue
-		}
-		if quote != 0 {
-			if c == '\\' && quote != '`' && i+1 < n {
-				i++
-				continue
-			}
-			if c == quote {
-				quote = 0
-			}
-			continue
-		}
-		if c == '"' || c == '\'' || c == '`' {
-			quote = c
-			continue
-		}
-		if c == '/' && i+1 < n && b[i+1] == '/' {
-			if i > 0 && b[i-1] == ':' {
-				continue
-			}
-			for i < n && b[i] != '\n' {
-				b[i] = ' '
-				i++
-			}
-			continue
-		}
-		if c == '/' && i+1 < n && b[i+1] == '*' {
-			b[i], b[i+1] = ' ', ' '
-			i += 2
-			for i < n {
-				if b[i] == '*' && i+1 < n && b[i+1] == '/' {
-					b[i], b[i+1] = ' ', ' '
-					i++
-					break
-				}
-				if b[i] != '\n' {
-					b[i] = ' '
-				}
-				i++
-			}
-		}
-	}
-	return string(b)
 }
 
 func lineNumber(s string, byteIdx int) int {

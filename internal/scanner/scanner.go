@@ -38,6 +38,7 @@ import (
 	"github.com/S3096/tricut/internal/discovery"
 	"github.com/S3096/tricut/internal/graph"
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 	"github.com/S3096/tricut/internal/version"
 	"github.com/S3096/tricut/rules"
 )
@@ -126,21 +127,23 @@ func Run(opts Options) (model.ScanResult, error) {
 		assets = filterAssetsByChangedFiles(assets, changed)
 	}
 
+	scanAssets := prepareAssetsForAnalysis(assets)
+
 	var findings []model.Finding
-	findings = append(findings, eng.Evaluate(assets)...)
+	findings = append(findings, eng.Evaluate(scanAssets)...)
 
 	// Run deep analyzers concurrently across assets via a bounded worker pool while preserving deterministic order.
-	if len(assets) > 0 {
-		perAsset := make([][]model.Finding, len(assets))
+	if len(scanAssets) > 0 {
+		perAsset := make([][]model.Finding, len(scanAssets))
 		workers := runtime.GOMAXPROCS(0)
 		if workers < 2 {
 			workers = 2
 		}
-		if workers > len(assets) {
-			workers = len(assets)
+		if workers > len(scanAssets) {
+			workers = len(scanAssets)
 		}
-		jobs := make(chan int, len(assets))
-		for i := range assets {
+		jobs := make(chan int, len(scanAssets))
+		for i := range scanAssets {
 			jobs <- i
 		}
 		close(jobs)
@@ -151,7 +154,7 @@ func Run(opts Options) (model.ScanResult, error) {
 			go func() {
 				defer wg.Done()
 				for idx := range jobs {
-					a := assets[idx]
+					a := scanAssets[idx]
 					var local []model.Finding
 					local = append(local, unicode.Analyze(a)...)
 					local = append(local, secret.Analyze(a)...)
@@ -162,7 +165,6 @@ func Run(opts Options) (model.ScanResult, error) {
 					local = append(local, ragsec.Analyze(a)...)
 					local = append(local, agentguard.Analyze(a)...)
 					local = append(local, hostperm.Analyze(a)...)
-					local = append(local, agentxss.Analyze(a)...)
 					local = append(local, ideext.Analyze(a)...)
 					local = append(local, memguard.Analyze(a)...)
 					local = append(local, browsersec.Analyze(a)...)
@@ -179,10 +181,11 @@ func Run(opts Options) (model.ScanResult, error) {
 		for _, local := range perAsset {
 			findings = append(findings, local...)
 		}
-		findings = append(findings, toolsquat.AnalyzeAssets(assets)...)
-		findings = append(findings, guardaudit.AnalyzeAssets(assets)...)
-		findings = append(findings, authsurface.AnalyzeAssets(assets)...)
-		findings = append(findings, bridgeguard.AnalyzeAssets(assets)...)
+		findings = append(findings, agentxss.AnalyzeAssets(scanAssets)...)
+		findings = append(findings, toolsquat.AnalyzeAssets(scanAssets)...)
+		findings = append(findings, guardaudit.AnalyzeAssets(scanAssets)...)
+		findings = append(findings, authsurface.AnalyzeAssets(scanAssets)...)
+		findings = append(findings, bridgeguard.AnalyzeAssets(scanAssets)...)
 	}
 	if opts.GitHistory > 0 {
 		for _, repo := range opts.RepoDirs {
@@ -244,6 +247,18 @@ func LoadRuleEngine(customDir string) (*ruleengine.Engine, error) {
 		}
 	}
 	return eng, nil
+}
+
+// prepareAssetsForAnalysis returns a shallow copy of assets with Rust inline unit-test
+// modules (`#[cfg(test)]` / `#[test]`) space-masked (preserving exact line numbers) so
+// production security rules never false-positive on synthetic Rust test fixtures.
+func prepareAssetsForAnalysis(in []model.Asset) []model.Asset {
+	out := make([]model.Asset, len(in))
+	copy(out, in)
+	for i := range out {
+		out[i].Content = sourcemask.MaskRustPath(out[i].Path, out[i].Content)
+	}
+	return out
 }
 
 func deduplicateFindings(in []model.Finding) []model.Finding {

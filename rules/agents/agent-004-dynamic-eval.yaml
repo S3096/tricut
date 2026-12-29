@@ -17,6 +17,7 @@ target:
   asset_kinds: [workflow]
 match:
   condition: or
+  ignore_comments: true
   clauses:
     - type: regex
       pattern: '(?:subprocess\.(?:run|Popen|call)\((?:[^)#\n]|#[^\n]*\n)*,\s*shell\s*=\s*True|\bnew\s+Function\s*\(|\beval\s*\(\s*(?:query|prompt|arg|input|tool_input|code))'

@@ -71,7 +71,7 @@ func Analyze(asset model.Asset) []model.Finding {
 					continue
 				}
 				parenIdx := m[1] - 1
-				callSlice := extractBalancedCall(scanContent, parenIdx, 600)
+				callSlice := extractBalancedCall(scanContent, parenIdx, 3000)
 				if callSlice == "" {
 					continue
 				}
@@ -169,8 +169,47 @@ func extractBalancedCall(s string, openParenIdx, maxLen int) string {
 		end = len(s)
 	}
 	depth := 0
+	var quote byte
 	for i := openParenIdx; i < end; i++ {
-		switch s[i] {
+		c := s[i]
+		if c == '\n' {
+			if quote != '`' {
+				quote = 0
+			}
+			continue
+		}
+		if quote != 0 {
+			if c == '\\' && i+1 < end {
+				i++
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' || c == '`' {
+			quote = c
+			continue
+		}
+		if c == '#' || (c == '/' && i+1 < end && s[i+1] == '/') {
+			for i < end && s[i] != '\n' {
+				i++
+			}
+			continue
+		}
+		if c == '/' && i+1 < end && s[i+1] == '*' {
+			i += 2
+			for i < end {
+				if s[i] == '*' && i+1 < end && s[i+1] == '/' {
+					i++
+					break
+				}
+				i++
+			}
+			continue
+		}
+		switch c {
 		case '(':
 			depth++
 		case ')':

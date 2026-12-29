@@ -178,7 +178,7 @@ func toolDefinitions() []toolSpec {
 		{
 			Name:  "tricut_scan",
 			Title: "Audit AI Agent & MCP Security Posture",
-			Description: "Audit a local repository (and optionally workstation AI configs) across 19+ AI ecosystems and 148 static detectors. " +
+			Description: "Audit a local repository (and optionally workstation AI configs) across 19+ AI ecosystems and 154 static detectors. " +
 				"Strictly read-only, offline, unauthenticated, and idempotent: never executes repo code or modifies files. " +
 				"Returns JSON with score (0-100), grade (A-F), summary, trifecta_chain_count, min_cut_actions, score_after_min_cut, and up to 25 severity-sorted top_findings with rule_id entries (isError=true if repo is missing or not a directory). " +
 				"Use first for overall risk discovery; do not use for rule encyclopedia lookups (use tricut_explain_rule), Min-Cut severance plans (use tricut_explain_mincut), unified patch diffs (use tricut_preview_fix), or lockfile drift auditing (use tricut_verify_lockfile).",
@@ -251,7 +251,7 @@ func toolDefinitions() []toolSpec {
 		{
 			Name:  "tricut_explain_rule",
 			Title: "Explain Security Rule & Remediation Guidance",
-			Description: "Look up full offline documentation for any Tricut rule ID returned by tricut_scan (all 148 YAML, deep static analyzer, and runtime rules). " +
+			Description: "Look up full offline documentation for any Tricut rule ID returned by tricut_scan (all 154 YAML, deep static analyzer, and runtime rules). " +
 				"Strictly read-only, offline, unauthenticated, and idempotent with zero filesystem or network side effects. " +
 				"Returns JSON with id, title, severity, cvss, cve, owasp_asi, mitre_atlas, cwe, autofix_id, description, and remediation (isError=true if rule_id is empty or unknown). " +
 				"Use after tricut_scan to inspect any finding's threat model and remediation details; do not use to scan a repository (use tricut_scan), compute Min-Cut plans (use tricut_explain_mincut), generate patch diffs (use tricut_preview_fix), or audit lockfiles (use tricut_verify_lockfile).",

@@ -7,19 +7,30 @@ import (
 	"strings"
 
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 )
 
 func isLocalDocQAScript(path, content string) bool {
 	norm := "/" + strings.ToLower(filepath.ToSlash(strings.ReplaceAll(path, `\`, "/")))
-	if !strings.Contains(norm, "/docs/scripts/") && !strings.Contains(norm, "/scripts/visual_qa") && !strings.Contains(norm, "/scripts/test-") {
+	base := filepath.Base(norm)
+	isBenchFile := strings.HasPrefix(base, "bench") || strings.Contains(base, "_bench") || strings.Contains(base, "-bench")
+	if !strings.Contains(norm, "/docs/scripts/") && !strings.Contains(norm, "/scripts/visual_qa") && !strings.Contains(norm, "/scripts/test-") && !strings.Contains(norm, "/bench/") && !strings.Contains(norm, "/benchmarks/") && !isBenchFile {
 		return false
 	}
 	low := strings.ToLower(content)
 	if strings.Contains(low, "--remote-debugging-address=0.0.0.0") || strings.Contains(low, "--disable-web-security") {
 		return false
 	}
-	return strings.Contains(low, "127.0.0.1") || strings.Contains(low, "localhost")
+	return strings.Contains(low, "127.0.0.1") || strings.Contains(low, "localhost") || strings.Contains(norm, "/bench") || isBenchFile
 }
+
+var (
+	reEphemeralDirInit   = regexp.MustCompile(`(?i)\b(?:mkdtemp(?:Sync)?|os\.tmpdir|TemporaryDirectory|os\.MkdirTemp|tempfile\.mkdtemp|tempfile\.TemporaryDirectory|tempdir\s*\(|NamedTempFile)\b`)
+	reUserDataDirCleanup = regexp.MustCompile(`(?i)(?:psutil|cmdline|pgrep|startswith\s*\(\s*["']--user-data-dir|includes\s*\(\s*["']--user-data-dir|contains\s*\(\s*["']--user-data-dir)`)
+	reNoSandboxHelpOrCI     = regexp.MustCompile(`(?i)(?:\b(?:help|description|usage)\s*[:=]\s*[^\n]{0,80}--no-sandbox|(?:print|console\.log|eprintln!|println!|fmt\.Println|log\.(?:info|warn|debug))\s*\([^\n]{0,120}--no-sandbox)`)
+	reNoSandboxCIGuard      = regexp.MustCompile(`(?i)(?:geteuid\s*\(\s*\)\s*==\s*0|getuid\s*\(\s*\)\s*===?\s*0|/\.dockerenv|in_?docker|is_?docker|is_?ci\b|os\.environ\.get\s*\(\s*["']CI["']|process\.env\.CI\b)`)
+	reBrowserFlagInspection = regexp.MustCompile(`(?i)(?:strings\.Contains|strings\.HasPrefix|\.includes|\.startsWith|\.startswith|\.contains)\s*\([^\n]{0,80}(?:--disable-web-security|--allow-file-access-from-files|--caps=devtools|--remote-debugging-address|--remote-allow-origins|--enable-unsafe-extension-debugging|--no-sandbox)`)
+)
 
 var (
 	reBrowserAgentCtx = regexp.MustCompile(`(?i)(?:playwright|puppeteer|browser-use|browser_use|computer[-_]use|chromium|chrome|cdp|remote-debugging-port|user-data-dir|storage-state|browser_run_code)`)
@@ -27,8 +38,8 @@ var (
 	// TRICUT-BROWSER-001: Persistent browser profile / session cookie exposure to AI agents
 	reProfileTheft = regexp.MustCompile(`(?i)(?:--user-data-dir(?:=|\s*["']?,?\s*["'])[^"\s,\]]+|["']user_?data_?dir["']\s*:\s*["'][^"']+["']|--storage-state(?:=|\s*["']?,?\s*["'])[^"\s,\]]+|(?:Chrome|Chromium|Edge|BraveSoftware)/User Data|Library/Application Support/Google/Chrome)`)
 
-	// TRICUT-BROWSER-002: Unsandboxed browser, disabled web security, dangerous DevTools/RCE caps, archived Puppeteer MCP, or exposed 0.0.0.0 CDP
-	reBrowserUnsafe = regexp.MustCompile(`(?i)(?:--disable-web-security|--allow-file-access-from-files|--caps=devtools|browser_run_code_unsafe|@modelcontextprotocol/server-puppeteer|--remote-debugging-address=0\.0\.0\.0|--no-sandbox)`)
+	// TRICUT-BROWSER-002: Unsandboxed browser, disabled web security, dangerous DevTools/RCE caps, archived Puppeteer MCP, or exposed 0.0.0.0 / wildcard-origin CDP
+	reBrowserUnsafe = regexp.MustCompile(`(?i)(?:--disable-web-security|--allow-file-access-from-files|--caps=devtools|browser_run_code_unsafe|@modelcontextprotocol/server-puppeteer|--remote-debugging-address=0\.0\.0\.0|--remote-allow-origins=\*|--enable-unsafe-extension-debugging|--no-sandbox)`)
 )
 
 // Analyze inspects MCP server configs, agent code, containers, and workflows deploying
@@ -45,18 +56,38 @@ func Analyze(asset model.Asset) []model.Finding {
 		return nil
 	}
 
+	active := sourcemask.MaskComments(content, filepath.Ext(asset.Path))
+	if !reBrowserAgentCtx.MatchString(active) {
+		return nil
+	}
+
 	var out []model.Finding
 
-	// Skip --user-data-dir if explicitly isolated into a throwaway ephemeral temp dir (e.g. /tmp/, mkdtempSync/os.tmpdir/tempfile.mkdtemp).
-	if loc := reProfileTheft.FindStringIndex(content); loc != nil {
-		ev := strings.TrimSpace(content[loc[0]:loc[1]])
+	// Skip --user-data-dir if explicitly isolated into a throwaway ephemeral temp dir (e.g. /tmp/, mkdtempSync/os.tmpdir/tempfile.mkdtemp)
+	// or inspected solely for process cleanup (psutil/cmdline matching). Iterate all matches so an earlier cleanup check never masks a real persistent profile mount.
+	for _, loc := range reProfileTheft.FindAllStringIndex(active, -1) {
+		ev := strings.TrimSpace(active[loc[0]:loc[1]])
 		lowEv := strings.ToLower(ev)
-		lowContent := strings.ToLower(content)
-		isEphemeralTempVar := (strings.Contains(lowEv, "tmp") || strings.Contains(lowEv, "temp")) &&
-			(strings.Contains(lowContent, "mkdtempsync") || strings.Contains(lowContent, "mkdtemp(") ||
-				strings.Contains(lowContent, "os.tmpdir(") || strings.Contains(lowContent, "temporarydirectory") ||
-				strings.Contains(lowContent, "os.mkdirtemp"))
-		if !strings.Contains(lowEv, "/tmp/") && !strings.Contains(lowEv, "ephemeral") && !isEphemeralTempVar {
+		lineStart := strings.LastIndexByte(active[:loc[0]], '\n') + 1
+		lineEnd := strings.IndexByte(active[loc[1]:], '\n')
+		if lineEnd < 0 {
+			lineEnd = len(active)
+		} else {
+			lineEnd += loc[1]
+		}
+		curLine := active[lineStart:lineEnd]
+		ephemStart := loc[0] - 900
+		if ephemStart < 0 {
+			ephemStart = 0
+		}
+		ephemEnd := loc[1] + 400
+		if ephemEnd > len(active) {
+			ephemEnd = len(active)
+		}
+		isPersistentOSProfile := strings.Contains(lowEv, "user data") || strings.Contains(lowEv, "application support/google/chrome") || strings.Contains(lowEv, ".config/google-chrome")
+		isDynamicTempDir := !isPersistentOSProfile && (strings.Contains(lowEv, "{") || strings.Contains(lowEv, "$") || strings.Contains(lowEv, "tmp") || strings.Contains(lowEv, "temp")) && reEphemeralDirInit.MatchString(active[ephemStart:ephemEnd])
+		isCleanupMatch := !isPersistentOSProfile && reUserDataDirCleanup.MatchString(curLine)
+		if !strings.Contains(lowEv, "/tmp/") && !strings.Contains(lowEv, "ephemeral") && !isDynamicTempDir && !isCleanupMatch {
 			line := strings.Count(content[:loc[0]], "\n") + 1
 			out = append(out, model.Finding{
 				ID:            fmt.Sprintf("TRICUT-BROWSER-001:%s:%d", asset.ID, line),
@@ -79,18 +110,41 @@ func Analyze(asset model.Asset) []model.Finding {
 				AutoFixID:     "browser-enforce-isolated",
 				FixCost:       1,
 			})
+			break
 		}
 	}
 
-	if loc := reBrowserUnsafe.FindStringIndex(content); loc != nil {
-		ev := strings.TrimSpace(content[loc[0]:loc[1]])
-		// Only exempt `--no-sandbox` in local doc/QA scripts targeting localhost; never suppress DevTools/SOP bypasses.
-		if strings.EqualFold(ev, "--no-sandbox") && isLocalDocQAScript(asset.Path, content) {
-			return out
+	for _, loc := range reBrowserUnsafe.FindAllStringIndex(active, -1) {
+		ev := strings.TrimSpace(active[loc[0]:loc[1]])
+		lineStart := strings.LastIndexByte(active[:loc[0]], '\n') + 1
+		lineEnd := strings.IndexByte(active[loc[1]:], '\n')
+		if lineEnd < 0 {
+			lineEnd = len(active)
+		} else {
+			lineEnd += loc[1]
 		}
-		// Only flag `--no-sandbox` when paired with browser automation context (not generic unrelated text).
-		if strings.EqualFold(ev, "--no-sandbox") && !strings.Contains(strings.ToLower(content), "playwright") && !strings.Contains(strings.ToLower(content), "puppeteer") && !strings.Contains(strings.ToLower(content), "browser") && !strings.Contains(strings.ToLower(content), "chrome") {
-			return out
+		curLine := active[lineStart:lineEnd]
+		if reBrowserFlagInspection.MatchString(curLine) {
+			continue
+		}
+		if strings.EqualFold(ev, "--no-sandbox") {
+			if isLocalDocQAScript(asset.Path, active) {
+				continue
+			}
+			lowActive := strings.ToLower(active)
+			if !strings.Contains(lowActive, "playwright") && !strings.Contains(lowActive, "puppeteer") && !strings.Contains(lowActive, "browser") && !strings.Contains(lowActive, "chrome") {
+				continue
+			}
+			if reNoSandboxHelpOrCI.MatchString(curLine) {
+				continue
+			}
+			winStart := loc[0] - 320
+			if winStart < 0 {
+				winStart = 0
+			}
+			if reNoSandboxCIGuard.MatchString(active[winStart:loc[0]]) {
+				continue
+			}
 		}
 		line := strings.Count(content[:loc[0]], "\n") + 1
 		out = append(out, model.Finding{
@@ -114,6 +168,7 @@ func Analyze(asset model.Asset) []model.Finding {
 			AutoFixID:     "browser-enforce-isolated",
 			FixCost:       1,
 		})
+		break
 	}
 
 	return out

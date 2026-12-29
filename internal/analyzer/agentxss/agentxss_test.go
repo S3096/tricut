@@ -221,3 +221,73 @@ func TestAnalyze_VSCodeStaticExemptionAndOpenShadowDOMHITL(t *testing.T) {
 		t.Fatalf("expected 0 findings on closed Shadow DOM with isTrusted check, got %+v", got)
 	}
 }
+
+func TestOneHopSanitizerWrapperScoping(t *testing.T) {
+	// Safe 1-hop wrapper: renderMarkdown sanitizes via DOMPurify inside its own function body -> 0 FP.
+	safeHelper := model.Asset{
+		ID:       "ts-md-safe",
+		Kind:     model.AssetWorkflow,
+		Adapter:  "agentcode",
+		Path:     "/repoA/web/markdown.ts",
+		Metadata: map[string]any{"repo_root": "/repoA"},
+		Content: `import DOMPurify from "dompurify";
+export function renderMarkdown(md: string): string {
+  return DOMPurify.sanitize(marked.parse(md));
+}`,
+	}
+	safeView := model.Asset{
+		ID:       "ts-view-safe",
+		Kind:     model.AssetWorkflow,
+		Adapter:  "agentcode",
+		Path:     "/repoA/web/ChatView.tsx",
+		Metadata: map[string]any{"repo_root": "/repoA"},
+		Content: `import { renderMarkdown } from "./markdown";
+export function ChatView({ chatMessage }: { chatMessage: string }) {
+  return <div dangerouslySetInnerHTML={{ __html: renderMarkdown(chatMessage) }} />;
+}`,
+	}
+	if got := AnalyzeAssets([]model.Asset{safeHelper, safeView}); len(got) != 0 {
+		t.Fatalf("expected 0 findings when renderMarkdown calls DOMPurify in same repo, got: %+v", got)
+	}
+
+	// Unsafe renderMarkdown followed immediately by a DIFFERENT function calling DOMPurify MUST still fire!
+	unsafeHelper := model.Asset{
+		ID:       "ts-md-unsafe",
+		Kind:     model.AssetWorkflow,
+		Adapter:  "agentcode",
+		Path:     "/repoB/web/markdown.ts",
+		Metadata: map[string]any{"repo_root": "/repoB"},
+		Content: `import DOMPurify from "dompurify";
+export function renderMarkdown(md: string): string {
+  return marked.parse(md);
+}
+export function otherClean(s: string): string {
+  return DOMPurify.sanitize(s);
+}`,
+	}
+	unsafeView := model.Asset{
+		ID:       "ts-view-unsafe",
+		Kind:     model.AssetWorkflow,
+		Adapter:  "agentcode",
+		Path:     "/repoB/web/ChatView.tsx",
+		Metadata: map[string]any{"repo_root": "/repoB"},
+		Content: `import { renderMarkdown } from "./markdown";
+export function ChatView({ chatMessage }: { chatMessage: string }) {
+  return <div dangerouslySetInnerHTML={{ __html: renderMarkdown(chatMessage) }} />;
+}`,
+	}
+	// Even when repoA (safe) and repoB (unsafe) are scanned in the same batch, repoB MUST fire TRICUT-XSS-001!
+	got := AnalyzeAssets([]model.Asset{safeHelper, safeView, unsafeHelper, unsafeView})
+	hitRepoB := false
+	for _, f := range got {
+		if f.RuleID == "TRICUT-XSS-001" && f.AssetID == "ts-view-unsafe" {
+			hitRepoB = true
+		}
+		if f.AssetID == "ts-view-safe" {
+			t.Fatalf("unexpected FP on repoA safe view: %+v", f)
+		}
+	}
+	if !hitRepoB {
+		t.Fatalf("expected TRICUT-XSS-001 on repoB unsanitized renderMarkdown, got: %+v", got)
+	}
+}

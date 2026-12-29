@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 )
 
 var (
@@ -46,8 +46,6 @@ var (
 	reBiDiCDPRawMethodSink   = regexp.MustCompile(`(?i)(?:"method"\s*:\s*(?:method|cmd_method|params\.method|req\.method|bidi_method|cdp_method)\b|\bmethod\s*:\s*(?:method|params\.method|req\.method)\b|\{\s*(?:id\s*,\s*)?method\s*(?:,|\s*\})|\.(?:send_command|sendCommand|send_bidi|send_cdp|send)\s*\(\s*(?:[^,\n]{1,24},\s*)?(?:&?method|cmd\.method|params\.method|req\.method)\b)`)
 	reBiDiCDPConstAllowlist  = regexp.MustCompile(`(?i)(?:ALLOWED_BIDI_METHODS|ALLOWED_CDP_METHODS|ALLOWED_METHODS|SAFE_CDP_METHODS|SAFE_BIDI_METHODS|BLOCKED_BIDI_METHODS|BLOCKED_CDP_METHODS|FORBIDDEN_CDP_METHODS|is_allowed_(?:bidi|cdp)_method|validate_(?:bidi|cdp)_method|allow_(?:bidi|cdp)_method)`)
 	reBiDiCDPBodySwitchGuard = regexp.MustCompile(`(?i)(?:\bmatch\s+(?:method|req\.method|params\.method)(?:\.as_str\(\))?\s*\{|\bswitch\s*\(?\s*(?:method|req\.method|params\.method)\s*\)?\s*\{)`)
-
-	reCfgTestAttr = regexp.MustCompile(`#\[\s*cfg\s*\(\s*(?:test|all\s*\([^)]*\btest\b[^)]*\))\s*\)\s*\]`)
 )
 
 // Analyze runs local bridge, PowerShell Unicode quoting, and browser protocol checks on one asset.
@@ -130,9 +128,21 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 		ext := strings.ToLower(filepath.Ext(a.Path))
 		m := maskedByIdx[i]
 
-		out = append(out, checkWeakLocalWSAuth(a, m, ext, repoHasWSAuthEnforced, repoHasHostLaunch, repoHasBrowserBridge, repoHasDefaultEnforce)...)
-		out = append(out, checkPowerShellUnicodeQuote(a, m)...)
+		w1 := checkWeakLocalWSAuth(a, m, ext, repoHasWSAuthEnforced, repoHasHostLaunch, repoHasBrowserBridge, repoHasDefaultEnforce)
+		if len(w1) == 0 {
+			w1 = checkLoopbackAdminAndNamedPipe(a, m, repoHasWSAuthEnforced)
+		}
+		out = append(out, w1...)
+
+		ps := checkPowerShellUnicodeQuote(a, m)
+		if len(ps) == 0 {
+			ps = checkPowerShellQuoteStateDesync(a, m)
+		}
+		out = append(out, ps...)
+
 		out = append(out, checkBrowserBridgeProtocols(a, m, ext)...)
+		out = append(out, checkTmuxSendKeysInjection(a, m)...)
+		out = append(out, checkBrowserSubframeDNRAndFileInitiator(a, m, ext)...)
 	}
 	return out
 }
@@ -455,367 +465,10 @@ func checkBrowserBridgeProtocols(a model.Asset, masked, ext string) []model.Find
 // maskCommentsAndTests strips language comments (and Rust `#[cfg(test)]` modules) while preserving
 // byte offsets and newlines so line numbers remain 100% exact.
 func maskCommentsAndTests(s, ext string) string {
-	switch ext {
-	case ".py":
-		return maskPyComments(s)
-	case ".rs":
-		return maskRustCommentsAndTests(s)
-	case ".go":
-		return maskCStyleComments(s, true)
-	default:
-		return maskCStyleComments(s, false)
+	if strings.EqualFold(ext, ".rs") {
+		return sourcemask.MaskComments(sourcemask.MaskRustTestBlocks(s), ".rs")
 	}
-}
-
-func maskRustCommentsAndTests(s string) string {
-	b := []byte(s)
-	n := len(b)
-	for i := 0; i < n; {
-		c := b[i]
-		// Raw string literal: r"..." / r#"..."# / br#"..."# / cr#"..."#
-		if next, ok := skipRustRawString(b, i); ok {
-			i = next
-			continue
-		}
-		// Standard double-quoted string literal
-		if c == '"' {
-			i++
-			for i < n {
-				if b[i] == '\\' && i+1 < n {
-					i += 2
-					continue
-				}
-				if b[i] == '"' {
-					i++
-					break
-				}
-				i++
-			}
-			continue
-		}
-		// Rust char literal vs lifetime ('a / 'static): strictly validate single UTF-8 rune
-		if c == '\'' {
-			if next, ok := skipRustCharLiteral(b, i); ok {
-				i = next
-				continue
-			}
-			i++
-			continue
-		}
-		// Line comment //
-		if c == '/' && i+1 < n && b[i+1] == '/' {
-			for i < n && b[i] != '\n' {
-				b[i] = ' '
-				i++
-			}
-			continue
-		}
-		// Rust nested block comment /* ... */
-		if c == '/' && i+1 < n && b[i+1] == '*' {
-			b[i], b[i+1] = ' ', ' '
-			i += 2
-			depth := 1
-			for i < n && depth > 0 {
-				if b[i] == '/' && i+1 < n && b[i+1] == '*' {
-					b[i], b[i+1] = ' ', ' '
-					i += 2
-					depth++
-					continue
-				}
-				if b[i] == '*' && i+1 < n && b[i+1] == '/' {
-					b[i], b[i+1] = ' ', ' '
-					i += 2
-					depth--
-					continue
-				}
-				if b[i] != '\n' {
-					b[i] = ' '
-				}
-				i++
-			}
-			continue
-		}
-		i++
-	}
-
-	// Mask out `#[cfg(test)]` inline test modules (`mod tests { ... }`) without ever crossing `;`
-	// (so `#[cfg(test)] mod tests;` or `#[cfg(test)] use foo;` never erases the next production function).
-	masked := string(b)
-	for _, loc := range reCfgTestAttr.FindAllStringIndex(masked, -1) {
-		scanLimit := minInt(len(masked), loc[1]+512)
-		openIdx := -1
-		for k := loc[1]; k < scanLimit; k++ {
-			if masked[k] == ';' {
-				break
-			}
-			if masked[k] == '{' {
-				openIdx = k
-				break
-			}
-		}
-		if openIdx < 0 {
-			continue
-		}
-		endIdx := findMatchingBrace(masked, openIdx, len(masked)-openIdx, ".rs")
-		if endIdx <= openIdx {
-			continue
-		}
-		for k := loc[0]; k < endIdx; k++ {
-			if b[k] != '\n' {
-				b[k] = ' '
-			}
-		}
-	}
-	return string(b)
-}
-
-func skipRustRawString(b []byte, i int) (int, bool) {
-	n := len(b)
-	if i >= n {
-		return i, false
-	}
-	c := b[i]
-	if i > 0 && isIdentChar(b[i-1]) {
-		return i, false
-	}
-	j := i
-	if c == 'r' {
-		j = i + 1
-	} else if (c == 'b' || c == 'c') && i+1 < n && b[i+1] == 'r' {
-		j = i + 2
-	} else {
-		return i, false
-	}
-	hashes := 0
-	for j < n && b[j] == '#' {
-		hashes++
-		j++
-	}
-	if j >= n || b[j] != '"' {
-		return i, false
-	}
-	j++
-	for j < n {
-		if b[j] == '"' {
-			k := j + 1
-			matched := 0
-			for matched < hashes && k < n && b[k] == '#' {
-				matched++
-				k++
-			}
-			if matched == hashes {
-				return k, true
-			}
-		}
-		j++
-	}
-	return n, true
-}
-
-func skipRustCharLiteral(b []byte, start int) (int, bool) {
-	n := len(b)
-	if start+2 >= n || b[start] != '\'' {
-		return start, false
-	}
-	if b[start+1] == '\\' {
-		limit := minInt(n, start+14)
-		for i := start + 2; i < limit; i++ {
-			if b[i] == '\n' {
-				return start, false
-			}
-			if b[i] == '\'' {
-				return i + 1, true
-			}
-		}
-		return start, false
-	}
-	r, sz := utf8.DecodeRune(b[start+1:])
-	if sz <= 0 || r == utf8.RuneError || r == '\n' || r == '\'' {
-		return start, false
-	}
-	if start+1+sz < n && b[start+1+sz] == '\'' {
-		return start + 1 + sz + 1, true
-	}
-	return start, false
-}
-
-func isIdentChar(c byte) bool {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'
-}
-
-func maskPyComments(s string) string {
-	b := []byte(s)
-	n := len(b)
-	for i := 0; i < n; {
-		if i+2 < n && ((b[i] == '"' && b[i+1] == '"' && b[i+2] == '"') || (b[i] == '\'' && b[i+1] == '\'' && b[i+2] == '\'')) {
-			q := b[i]
-			// Preserve RHS / argument triple-quoted strings (e.g. `script = f"""..."""`), only blank standalone docstrings.
-			isExpr := isPyTripleStringExpr(b, i)
-			i += 3
-			for i < n {
-				if b[i] == '\\' && i+1 < n {
-					if !isExpr {
-						if b[i] != '\n' {
-							b[i] = ' '
-						}
-						if b[i+1] != '\n' {
-							b[i+1] = ' '
-						}
-					}
-					i += 2
-					continue
-				}
-				if i+2 < n && b[i] == q && b[i+1] == q && b[i+2] == q {
-					i += 3
-					break
-				}
-				if !isExpr && b[i] != '\n' {
-					b[i] = ' '
-				}
-				i++
-			}
-			continue
-		}
-		if b[i] == '"' || b[i] == '\'' {
-			q := b[i]
-			i++
-			for i < n && b[i] != '\n' {
-				if b[i] == '\\' && i+1 < n {
-					i += 2
-					continue
-				}
-				if b[i] == q {
-					i++
-					break
-				}
-				i++
-			}
-			continue
-		}
-		if b[i] == '#' {
-			for i < n && b[i] != '\n' {
-				b[i] = ' '
-				i++
-			}
-			continue
-		}
-		i++
-	}
-	return string(b)
-}
-
-func isPyTripleStringExpr(b []byte, quoteIdx int) bool {
-	j := quoteIdx - 1
-	// Skip Python string prefix letters (f, r, b, u)
-	for j >= 0 && (b[j] == 'f' || b[j] == 'F' || b[j] == 'r' || b[j] == 'R' || b[j] == 'b' || b[j] == 'B' || b[j] == 'u' || b[j] == 'U') {
-		j--
-	}
-	for j >= 0 && (b[j] == ' ' || b[j] == '\t') {
-		j--
-	}
-	if j < 0 || b[j] == '\n' {
-		return false
-	}
-	switch b[j] {
-	case '=', '(', '[', ',', '+', ':':
-		return true
-	}
-	if j >= 5 && string(b[j-5:j+1]) == "return" {
-		return true
-	}
-	return false
-}
-
-func maskCStyleComments(s string, isGo bool) string {
-	b := []byte(s)
-	n := len(b)
-	var quote byte
-	var prevNonSpace byte
-	for i := 0; i < n; i++ {
-		c := b[i]
-		if c == '\n' {
-			if quote != '`' {
-				quote = 0
-			}
-			continue
-		}
-		if quote != 0 {
-			// In Go, backtick raw strings have NO escapes; in JS/TS template literals, \` IS escaped.
-			if c == '\\' && !(isGo && quote == '`') && i+1 < n {
-				i++
-				continue
-			}
-			if c == quote {
-				quote = 0
-				prevNonSpace = c
-			}
-			continue
-		}
-		if c == '"' || c == '\'' || c == '`' {
-			quote = c
-			continue
-		}
-		// JS/TS regex literal `/pattern/flags` (avoid treating `/'/g` as opening a single-quoted string)
-		if !isGo && c == '/' && i+1 < n && b[i+1] != '/' && b[i+1] != '*' && canStartJSRegex(prevNonSpace) {
-			i++
-			inClass := false
-			for i < n && b[i] != '\n' {
-				if b[i] == '\\' && i+1 < n {
-					i += 2
-					continue
-				}
-				if b[i] == '[' {
-					inClass = true
-				} else if b[i] == ']' {
-					inClass = false
-				} else if b[i] == '/' && !inClass {
-					prevNonSpace = '/'
-					break
-				}
-				i++
-			}
-			continue
-		}
-		if c == '/' && i+1 < n && b[i+1] == '/' {
-			if i > 0 && b[i-1] == ':' {
-				continue
-			}
-			for i < n && b[i] != '\n' {
-				b[i] = ' '
-				i++
-			}
-			continue
-		}
-		if c == '/' && i+1 < n && b[i+1] == '*' {
-			b[i], b[i+1] = ' ', ' '
-			i += 2
-			for i < n {
-				if b[i] == '*' && i+1 < n && b[i+1] == '/' {
-					b[i], b[i+1] = ' ', ' '
-					i++
-					break
-				}
-				if b[i] != '\n' {
-					b[i] = ' '
-				}
-				i++
-			}
-			continue
-		}
-		if c != ' ' && c != '\t' && c != '\r' {
-			prevNonSpace = c
-		}
-	}
-	return string(b)
-}
-
-func canStartJSRegex(prev byte) bool {
-	switch prev {
-	case 0, '=', '(', ',', '[', ':', '!', '&', '|', '?', ';', '{', '\n':
-		return true
-	default:
-		return false
-	}
+	return sourcemask.MaskComments(s, ext)
 }
 
 func findFuncBodyBrace(s string, openParenIdx int, ext string) int {
@@ -880,52 +533,7 @@ func findFuncBodyBrace(s string, openParenIdx int, ext string) int {
 }
 
 func findMatchingBrace(s string, openIdx, maxLen int, ext string) int {
-	if openIdx < 0 || openIdx >= len(s) || s[openIdx] != '{' {
-		return -1
-	}
-	limit := minInt(len(s), openIdx+maxLen)
-	b := []byte(s)
-	depth := 0
-	for i := openIdx; i < limit; i++ {
-		c := b[i]
-		if ext == ".rs" {
-			if next, ok := skipRustRawString(b, i); ok {
-				i = next - 1
-				continue
-			}
-			if c == '\'' {
-				if next, ok := skipRustCharLiteral(b, i); ok {
-					i = next - 1
-					continue
-				}
-				continue
-			}
-		}
-		if c == '"' || (ext != ".rs" && (c == '\'' || c == '`')) {
-			q := c
-			i++
-			for i < limit {
-				if b[i] == '\\' && !(ext == ".go" && q == '`') && i+1 < limit {
-					i += 2
-					continue
-				}
-				if b[i] == q {
-					break
-				}
-				i++
-			}
-			continue
-		}
-		if c == '{' {
-			depth++
-		} else if c == '}' {
-			depth--
-			if depth == 0 {
-				return i + 1
-			}
-		}
-	}
-	return -1
+	return sourcemask.FindMatchingBrace(s, openIdx, maxLen, ext)
 }
 
 func extractContainerOrLine(s string, start, maxLen int) string {

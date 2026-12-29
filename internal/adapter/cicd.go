@@ -129,8 +129,9 @@ func (a CICDAdapter) Discover(ctx Context) ([]model.Asset, error) {
 			}
 			lowerRel := strings.ToLower(rel)
 
-			// 1. GitHub Actions AI workflows
-			if (strings.HasPrefix(lowerRel, ".github/workflows/") || strings.Contains(lowerRel, "/.github/workflows/")) &&
+			// 1. GitHub Actions AI workflows (GitHub Actions only executes direct children of .github/workflows/,
+			// ignoring subdirectories such as .github/workflows/disabled/ or .github/workflows/archive/).
+			if isDirectWorkflowRel(lowerRel) &&
 				(strings.HasSuffix(lowerRel, ".yml") || strings.HasSuffix(lowerRel, ".yaml")) {
 				content, hash, ok := ReadTextFile(path)
 				if !ok {
@@ -197,3 +198,17 @@ func (a CICDAdapter) Discover(ctx Context) ([]model.Asset, error) {
 	}
 	return assets, nil
 }
+
+func isDirectWorkflowRel(lowerRel string) bool {
+	norm := strings.ReplaceAll(lowerRel, `\`, "/")
+	var rest string
+	if strings.HasPrefix(norm, ".github/workflows/") {
+		rest = strings.TrimPrefix(norm, ".github/workflows/")
+	} else if idx := strings.Index(norm, "/.github/workflows/"); idx >= 0 {
+		rest = norm[idx+len("/.github/workflows/"):]
+	} else {
+		return false
+	}
+	return rest != "" && !strings.Contains(rest, "/")
+}
+

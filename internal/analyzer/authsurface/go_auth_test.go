@@ -223,4 +223,29 @@ func hOpen(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }
 	if got := AnalyzeAssets([]model.Asset{vulnChi}); len(got) == 0 {
 		t.Fatalf("expected TRICUT-AUTH-002 on outer Chi router despite shadowed inner r.Use(authMiddleware)")
 	}
+
+	// Echo named handler with trailing auth middleware + NoAuth/OptionalAuth must NOT count as auth!
+	echoAsset := model.Asset{
+		ID:      "agentcode:echo_routes.go",
+		Kind:    model.AssetWorkflow,
+		Adapter: "agentcode",
+		Path:    "/repo/server/echo_routes.go",
+		Content: `package server
+import "github.com/labstack/echo/v4"
+type H struct{}
+func (h *H) Create(c echo.Context) error { return nil }
+func (h *H) Delete(c echo.Context) error { return nil }
+func (h *H) Update(c echo.Context) error { return nil }
+func MountEcho(e *echo.Echo, h *H, requireAuth, OptionalAuth echo.MiddlewareFunc) {
+	e.POST("/api/a", h.Create, requireAuth)
+	e.DELETE("/api/b", h.Delete, requireAuth)
+	e.POST("/api/c", h.Update, OptionalAuth)
+}
+`,
+		Metadata: map[string]any{"repo_root": "/repo"},
+	}
+	gotEcho := AnalyzeAssets([]model.Asset{echoAsset})
+	if len(gotEcho) != 1 || gotEcho[0].RuleID != "TRICUT-AUTH-002" {
+		t.Fatalf("expected TRICUT-AUTH-002 on Echo route guarded only by OptionalAuth, got: %+v", gotEcho)
+	}
 }
