@@ -357,7 +357,7 @@ tricut run --sandbox auto --policy approve -- npx -y @modelcontextprotocol/serve
 ```
 
 > [!NOTE]
-> **Built-in Read-Only MCP Server ([Glama TDQS A · 4.6/5.0](https://glama.ai/mcp/servers/S3096/tricut) · [Serverdex](https://serverdex.io/server/io-github-s3096-tricut)):** Run `npx -y tricut mcp-server` to expose 4 MCP `2025-06-18` audit tools with `outputSchema` & `annotations` (`tricut_scan`, `tricut_explain_mincut`, `tricut_verify_lockfile`, `tricut_preview_fix`), or test it online via [MCP Inspector](https://glama.ai/mcp/inspector).
+> **Built-in Read-Only MCP Server ([Glama TDQS A](https://glama.ai/mcp/servers/S3096/tricut) · [Serverdex](https://serverdex.io/server/io-github-s3096-tricut)):** Run `npx -y tricut mcp-server` to expose 5 MCP `2025-06-18` audit tools with `outputSchema` & `annotations` (`tricut_scan`, `tricut_explain_rule`, `tricut_explain_mincut`, `tricut_preview_fix`, `tricut_verify_lockfile`), or test it online via [MCP Inspector](https://glama.ai/mcp/inspector).
 
 <details>
 <summary><strong>More Workflows: Pre-Install Vetting, Canaries, Zero-Secret Broker &amp; Policy Learning</strong></summary>

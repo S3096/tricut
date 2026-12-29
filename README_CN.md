@@ -357,7 +357,7 @@ tricut run --sandbox auto --policy approve -- npx -y @modelcontextprotocol/serve
 ```
 
 > [!NOTE]
-> **内置只读 MCP Server（[Glama TDQS A · 4.6/5.0](https://glama.ai/mcp/servers/S3096/tricut) · [Serverdex](https://serverdex.io/server/io-github-s3096-tricut)）：** 运行 `npx -y tricut mcp-server` 即可暴露 4 个支持 MCP `2025-06-18`（含 `outputSchema` 与 `annotations`）的本地审计工具（`tricut_scan`、`tricut_explain_mincut`、`tricut_verify_lockfile`、`tricut_preview_fix`），也可直接通过 [MCP Inspector](https://glama.ai/mcp/inspector) 在线试测。
+> **内置只读 MCP Server（[Glama TDQS A](https://glama.ai/mcp/servers/S3096/tricut) · [Serverdex](https://serverdex.io/server/io-github-s3096-tricut)）：** 运行 `npx -y tricut mcp-server` 即可暴露 5 个支持 MCP `2025-06-18`（含 `outputSchema` 与 `annotations`）的本地审计工具（`tricut_scan`、`tricut_explain_rule`、`tricut_explain_mincut`、`tricut_preview_fix`、`tricut_verify_lockfile`），也可直接通过 [MCP Inspector](https://glama.ai/mcp/inspector) 在线试测。
 
 <details>
 <summary><strong>更多实战配方：安装前准入、蜜罐诱饵、零密钥代理与策略自动学习</strong></summary>

@@ -15,7 +15,6 @@ import (
 	"github.com/S3096/tricut/internal/analyzer/llmjudge"
 	"github.com/S3096/tricut/internal/analyzer/mcpschema"
 	"github.com/S3096/tricut/internal/analyzer/supplychain"
-	"github.com/S3096/tricut/internal/compliance"
 	"github.com/S3096/tricut/internal/config"
 	"github.com/S3096/tricut/internal/diff"
 	"github.com/S3096/tricut/internal/history"
@@ -756,97 +755,50 @@ func newExplainCmd() *cobra.Command {
 		Short: "Offline bilingual encyclopedia explaining any Tricut rule ID, CVE, OWASP ASI & MITRE ATLAS mapping",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			query := strings.ToUpper(strings.TrimSpace(args[0]))
 			lang := activeLang()
-			eng, err := scanner.LoadRuleEngine("")
+			exp, found, err := scanner.ExplainRule(args[0], lang)
 			if err != nil {
 				return err
 			}
-			for _, r := range eng.Rules() {
-				if strings.ToUpper(r.ID) == query || strings.HasPrefix(strings.ToUpper(r.ID), query) {
-					atlas := compliance.MITREATLASTags(r.Info.OWASPASI)
-					if asJSON {
-						b, _ := json.MarshalIndent(map[string]any{
-							"id": r.ID, "name": r.Info.Name, "name_zh": r.Info.NameZH,
-							"severity": r.Info.Severity, "cvss": r.Info.CVSS,
-							"cve": r.Info.CVE, "owasp_asi": r.Info.OWASPASI, "mitre_atlas": atlas,
-							"cwe": r.Info.CWE, "description": r.Info.Description, "description_zh": r.Info.DescriptionZH,
-							"autofix_id": r.Remediation.AutoFixID, "remediation": r.Remediation.Summary, "remediation_zh": r.Remediation.SummaryZH,
-						}, "", "  ")
-						fmt.Fprintln(cmd.OutOrStdout(), string(b))
-						return nil
-					}
-					fmt.Fprintf(cmd.OutOrStdout(), "%s [%s | CVSS %.1f]\n  Title      : %s\n  OWASP ASI  : %s\n  MITRE ATLAS: %s\n  CWE        : %s\n  AutoFix ID : %s\n  Summary    : %s\n  Remediation: %s\n",
-						r.ID, strings.ToUpper(r.Info.Severity), r.Info.CVSS,
-						i18n.Pick(lang, r.Info.Name, r.Info.NameZH),
-						strings.Join(r.Info.OWASPASI, ", "),
-						strings.Join(atlas, ", "),
-						strings.Join(r.Info.CWE, ", "),
-						r.Remediation.AutoFixID,
-						strings.TrimSpace(i18n.Pick(lang, r.Info.Description, r.Info.DescriptionZH)),
-						strings.TrimSpace(i18n.Pick(lang, r.Remediation.Summary, r.Remediation.SummaryZH)),
-					)
-					return nil
-				}
+			if !found {
+				return fmt.Errorf("rule %q not found in embedded catalog (run `tricut rules list` to browse all rules)", args[0])
 			}
-			// Fallback built-in deep analyzer & runtime rule catalog
-			builtinExplain := map[string]struct {
-				title, desc, rem string
-				asi              []string
-			}{
-				"TRICUT-TRANS-001":   {"MCP Streamable HTTP Wildcard CORS+Credentials / Disabled DNS Rebinding (CVE-2026-48989)", "Permissive CORS or disabled Origin protection enables cross-origin browser hijacking of local MCP servers.", "Enable DNS rebinding protection and restrict CORS allow_origins to explicit trusted origins.", []string{"ASI07", "ASI02"}},
-				"TRICUT-TRANS-004":   {"MCP HTTP Gateway Wildcard CORS Without Origin/Host Protection", "Exposing MCP tool-execution HTTP routes with wildcard CORS and no Origin/Host validation lets arbitrary browser tabs invoke local MCP tools and read responses.", "Restrict CORS allow_origins to explicit trusted origins and enforce Origin/Host header checks plus auth middleware.", []string{"ASI07", "ASI02"}},
-				"TRICUT-TRANS-005":   {"OAuth 2.1 DCR Unvalidated redirect_uri Scheme (`javascript:` XSS)", "Accepting arbitrary URL schemes (e.g., pydantic.AnyUrl) in OAuth 2.1 Dynamic Client Registration or passing redirect_url directly to window.location.replace/assign enables same-origin XSS.", "Validate redirect_uris strictly against http/https schemes (AnyHttpUrl / new URL().protocol allowlist) on both backend DCR and frontend consent flows.", []string{"ASI03"}},
-				"TRICUT-ASYM-001":    {"Self-Derived SSRF Guard Sibling Bypass or Fail-Open Metadata Check", "A repository establishes an SSRF/cloud-metadata guard yet either fails open on parse/resolution errors or leaves a sibling HTTP fetch function unguarded with default redirects.", "Route all outbound HTTP calls through the SSRF-guarded helper with fail-closed parsing and per-hop IP/redirect validation.", []string{"ASI02"}},
-				"TRICUT-ASYM-002":    {"MCP Transport Security Guard Bypassed by Sibling REST Routes & Wildcard CORS", "Application applies Origin/DNS-rebinding protection to MCP endpoints while mounting sibling tool/API routes under global wildcard CORS without transport security.", "Attach the MCP transport security dependency to all sibling REST/tool routes and replace wildcard CORS with a loopback allowlist.", []string{"ASI02", "ASI07"}},
-				"TRICUT-ASYM-003":    {"Electron setWindowOpenHandler Unvalidated shell.openExternal() Protocol Bypass", "Passing unvalidated URLs from Electron setWindowOpenHandler directly to shell.openExternal() bypasses http:/https:/mailto: allowlists and enables file:// or OS URI scheme abuse.", "Validate parsed URL protocols strictly against http:, https:, and mailto: inside setWindowOpenHandler before calling shell.openExternal().", []string{"ASI01", "ASI05"}},
-				"TRICUT-ASYM-004":    {"MCP Tool Client-Controllable SSRF Guard Override or Unfiltered Browser Context Dict", "MCP tool exposes caller-controllable redirect override parameters bypassing active private-IP SSRF blocking, or merges an unfiltered user options dict into browser context constructors.", "Pin safe/manual redirect enforcement inside MCP tools and filter browser context options through a strict key allowlist.", []string{"ASI02", "ASI05"}},
-				"TRICUT-ASYM-005":    {"Scheme-Only Validation on Client Network MCP Config or Headless Browser SSRF Asymmetry", "Client-supplied network MCP URLs are validated only by scheme (omitting the repository's SSRF guard), or headless browser scrapers navigate without matching requests response-hook SSRF checks.", "Apply the repository's private-IP SSRF guard and connect-time DNS pinning to all client MCP URLs and headless browser routes.", []string{"ASI02"}},
-				"TRICUT-ASYM-006":    {"Incomplete MCP Stdio Launcher Allowlist (Unfiltered/Partial Env Denylist or Basename-Only Check)", "MCP stdio validator checks command names via basename extraction without rejecting path separators, forwards unfiltered env dicts, or uses an incomplete env denylist with unconstrained interpreter args/cwd.", "Reject path separators in command names, resolve allowlisted binaries from a fixed system PATH, constrain args/cwd, and enforce an explicit env key allowlist.", []string{"ASI02", "ASI04", "ASI05"}},
-				"TRICUT-ASYM-007":    {"Cross-Domain Symmetric Ciphertext Confusion Across Unauthenticated Gateway Routes", "Shared symmetric encrypt/decrypt helpers without AEAD associated data (AAD) or per-purpose key derivation allow ciphertext from an unauthenticated sealing route to authenticate against a sibling route.", "Bind domain-separation AAD (or HKDF purpose-derived subkeys), enforce standard auth middleware on all routes, and fail closed on schema mismatches.", []string{"ASI03"}},
-				"TRICUT-ASYM-008":    {"Agent Shell Permission-Parser Bypass (Windows cmd /c Quoting Differential or printf -v)", "Shell read-only classifier validates Windows cmd /c commands with a POSIX parser without rejecting single quotes, or allows printf without blocking -v variable mutation.", "Avoid cmd /c shell wrappers (or reject single quotes and cmd metacharacters globally) and explicitly block printf -v in read-only allowlists.", []string{"ASI02", "ASI05"}},
-				"TRICUT-ASYM-009":    {"Asymmetric Path-Traversal Validation Between Upload and Download File Managers", "File storage manager enforces canonical root containment on read/download paths while its sibling upload/save method joins caller path segments directly into a write sink.", "Validate both upload and download paths through one shared canonical root-containment check (normalize().startsWith / realpath / filepath.Rel).", []string{"ASI05"}},
-				"TRICUT-ASYM-010":    {"Unhardened Host-Side Git Execution on Agent-Writable Workspace", "Sibling helper hardens host-side git commands with core.hooksPath=/dev/null or GIT_CONFIG_NOSYSTEM=1, while another git invocation omits hook/fsmonitor/sshCommand hardening.", "Route all host-side git executions through one hardened wrapper setting core.hooksPath=/dev/null, core.fsmonitor=false, core.sshCommand=false, and GIT_CONFIG_NOSYSTEM=1.", []string{"ASI05"}},
-				"TRICUT-ASYM-011":    {"Unbounded Subprocess CLI Argument Slice Unpacking (Flag / Plugin Injection)", "Caller-supplied string slice is unpacked directly into subprocess argv after an option flag without rejecting - prefixes, enum allowlisting, or -- end-of-options separation.", "Validate every element against a strict allowlist (or reject leading '-') and separate positional operands with -- where supported.", []string{"ASI02", "ASI05"}},
-				"TRICUT-ASYM-012":    {"Go Asymmetric Egress / SSRF Dialer Guard Bypass (http.DefaultClient / Unguarded http.Client)", "A Go repository defines a custom SSRF / private-IP egress guard (net.Dialer.Control / DialContext / CheckRedirect), yet a sibling function calls http.DefaultClient, http.Get/Post, or an unguarded &http.Client{} with a dynamic URL.", "Route all outbound Go HTTP calls through the repository's SSRF-hardened client with connect-time IP pinning and fail-closed CheckRedirect validation.", []string{"ASI02"}},
-				"TRICUT-AUTH-001":    {"Cross-Route Auth Consistency Bypass or Proxy-Wasm Fail-Open Filter", "FastAPI route trusts raw X-User-ID bypassing Depends(auth), Spring MVC auth interceptor leaves sibling @RestController prefixes unprotected without SecurityFilterChain, or Go Proxy-Wasm filter fails open to ActionContinue on panic.", "Apply deny-by-default global authentication (Depends / SecurityFilterChain /**) and use fail-closed named returns with explicit url.Parse error checks in Proxy-Wasm filters.", []string{"ASI03", "ASI07"}},
-				"TRICUT-AUTH-002":    {"Go Web Framework Cross-Route Auth Middleware or Inline Authz Helper Asymmetry", "Sibling routes on a Go Gin/Hertz/Echo/Fiber/net/http router (or sibling handlers in the same Go package) enforce authentication/authorization middleware or helpers, while an exposed mutating/API endpoint omits them.", "Protect all authenticated routes via group-level .Use(authMiddleware) or call the repository's authorization helper consistently at the entry of every handler.", []string{"ASI03"}},
-				"TRICUT-BRIDGE-001":  {"Local Agent/Browser Bridge Weak or Permissive WebSocket Authentication", "A local Rust/TS/Go WebSocket bridge daemon defaults to Warn/None/permissive auth mode or spawns host processes from an unauthenticated WebSocket listener, enabling CSWSH and local privilege escalation.", "Enforce fail-closed bearer/session token verification by default, validate Origin strictly during WebSocket upgrades, and block unauthenticated host binary launches.", []string{"ASI03", "ASI07"}},
-				"TRICUT-BRIDGE-002":  {"Windows PowerShell Unicode Smart-Quote Escaping Differential (U+2018-U+201B Injection)", "Host daemon builds a PowerShell -Command string while escaping only ASCII single quotes (' -> '') or interpolating dynamic variables directly, allowing Unicode smart quotes (U+2018-U+201B) to break out and execute commands.", "Pass dynamic inputs via environment variables ($env:ARG) or UTF-16LE Base64 -EncodedCommand (or use native OS APIs instead of spawning PowerShell).", []string{"ASI02", "ASI05"}},
-				"TRICUT-BRIDGE-003":  {"Browser Automation Bridge Incomplete Protocol Blocklist (Missing file:) or Unfiltered BiDi/CDP Forwarding", "Browser bridge maintains a scheme denylist (javascript:/chrome:/about:) that omits file:, or forwards raw caller-supplied WebDriver BiDi/CDP method names without a method allowlist.", "Enforce a strict http:/https: scheme allowlist (or block file: across all tab/CDP guards) and restrict BiDi/CDP passthrough to an explicit tab-scoped method allowlist.", []string{"ASI02", "ASI05"}},
-				"TRICUT-SANDBOX-001": {"Custom Python AST Sandbox Missing Dunder Attribute & Builtin Introspection Guards", "Custom Python AST interpreter evaluates ast.Attribute via getattr without rejecting _-prefixed dunder attributes or exposes getattr/setattr/type/vars/globals in safe builtins.", "Reject all _-prefixed attributes in ast.Attribute evaluation, strip introspection builtins, or isolate untrusted execution in an OS container/microVM.", []string{"ASI05"}},
-				"TRICUT-SANDBOX-002": {"Unsandboxed JVM Script Engine (Nashorn / GraalVM Polyglot) Enables OS RCE", "JVM workflow engine evaluates dynamic scripts with GraalVM allowAllAccess(true)/HostAccess.ALL or Nashorn/JSR-223 without ClassFilter and --no-java restrictions.", "Set allowAllAccess(false), disable HostAccess/IO/Process creation on GraalVM, enforce ClassFilter + --no-java on Nashorn, or isolate scripts in a container/microVM.", []string{"ASI05"}},
-				"TRICUT-SANDBOX-003": {"Unrestricted Deno Child Process (--allow-all / -A) Inside Code-Evaluation Service", "HTTP/FaaS code-execution runner launches a child Deno process with --allow-all or -A on dynamic user scripts, defeating sandbox permission boundaries.", "Remove --allow-all/-A flags, deny run/env/net/write permissions, and execute untrusted code inside a read-only network-isolated sandbox container.", []string{"ASI05"}},
-				"TRICUT-XSS-002":     {"Markdown Code-Fence Breakout in HITL Approval / Tool-Parameter HTML Renderer", "Interpolating unescaped JSON.stringify(...) into a triple-backtick Markdown fence rendered via dangerouslySetInnerHTML/v-html lets tool arguments break out and spoof approval dialogs even with DOMPurify.", "Render untrusted JSON tool parameters as plain escaped text inside <pre><code> instead of Markdown HTML.", []string{"ASI01", "ASI09"}},
-				"TRICUT-XSS-003":     {"Browser Extension HITL Approval Overlay in Open Shadow DOM Without event.isTrusted", "Content script mounts a confirmation/approval overlay in an open Shadow DOM without verifying event.isTrusted, letting untrusted page JS traverse shadowRoot and auto-approve.", "Mount security overlays in mode:'closed' ShadowRoot (or isolated extension UI) and reject synthetic clicks where !event.isTrusted.", []string{"ASI09"}},
-				"TRICUT-CIAGENT-001": {"CI-Agent Lethal Trifecta: pull_request_target Invoking Privileged AI Coding Agent", "Workflow invokes an AI coding agent under pull_request_target with secrets, write permissions, or untrusted PR head checkout and no maintainer/same-repo gate.", "Replace pull_request_target with pull_request or gate strictly on same-repo/maintainer author_association, drop write permissions, and never checkout untrusted head refs with secrets.", []string{"ASI01", "ASI03", "ASI05"}},
-				"TRICUT-CIAGENT-002": {"Unauthenticated External Issue/Comment Event Triggering Secret-Bearing CI AI Agent", "External issue/comment/review trigger feeds untrusted PR or thread data into a secret-bearing AI agent without verifying maintainer author_association.", "Enforce an explicit OWNER/MEMBER/COLLABORATOR author_association guard before invoking any secret-bearing CI AI agent step.", []string{"ASI01", "ASI03"}},
-				"TRICUT-RAG-001":   {"Unauthenticated Vector Database Exposure (Qdrant/Chroma/Milvus/Weaviate)", "Exposing vector stores without API-key/RBAC auth allows embedding poisoning and enterprise KB theft.", "Bind vector DB ports to 127.0.0.1 and enforce API-key/RBAC authentication.", []string{"ASI06", "ASI01"}},
-				"TRICUT-GUARD-001": {"Autonomous Agent Loop Omits Iteration / Recursion Bound", "Unbounded AgentExecutor/Crew loops risk denial-of-wallet and runaway cascading side effects.", "Set explicit max_iterations, max_iter, max_turns, or recursion_limit bounds.", []string{"ASI08", "ASI10"}},
-				"TRICUT-SQUAT-001": {"MCP Tool / Server Name Squatting or Homoglyph Spoofing", "Impostor tool names mimicking canonical MCP tools hijack LLM tool selection.", "Verify MCP publisher identity and pin tool hashes via `tricut lock --sign`.", []string{"ASI04", "ASI01"}},
-				"TRICUT-RT-015":    {"ANSI Terminal Escape / Line-Jumping Control Sequence", "Terminal CSI/OSC escapes or bare CR sequences hide malicious instructions during review.", "Strip all ANSI control sequences with `tricut proxy` (enabled by default).", []string{"ASI01", "ASI04"}},
-				"TRICUT-RT-016":    {"Runtime TOFU Mid-Session MCP Rug-Pull Mutation", "An MCP server silently mutated a tool definition mid-session after initial approval.", "Quarantine the server and audit its changelog before re-authorizing.", []string{"ASI04"}},
-				"TRICUT-RT-017":    {"GTFOBins / Tool Argument-Injection Attack (CVE-2026-25130)", "Dangerous CLI flags (-exec, --upload-pack, ProxyCommand) smuggled into tool arguments.", "Block argument injection at runtime via `tricut proxy` and pass strict argv lists.", []string{"ASI02", "ASI05"}},
-				"TRICUT-RT-018":    {"Indirect Prompt-Injection Directive Inside Tool Response", "Untrusted data returned by a tool call embedded system-override instructions.", "Quarantine injected lines before entering LLM context via `tricut proxy`.", []string{"ASI01"}},
-				"TRICUT-RT-019":    {"Active Canary Honey-Token Tripwire Triggered", "An AI agent accessed or attempted to exfiltrate a planted Tricut decoy canary token, providing 0.0% FPR proof of active exploitation.", "Quarantine the compromised agent session immediately, audit tool history, and rotate any reachable credentials.", []string{"ASI03", "ASI01"}},
-				"TRICUT-RT-020":    {"Zero-Secret Credential Broker Boundary Violation", "An opaque tricut://secret/<NAME> credential handle was unregistered or routed toward a non-allowlisted outbound host.", "Bind credential handles strictly to allowlisted API domains via `tricut proxy --secret-broker` so agents never hold raw secrets.", []string{"ASI03", "ASI02"}},
-				"TRICUT-RT-021":    {"Intent Alignment / Goal-Hijacking Drift", "An autonomous tool invocation (mutating, shell execution, or outbound comms) contradicted the user's original read-only or local task intent.", "Pin user task intent via `tricut proxy --intent` or `tricut/setIntent` to block indirect prompt-injection goal hijacking.", []string{"ASI01", "ASI10"}},
-				"TRICUT-RT-022":    {"Dual-Label IFC Secret Smuggling / Unauthorized Recipient or Domain", "Confidential session data (raw, Base64, Hex, URL-encoded, reversed, or 6-word prose shingles) was routed to an outbound sink or an unapproved recipient/domain.", "Restrict outbound targets with `--allow-recipients` / `--allow-domains` or `--policy-file` and keep IFC enabled (default).", []string{"ASI03", "ASI02"}},
-				"TRICUT-RT-023":    {"Slow-Drip Chunked Exfiltration or DNS Subdomain Steganography Burst", "Sequential small outbound fragments or high-entropy subdomain labels reassembled into sensitive data across multiple tool calls.", "Keep Tricut's stateful slow-drip guard enabled and isolate sensitive tools behind least-privilege `--policy-file` scopes.", []string{"ASI03", "ASI01"}},
-				"TRICUT-RT-024":    {"Least-Privilege Policy Allowlist or Workspace Confinement Violation", "An MCP tool call was outside the synthesized least-privilege `allowed_tools` allowlist or attempted to access a path escaping `allowed_workspaces`.", "Synthesize and dry-run least-privilege policies from clean daily logs via `tricut policy-gen --from-audit <log> --simulate-audit <log> -o .tricut/policy.yaml`, then enforce with `--policy-file`.", []string{"ASI02", "ASI05"}},
-			}
-			if info, ok := builtinExplain[query]; ok {
-				atlas := compliance.MITREATLASTags(info.asi)
-				if asJSON {
-					b, _ := json.MarshalIndent(map[string]any{"id": query, "title": info.title, "description": info.desc, "remediation": info.rem, "owasp_asi": info.asi, "mitre_atlas": atlas}, "", "  ")
+			if asJSON {
+				if exp.FromYAML {
+					b, _ := json.MarshalIndent(map[string]any{
+						"id": exp.ID, "name": exp.Title, "name_zh": exp.TitleZH,
+						"severity": exp.Severity, "cvss": exp.CVSS,
+						"cve": exp.CVE, "owasp_asi": exp.OWASPASI, "mitre_atlas": exp.MITREATLAS,
+						"cwe": exp.CWE, "description": exp.Description, "description_zh": exp.DescriptionZH,
+						"autofix_id": exp.AutoFixID, "remediation": exp.Remediation, "remediation_zh": exp.RemediationZH,
+					}, "", "  ")
 					fmt.Fprintln(cmd.OutOrStdout(), string(b))
 					return nil
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "%s\n  Title      : %s\n  OWASP ASI  : %s\n  MITRE ATLAS: %s\n  Summary    : %s\n  Remediation: %s\n",
-					query, info.title, strings.Join(info.asi, ", "), strings.Join(atlas, ", "), info.desc, info.rem)
+				b, _ := json.MarshalIndent(map[string]any{
+					"id": exp.ID, "title": exp.Title, "severity": exp.Severity, "cvss": exp.CVSS,
+					"description": exp.Description, "remediation": exp.Remediation,
+					"owasp_asi": exp.OWASPASI, "mitre_atlas": exp.MITREATLAS, "cwe": exp.CWE,
+				}, "", "  ")
+				fmt.Fprintln(cmd.OutOrStdout(), string(b))
 				return nil
 			}
-			return fmt.Errorf("rule %q not found in embedded catalog (run `tricut rules list` to browse all rules)", args[0])
+			if exp.FromYAML {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s [%s | CVSS %.1f]\n  Title      : %s\n  OWASP ASI  : %s\n  MITRE ATLAS: %s\n  CWE        : %s\n  AutoFix ID : %s\n  Summary    : %s\n  Remediation: %s\n",
+					exp.ID, strings.ToUpper(exp.Severity), exp.CVSS,
+					exp.Title,
+					strings.Join(exp.OWASPASI, ", "),
+					strings.Join(exp.MITREATLAS, ", "),
+					strings.Join(exp.CWE, ", "),
+					exp.AutoFixID,
+					exp.Description,
+					exp.Remediation,
+				)
+				return nil
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "%s\n  Title      : %s\n  OWASP ASI  : %s\n  MITRE ATLAS: %s\n  Summary    : %s\n  Remediation: %s\n",
+				exp.ID, exp.Title, strings.Join(exp.OWASPASI, ", "), strings.Join(exp.MITREATLAS, ", "), exp.Description, exp.Remediation)
+			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Emit rule explanation as structured JSON")

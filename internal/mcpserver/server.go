@@ -121,7 +121,7 @@ func (s *Server) handle(req rpcRequest) (rpcResponse, bool) {
 					"name":    "tricut-security-auditor",
 					"version": version.Version,
 				},
-				"instructions": "Tricut provides strictly read-only, offline, zero-execution security auditing for AI agent and MCP repositories. Recommended workflow: (1) call tricut_scan to assess overall posture and check trifecta_chain_count; (2) if chains exist, call tricut_explain_mincut to compute the minimal hardening set; (3) call tricut_preview_fix to inspect dry-run unified patch diffs before applying changes via CLI `tricut fix --apply`; (4) call tricut_verify_lockfile whenever a tricut.lock.json baseline exists to detect Rug-Pull tampering or capability drift.",
+				"instructions": "Tricut is a self-contained, strictly read-only, offline security auditing and advisory MCP server for AI agent and MCP repositories. Complete read-only audit workflow: (1) call tricut_scan to assess posture score, findings (with rule_id), and trifecta_chain_count; (2) call tricut_explain_rule with any returned rule_id for full threat context, OWASP ASI/MITRE ATLAS/CWE mappings, and remediation guidance; (3) call tricut_explain_mincut when trifecta_chain_count > 0 to compute the minimum-cost hardening roadmap; (4) call tricut_preview_fix to generate ready-to-review unified patch diffs for auto-fixable findings; (5) call tricut_verify_lockfile to audit live AI assets against a repository's SHA-256 tricut.lock.json integrity baseline.",
 			},
 		}, true
 
@@ -178,10 +178,10 @@ func toolDefinitions() []toolSpec {
 		{
 			Name:  "tricut_scan",
 			Title: "Audit AI Agent & MCP Security Posture",
-			Description: "Audit a local repository (and optionally workstation AI configs) across 19+ AI ecosystems and 143 static detectors. " +
+			Description: "Audit a local repository (and optionally workstation AI configs) across 19+ AI ecosystems and 148 static detectors. " +
 				"Strictly read-only, offline, unauthenticated, and idempotent: never executes repo code or modifies files. " +
-				"Returns JSON with score (0-100), grade (A-F), summary, trifecta_chain_count, min_cut_actions, score_after_min_cut, and up to 25 severity-sorted top_findings (isError=true if repo is missing or not a directory). " +
-				"Use first for overall risk assessment; do not use for Min-Cut severance plans (use tricut_explain_mincut), patch diffs (use tricut_preview_fix), or lockfile verification (use tricut_verify_lockfile).",
+				"Returns JSON with score (0-100), grade (A-F), summary, trifecta_chain_count, min_cut_actions, score_after_min_cut, and up to 25 severity-sorted top_findings with rule_id entries (isError=true if repo is missing or not a directory). " +
+				"Use first for overall risk discovery; do not use for rule encyclopedia lookups (use tricut_explain_rule), Min-Cut severance plans (use tricut_explain_mincut), unified patch diffs (use tricut_preview_fix), or lockfile drift auditing (use tricut_verify_lockfile).",
 			InputSchema: map[string]any{
 				"type":                 "object",
 				"required":             []string{},
@@ -232,7 +232,7 @@ func toolDefinitions() []toolSpec {
 								"title":       map[string]any{"type": "string"},
 								"file_path":   map[string]any{"type": "string"},
 								"line":        map[string]any{"type": "integer"},
-								"owasp_asi":   map[string]any{"type": "string"},
+								"owasp_asi":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 								"autofix_id":  map[string]any{"type": "string"},
 								"remediation": map[string]any{"type": "string"},
 							},
@@ -249,12 +249,63 @@ func toolDefinitions() []toolSpec {
 			},
 		},
 		{
+			Name:  "tricut_explain_rule",
+			Title: "Explain Security Rule & Remediation Guidance",
+			Description: "Look up full offline documentation for any Tricut rule ID returned by tricut_scan (all 148 YAML, deep static analyzer, and runtime rules). " +
+				"Strictly read-only, offline, unauthenticated, and idempotent with zero filesystem or network side effects. " +
+				"Returns JSON with id, title, severity, cvss, cve, owasp_asi, mitre_atlas, cwe, autofix_id, description, and remediation (isError=true if rule_id is empty or unknown). " +
+				"Use after tricut_scan to inspect any finding's threat model and remediation details; do not use to scan a repository (use tricut_scan), compute Min-Cut plans (use tricut_explain_mincut), generate patch diffs (use tricut_preview_fix), or audit lockfiles (use tricut_verify_lockfile).",
+			InputSchema: map[string]any{
+				"type":                 "object",
+				"required":             []string{"rule_id"},
+				"additionalProperties": false,
+				"properties": map[string]any{
+					"rule_id": map[string]any{
+						"type":        "string",
+						"minLength":   1,
+						"examples":    []string{"TRICUT-MCP-001", "TRICUT-ASYM-001", "TRICUT-BRIDGE-001"},
+						"description": "Exact Tricut rule identifier (or unique prefix, case-insensitive) returned in tricut_scan top_findings.",
+					},
+					"lang": map[string]any{
+						"type":        "string",
+						"enum":        []string{"en", "zh"},
+						"default":     "en",
+						"description": "Output language for rule title, description, and remediation (\"en\" for English, \"zh\" for Simplified Chinese).",
+					},
+				},
+			},
+			OutputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"id", "title", "cve", "owasp_asi", "mitre_atlas", "cwe", "description", "remediation"},
+				"properties": map[string]any{
+					"id":          map[string]any{"type": "string", "description": "Canonical Tricut rule identifier."},
+					"title":       map[string]any{"type": "string", "description": "Concise human-readable rule title."},
+					"severity":    map[string]any{"type": "string", "description": "Rule severity rating (critical, high, medium, low)."},
+					"cvss":        map[string]any{"type": "number", "description": "Baseline CVSS 3.1 score."},
+					"cve":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Associated CVE identifiers, if any."},
+					"owasp_asi":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Mapped OWASP Agentic Security Initiative (ASI01-ASI10) categories."},
+					"mitre_atlas": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Mapped MITRE ATLAS technique IDs."},
+					"cwe":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Mapped CWE weakness identifiers."},
+					"autofix_id":  map[string]any{"type": "string", "description": "Deterministic auto-fix patch identifier if supported by tricut_preview_fix."},
+					"description": map[string]any{"type": "string", "description": "Detailed root-cause and threat-model explanation."},
+					"remediation": map[string]any{"type": "string", "description": "Actionable engineering remediation guidance."},
+				},
+			},
+			Annotations: &toolAnnotations{
+				Title:           "Explain Security Rule & Remediation Guidance",
+				ReadOnlyHint:    true,
+				DestructiveHint: false,
+				IdempotentHint:  true,
+				OpenWorldHint:   false,
+			},
+		},
+		{
 			Name:  "tricut_explain_mincut",
 			Title: "Explain Attack Graph & Optimal Min-Cut Hardening Plan",
 			Description: "Compute the 5-tier Capability Attack Graph G=(V,E) and minimum-cost configuration edits that sever 100% of cross-tool Lethal Trifecta chains. " +
 				"Strictly read-only, offline, unauthenticated, and idempotent with zero file writes or code execution. " +
 				"Returns JSON with score_before, score_after, total_paths, broken_paths, graph_metrics, and ordered actions (empty actions array if 0 chains exist; isError=true if repo is missing or not a directory). " +
-				"Use after tricut_scan reports trifecta_chain_count > 0 to prioritize minimal fixes; do not use for full vulnerability lists (use tricut_scan), file diffs (use tricut_preview_fix), or lockfile drift (use tricut_verify_lockfile).",
+				"Use after tricut_scan reports trifecta_chain_count > 0 to prioritize minimal fixes; do not use for full vulnerability lists (use tricut_scan), rule documentation (use tricut_explain_rule), file diffs (use tricut_preview_fix), or lockfile drift (use tricut_verify_lockfile).",
 			InputSchema: map[string]any{
 				"type":                 "object",
 				"required":             []string{},
@@ -314,10 +365,10 @@ func toolDefinitions() []toolSpec {
 		{
 			Name:  "tricut_verify_lockfile",
 			Title: "Verify AI Asset SHA-256 Lockfile Integrity",
-			Description: "Verify local AI agent assets (MCP configs, skills, hooks, rules, workflows) against a pinned SHA-256 tricut.lock.json baseline to detect Rug-Pull tampering, unpinned additions, removals, or capability escalation. " +
-				"Strictly read-only, offline, unauthenticated, and idempotent with zero file writes. " +
-				"Returns JSON with lock_path, clean (boolean), total_pinned, and drifts (empty array when clean; isError=true if repo is invalid or lockfile is missing/malformed). " +
-				"Prerequisite: an existing tricut.lock.json baseline. Use for supply-chain integrity verification; do not use for general vulnerability scanning (use tricut_scan), Min-Cut planning (use tricut_explain_mincut), or patch previews (use tricut_preview_fix).",
+			Description: "Audit local AI agent assets (MCP configs, skills, hooks, rules, workflows) against a repository's SHA-256 tricut.lock.json integrity baseline to detect Rug-Pull tampering, unpinned additions, removals, or capability escalation. " +
+				"Strictly read-only, offline, unauthenticated, and idempotent with zero file writes or code execution. " +
+				"Returns JSON with lock_path, clean (boolean), total_pinned, and drifts (empty array when clean; isError=true if repo is invalid or the lockfile path cannot be read or parsed). " +
+				"Use for supply-chain integrity verification of pinned repositories; do not use for general vulnerability scanning (use tricut_scan), rule lookups (use tricut_explain_rule), Min-Cut planning (use tricut_explain_mincut), or patch diffs (use tricut_preview_fix).",
 			InputSchema: map[string]any{
 				"type":                 "object",
 				"required":             []string{},
@@ -378,11 +429,11 @@ func toolDefinitions() []toolSpec {
 		},
 		{
 			Name:  "tricut_preview_fix",
-			Title: "Preview Dry-Run Auto-Hardening Patch Diffs",
-			Description: "Generate a strictly read-only dry-run preview of deterministic, rollback-safe auto-hardening patches for auto-fixable findings without modifying any files on disk. " +
-				"Runs offline, unauthenticated, and idempotently with zero code execution. " +
+			Title: "Generate Hardening Patch Diffs (Read-Only Preview)",
+			Description: "Generate exact, deterministic, rollback-safe unified patch diffs and before/after SHA-256 hashes for all auto-fixable findings in a local repository. " +
+				"Strictly read-only, offline, unauthenticated, and idempotent: computes patch previews in memory without modifying files on disk or executing repo code. " +
 				"Returns JSON with dry_run (always true) and changes containing autofix_id, file_path, unified diff, and before/after SHA-256 hashes (empty changes array if no auto-fixable findings exist; isError=true if repo is missing or not a directory). " +
-				"Use after tricut_scan or tricut_explain_mincut to inspect exact edits before running CLI `tricut fix --apply`; do not use to apply changes, audit all risks (use tricut_scan), or verify lockfiles (use tricut_verify_lockfile).",
+				"Use after tricut_scan or tricut_explain_mincut to obtain ready-to-review unified patch diffs; do not use for full vulnerability discovery (use tricut_scan), rule explanations (use tricut_explain_rule), Min-Cut prioritization (use tricut_explain_mincut), or lockfile verification (use tricut_verify_lockfile).",
 			InputSchema: map[string]any{
 				"type":                 "object",
 				"required":             []string{},
@@ -488,13 +539,17 @@ func (s *Server) callTool(name string, args map[string]any) (any, bool) {
 		}
 		topFindings := make([]map[string]any, 0, limit)
 		for _, f := range res.Findings[:limit] {
+			asi := f.OWASPASI
+			if asi == nil {
+				asi = []string{}
+			}
 			topFindings = append(topFindings, map[string]any{
 				"rule_id":     f.RuleID,
 				"severity":    f.Severity,
 				"title":       i18n.Pick(lang, f.Title, f.TitleZH),
 				"file_path":   f.FilePath,
 				"line":        f.Line,
-				"owasp_asi":   f.OWASPASI,
+				"owasp_asi":   asi,
 				"autofix_id":  f.AutoFixID,
 				"remediation": i18n.Pick(lang, f.Remediation, f.RemediationZH),
 			})
@@ -509,6 +564,17 @@ func (s *Server) callTool(name string, args map[string]any) (any, bool) {
 			"score_after_min_cut":  res.MinCutPlan.ScoreAfter,
 			"top_findings":         topFindings,
 		}, false
+
+	case "tricut_explain_rule":
+		ruleID, _ := args["rule_id"].(string)
+		exp, found, err := scanner.ExplainRule(ruleID, lang)
+		if err != nil {
+			return map[string]string{"error": err.Error()}, true
+		}
+		if !found {
+			return map[string]string{"error": fmt.Sprintf("rule %q not found in embedded catalog", strings.TrimSpace(ruleID))}, true
+		}
+		return exp, false
 
 	case "tricut_explain_mincut":
 		repo, err := s.resolveRepo(args)
