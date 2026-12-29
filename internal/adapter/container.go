@@ -193,9 +193,28 @@ func hasSecuritySurfaceHint(lower string) bool {
 			strings.Contains(lower, "store_file") || strings.Contains(lower, "storefile") || strings.Contains(lower, "writeuploadedfile")) {
 		return true
 	}
-	// Host-side git workspace hardening / subprocess CLI argument unpacking surface
+	// Host-side git workspace hardening / subprocess CLI argument unpacking / PowerShell quoting surface
 	if strings.Contains(lower, "core.hookspath") || strings.Contains(lower, "git_config_nosystem") ||
-		(strings.Contains(lower, "subprocess") && (strings.Contains(lower, ".extend(") || strings.Contains(lower, `["git"`) || strings.Contains(lower, `['git'`))) {
+		(strings.Contains(lower, "subprocess") && (strings.Contains(lower, ".extend(") || strings.Contains(lower, `["git"`) || strings.Contains(lower, `['git'`))) ||
+		((strings.Contains(lower, "powershell") || strings.Contains(lower, "pwsh")) && (strings.Contains(lower, "-command") || strings.Contains(lower, `"-c"`) || strings.Contains(lower, `'-c'`) || strings.Contains(lower, `"/c"`) || strings.Contains(lower, "replace(") || strings.Contains(lower, "replaceall("))) {
+		return true
+	}
+	// Browser / WebDriver BiDi / CDP protocol bridge & local WebSocket daemon surface
+	if strings.Contains(lower, "blocked_protocols") || strings.Contains(lower, "blocked_schemes") ||
+		strings.Contains(lower, "forbidden_protocols") || strings.Contains(lower, "forbidden_schemes") ||
+		strings.Contains(lower, "disallowed_protocols") || strings.Contains(lower, "disallowed_schemes") ||
+		strings.Contains(lower, "denied_protocols") || strings.Contains(lower, "denied_schemes") ||
+		strings.Contains(lower, "unsafe_protocols") || strings.Contains(lower, "unsafe_schemes") ||
+		strings.Contains(lower, "bidi_send") || strings.Contains(lower, "handle_bidi") ||
+		strings.Contains(lower, "handlebidisend") || strings.Contains(lower, "bidisend") ||
+		strings.Contains(lower, "sendbidicommand") || strings.Contains(lower, "forwardbidi") ||
+		strings.Contains(lower, "handlecdpsend") || strings.Contains(lower, "cdpsend") ||
+		strings.Contains(lower, "sendcdpcommand") || strings.Contains(lower, "forwardcdp") ||
+		strings.Contains(lower, "send_cdp") || strings.Contains(lower, "cdp_send") ||
+		strings.Contains(lower, "browsingcontext") ||
+		((strings.Contains(lower, "websocketserver") || strings.Contains(lower, "websockets.serve") || strings.Contains(lower, "@app.websocket")) &&
+			(strings.Contains(lower, "spawn(") || strings.Contains(lower, "spawnsync(") || strings.Contains(lower, "execfile(") || strings.Contains(lower, "execfilesync(") ||
+				strings.Contains(lower, "allowunauthenticated") || strings.Contains(lower, "allow_unauthenticated") || strings.Contains(lower, "authmode") || strings.Contains(lower, "local_auth_mode"))) {
 		return true
 	}
 	// MCP stdio config launcher / network MCP config URL validator surface
@@ -326,17 +345,34 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				isGoMCP := false
 				importsOSExec := false
 				importsPathFilepath := false
+				importsNetHTTP := false
+				importsNet := false
+				importsGoWebFW := false
+				importsHTTPTest := false
 				if f, perr := parser.ParseFile(token.NewFileSet(), path, content, parser.ImportsOnly); perr == nil {
 					for _, spec := range f.Imports {
 						impPath, err := strconv.Unquote(spec.Path.Value)
 						if err != nil {
 							continue
 						}
-						if impPath == "os/exec" {
+						switch impPath {
+						case "os/exec":
 							importsOSExec = true
-						}
-						if impPath == "path/filepath" {
+						case "path/filepath":
 							importsPathFilepath = true
+						case "net/http":
+							importsNetHTTP = true
+						case "net/http/httptest":
+							importsHTTPTest = true
+						case "net", "net/netip":
+							importsNet = true
+						}
+						if strings.HasPrefix(impPath, "github.com/gin-gonic/gin") ||
+							strings.HasPrefix(impPath, "github.com/cloudwego/hertz") ||
+							strings.HasPrefix(impPath, "github.com/labstack/echo") ||
+							strings.HasPrefix(impPath, "github.com/gofiber/fiber") ||
+							strings.HasPrefix(impPath, "github.com/go-chi/chi") {
+							importsGoWebFW = true
 						}
 						for _, sdk := range goMCPSDKImports {
 							if strings.HasPrefix(impPath, sdk) {
@@ -347,17 +383,42 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					}
 				}
 				if !isGoMCP {
+					if importsHTTPTest {
+						return nil
+					}
 					// Collect Go security-surface files strictly gated on real imports so
-					// security-analyzer regex files without os/exec never self-trigger.
+					// security-analyzer regex files without real runtime imports never self-trigger.
+					lowGo := strings.ToLower(content)
 					isGoGitSurface := importsOSExec && (strings.Contains(content, "core.hooksPath") ||
 						strings.Contains(content, "GIT_CONFIG_NOSYSTEM") ||
 						strings.Contains(content, `exec.Command("git"`) ||
 						(strings.Contains(content, `exec.CommandContext(`) && strings.Contains(content, `"git"`)))
 					isGoArgvUnpack := importsOSExec && strings.Contains(content, "exec.Command") && strings.Contains(content, "append(") && strings.Contains(content, "...)")
-					isGoProxyWasm := strings.Contains(content, "types.Action") && (strings.Contains(strings.ToLower(content), "recover") || strings.Contains(content, "url.Parse("))
+					isGoPowerShell := importsOSExec && (strings.Contains(lowGo, "powershell") || strings.Contains(lowGo, "pwsh"))
+					isGoProxyWasm := strings.Contains(content, "types.Action") && (strings.Contains(lowGo, "recover") || strings.Contains(content, "url.Parse("))
 					isGoFileMgr := importsPathFilepath && strings.Contains(content, "filepath.Rel(") &&
 						(strings.Contains(content, "SaveFile(") || strings.Contains(content, "UploadFile(") || strings.Contains(content, "StoreFile("))
-					if !isGoGitSurface && !isGoArgvUnpack && !isGoProxyWasm && !isGoFileMgr {
+					isGoWebAuth := (importsGoWebFW || importsNetHTTP) &&
+						(strings.Contains(content, ".POST(") || strings.Contains(content, ".PUT(") || strings.Contains(content, ".PATCH(") ||
+							strings.Contains(content, ".DELETE(") || strings.Contains(content, ".GET(") || strings.Contains(content, ".Group(") ||
+							strings.Contains(content, ".Post(") || strings.Contains(content, ".Put(") || strings.Contains(content, ".Patch(") ||
+							strings.Contains(content, ".Delete(") || strings.Contains(content, ".Get(") || strings.Contains(content, ".Route(") ||
+							strings.Contains(content, ".With(") || strings.Contains(content, ".All(") || strings.Contains(content, ".Add(") ||
+							strings.Contains(content, ".Method(") || strings.Contains(content, ".MethodFunc(") ||
+							strings.Contains(content, ".Handle(") || strings.Contains(content, ".HandleFunc(") ||
+							strings.Contains(content, "http.ListenAndServe") || strings.Contains(content, "http.Server") ||
+							strings.Contains(content, "*gin.Context") || strings.Contains(content, "*app.RequestContext") ||
+							strings.Contains(content, "echo.Context") || strings.Contains(content, "*fiber.Ctx") ||
+							strings.Contains(content, "http.ResponseWriter"))
+					isGoEgress := (importsNetHTTP || importsNet) &&
+						(strings.Contains(content, "http.DefaultClient") || strings.Contains(content, "http.Get(") ||
+							strings.Contains(content, "http.Post(") || strings.Contains(content, "http.PostForm(") ||
+							strings.Contains(content, "http.Head(") || strings.Contains(content, "net.Dialer") ||
+							strings.Contains(content, "DialContext") || strings.Contains(content, "CheckRedirect") ||
+							strings.Contains(content, "IsPrivate(") || strings.Contains(content, "IsLinkLocalUnicast(") ||
+							(strings.Contains(content, "169.254.169.254") && (strings.Contains(content, "net.ParseIP") || strings.Contains(content, "net.Dialer") || strings.Contains(content, "http.Client"))) ||
+							(strings.Contains(content, "http.Client") && (strings.Contains(content, "http.NewRequest") || strings.Contains(content, ".Do(") || strings.Contains(content, ".Get(") || strings.Contains(content, ".Post(") || strings.Contains(content, "Timeout:"))))
+					if !isGoGitSurface && !isGoArgvUnpack && !isGoPowerShell && !isGoProxyWasm && !isGoFileMgr && !isGoWebAuth && !isGoEgress {
 						return nil
 					}
 				}
@@ -404,20 +465,54 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					return nil
 				}
 				lowerRS := strings.ToLower(content)
-				if !(strings.Contains(lowerRS, "rmcp") || strings.Contains(lowerRS, "mcp_server") || (strings.Contains(lowerRS, "#[tool(") && strings.Contains(lowerRS, "mcp"))) {
+				isRustMCP := strings.Contains(lowerRS, "rmcp") || strings.Contains(lowerRS, "mcp_server") || (strings.Contains(lowerRS, "#[tool(") && strings.Contains(lowerRS, "mcp"))
+				isRustBridgeSurface := strings.Contains(lowerRS, "tokio_tungstenite") ||
+					strings.Contains(lowerRS, "accept_async") ||
+					strings.Contains(lowerRS, "accept_hdr_async") ||
+					strings.Contains(lowerRS, "websocketupgrade") ||
+					strings.Contains(lowerRS, "ws::websocket") ||
+					strings.Contains(lowerRS, "localauthmode") ||
+					strings.Contains(lowerRS, "authmode") ||
+					strings.Contains(lowerRS, "allow_unauthenticated") ||
+					((strings.Contains(lowerRS, "powershell") || strings.Contains(lowerRS, "pwsh")) && strings.Contains(lowerRS, "command::new")) ||
+					(strings.Contains(lowerRS, "command::new") && (strings.Contains(lowerRS, "firefox") || strings.Contains(lowerRS, "chromium") || strings.Contains(lowerRS, "chrome") || strings.Contains(lowerRS, "relaunch"))) ||
+					strings.Contains(lowerRS, "blocked_protocols") ||
+					strings.Contains(lowerRS, "blocked_schemes") ||
+					strings.Contains(lowerRS, "forbidden_protocols") ||
+					strings.Contains(lowerRS, "forbidden_schemes") ||
+					strings.Contains(lowerRS, "disallowed_protocols") ||
+					strings.Contains(lowerRS, "disallowed_schemes") ||
+					strings.Contains(lowerRS, "denied_protocols") ||
+					strings.Contains(lowerRS, "denied_schemes") ||
+					strings.Contains(lowerRS, "unsafe_protocols") ||
+					strings.Contains(lowerRS, "unsafe_schemes") ||
+					strings.Contains(lowerRS, "bidi_send") ||
+					strings.Contains(lowerRS, "cdp_send") ||
+					strings.Contains(lowerRS, "send_cdp_command") ||
+					strings.Contains(lowerRS, "send_bidi_command") ||
+					strings.Contains(lowerRS, "forward_bidi") ||
+					strings.Contains(lowerRS, "forward_cdp") ||
+					strings.Contains(lowerRS, "browser_bridge") ||
+					strings.Contains(lowerRS, "browsingcontext") ||
+					((strings.Contains(lowerRS, "cdp") || strings.Contains(lowerRS, "bidi") || strings.Contains(lowerRS, "chromium") || strings.Contains(lowerRS, "firefox")) && strings.Contains(lowerRS, "javascript:"))
+				if !isRustMCP && !isRustBridgeSurface {
 					return nil
 				}
 				capSet := map[model.Capability]bool{}
-				if strings.Contains(content, "Command::new") || strings.Contains(content, "std::process") || strings.Contains(content, "tokio::process") {
-					capSet[model.CapCodeExec] = true
+				fw := "rust-local-bridge"
+				if isRustMCP {
+					fw = "rmcp"
+					if strings.Contains(content, "Command::new") || strings.Contains(content, "std::process") || strings.Contains(content, "tokio::process") {
+						capSet[model.CapCodeExec] = true
+					}
+					if strings.Contains(content, "reqwest") || strings.Contains(content, "TcpStream") {
+						capSet[model.CapExfiltration] = true
+					}
+					if strings.Contains(content, "std::env::vars") || strings.Contains(content, ".ssh/") || strings.Contains(content, `".env"`) {
+						capSet[model.CapPrivateData] = true
+					}
+					repoHasAIOrMCP = true
 				}
-				if strings.Contains(content, "reqwest") || strings.Contains(content, "TcpStream") {
-					capSet[model.CapExfiltration] = true
-				}
-				if strings.Contains(content, "std::env::vars") || strings.Contains(content, ".ssh/") || strings.Contains(content, `".env"`) {
-					capSet[model.CapPrivateData] = true
-				}
-				repoHasAIOrMCP = true
 				repoAssets = append(repoAssets, model.Asset{
 					ID:           SafeID("agentcode", rel),
 					Kind:         model.AssetWorkflow,
@@ -429,7 +524,7 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					Capabilities: sortedCaps(capSet),
 					RawHash:      hash,
 					Content:      content,
-					Metadata:     map[string]any{"lang": "rust", "framework": "rmcp", "repo_root": repo},
+					Metadata:     map[string]any{"lang": "rust", "framework": fw, "repo_root": repo},
 				})
 				return nil
 			}
@@ -495,17 +590,15 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 			if isRepoSSRFGuardFile(lower) {
 				repoHasSSRFGuard = true
 			}
-			isAgentCode := false
+			matchedAgentFramework := false
 			for _, imp := range agentFrameworkImports {
 				if strings.Contains(lower, imp) {
-					isAgentCode = true
+					matchedAgentFramework = true
 					repoHasAIOrMCP = true
 					break
 				}
 			}
-			if !isAgentCode && hasSecuritySurfaceHint(lower) {
-				isAgentCode = true
-			}
+			isAgentCode := matchedAgentFramework || hasSecuritySurfaceHint(lower)
 			if !isAgentCode {
 				// Keep lightweight candidate reference only if it performs outbound HTTP calls,
 				// so intra-repo SSRF sibling bypass analysis can inspect it when the same repo
@@ -519,17 +612,19 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 			}
 
 			capSet := map[model.Capability]bool{}
-			isToolClassDef := strings.Contains(lower, "class shelltool") || strings.Contains(lower, "class pythonrepltool")
-			if (!isToolClassDef && (strings.Contains(lower, "pythonrepl") || strings.Contains(lower, "shelltool"))) ||
-				strings.Contains(lower, "allow_dangerous_code=true") || strings.Contains(lower, "allow_code_execution=true") ||
-				strings.Contains(lower, "subprocess") {
-				capSet[model.CapCodeExec] = true
-			}
-			if strings.Contains(lower, "requests.post") || strings.Contains(lower, "httpx.") || strings.Contains(lower, "fetch(") {
-				capSet[model.CapExfiltration] = true
-			}
-			if strings.Contains(lower, "os.environ") || strings.Contains(lower, "dotenv") || strings.Contains(lower, ".ssh") {
-				capSet[model.CapPrivateData] = true
+			if matchedAgentFramework {
+				isToolClassDef := strings.Contains(lower, "class shelltool") || strings.Contains(lower, "class pythonrepltool")
+				if (!isToolClassDef && (strings.Contains(lower, "pythonrepl") || strings.Contains(lower, "shelltool"))) ||
+					strings.Contains(lower, "allow_dangerous_code=true") || strings.Contains(lower, "allow_code_execution=true") ||
+					strings.Contains(lower, "subprocess") {
+					capSet[model.CapCodeExec] = true
+				}
+				if strings.Contains(lower, "requests.post") || strings.Contains(lower, "httpx.") || strings.Contains(lower, "fetch(") {
+					capSet[model.CapExfiltration] = true
+				}
+				if strings.Contains(lower, "os.environ") || strings.Contains(lower, "dotenv") || strings.Contains(lower, ".ssh") {
+					capSet[model.CapPrivateData] = true
+				}
 			}
 
 			repoAssets = append(repoAssets, model.Asset{

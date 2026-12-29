@@ -323,11 +323,13 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 		out = append(out, checkSubprocessArgUnpacking(a, masked, ext)...)
 	}
 
-	// Cross-file v1.5.0 intra-repository checks:
+	// Cross-file v1.5.0 / v1.6.0 intra-repository checks:
 	// Check 7: TRICUT-ASYM-007 (Cross-domain symmetric ciphertext confusion across unauthenticated gateway routes)
 	out = append(out, checkCiphertextConfusion(group, maskedByIdx)...)
 	// Check 10: TRICUT-ASYM-010 (Asymmetric host-side Git hardening on agent-writable workspaces)
 	out = append(out, checkAsymmetricGitHardening(group, maskedByIdx)...)
+	// Check 12: TRICUT-ASYM-012 (Go asymmetric egress / SSRF dialer guard bypass)
+	out = append(out, checkGoEgressClientAsymmetry(group)...)
 
 	return out
 }

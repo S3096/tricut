@@ -77,6 +77,7 @@ func AnalyzeAssets(assets []model.Asset) []model.Finding {
 		out = append(out, checkFastAPIRawHeaderBypass(g, maskedByIdx)...)
 		out = append(out, checkSpringPartialInterceptorGap(g, maskedByIdx)...)
 		out = append(out, checkGoProxyWasmFailOpen(g, maskedByIdx)...)
+		out = append(out, checkGoWebAuthConsistency(g)...)
 	}
 	return out
 }

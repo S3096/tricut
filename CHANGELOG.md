@@ -2,6 +2,21 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [1.6.0] — Rust Local Bridge Daemons, Browser CDP/BiDi Protocol Guards & Go AST Cross-Route Auth / Egress Asymmetry
+
+### New Source-Level Deep Analyzers (+5 Detectors → 148 Total)
+- **Local Agent/Browser Bridge & Cross-Language Protocol Guard (`internal/analyzer/bridgeguard/`)**:
+  - **`TRICUT-BRIDGE-001`**: Detects local Rust/TypeScript/Go/Python WebSocket bridge daemons defaulting to permissive/warn-only auth modes (`LocalAuthMode::Warn`, `AuthMode::None`, `allow_unauthenticated: true`) or spawning host binaries from unauthenticated WebSocket listeners without token/Origin validation. Includes a Rust-aware comment, raw-string (`r#"..."#`), UTF-8 char-literal/lifetime (`'a`), and `#[cfg(test)]` masker for zero-FPR Rust crate scanning.
+  - **`TRICUT-BRIDGE-002`**: Detects Windows PowerShell Unicode smart-quote escaping differentials (`U+2018`–`U+201B`) where host daemons escape only ASCII single quotes (`'` → `''`) or interpolate dynamic variables directly into PowerShell `-Command` arguments without `-EncodedCommand`, custom `$env:` parameter passing, or Unicode quote filtering.
+  - **`TRICUT-BRIDGE-003`**: Detects browser automation & extension bridges whose explicit protocol denylists (`CDP_BLOCKED_PROTOCOLS`, `BLOCKED_SCHEMES`, inline `javascript:`/`chrome:` checks) omit `file:` without an `http:`/`https:` allowlist, as well as unfiltered WebDriver BiDi / CDP raw command passthrough handlers lacking a method allowlist.
+- **Go AST Cross-Route Auth & Egress Consistency (`internal/analyzer/authsurface/go_auth.go`, `internal/analyzer/guardaudit/go_egress.go`)**:
+  - **`TRICUT-AUTH-002`**: Pure-Go `go/ast` analyzer covering Gin, Hertz, Echo, Fiber, Chi, and `net/http` routers with lexically scoped group/closure tracking (`r.Group`, `r.Route`, `.Use`, `&http.Server{Handler: ...}`) to flag sibling mutating/API routes omitting auth middleware or same-package handlers omitting inline tenant/project authorization helpers.
+  - **`TRICUT-ASYM-012`**: Pure-Go `go/ast` egress guard asymmetry analyzer detecting `http.DefaultClient`, `http.Get`/`http.Post`, and unguarded inline `&http.Client{}` calls with dynamic URLs that bypass a repository's own `net.Dialer.Control` / `DialContext` / `CheckRedirect` SSRF guard.
+
+### Self-Hardening, Attack-Graph Integration & Zero-FPR Polish
+- **Dogfooding Self-Hardening (`internal/analyzer/llmjudge/judge.go`)**: Upgraded `llmjudge.Analyze` to route through `ValidateEndpointURL` + `newSSRFProtectedClient`, added dual-stack IP fallback across validated resolved IPs, failed closed on HTTP redirects (`http.ErrUseLastResponse`), enforced TLS 1.2+, and hardened trailing-dot/IPv6-zone metadata endpoint checks.
+- **Attack-Graph & Discovery Alignment (`internal/adapter/container.go`, `internal/graph/builder.go`, `cmd/tricut/cmd_scan.go`)**: Added Rust local-bridge and Go Chi/Fiber/Gin/Hertz/Echo/egress discovery gates, prevented phantom Lethal Trifecta capabilities on non-agent security-surface files, mapped all 5 new rules into `findingDerivedCapabilities` and `tricut explain`, and synchronized CLI + Browser Go WASM Playground parity.
+
 ## [1.5.0] — Cross-Route Auth Surface, JVM/Deno Sandbox Escape, OAuth 2.1 DCR XSS, MCP 2025-06-18 & Enterprise Zero-FPR Hardening
 
 ### New Source-Level Deep Analyzers (+10 Detectors → 143 Total)

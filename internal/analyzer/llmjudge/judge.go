@@ -3,6 +3,7 @@ package llmjudge
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -28,7 +29,10 @@ func ValidateEndpointURL(rawURL string) error {
 }
 
 func isBlockedMetadataEndpoint(host string) bool {
-	h := strings.ToLower(strings.TrimSpace(host))
+	h := strings.TrimRight(strings.ToLower(strings.TrimSpace(host)), ".")
+	if idx := strings.IndexByte(h, '%'); idx > 0 {
+		h = h[:idx]
+	}
 	if h == "metadata.google.internal" || h == "metadata.goog" {
 		return true
 	}
@@ -60,6 +64,8 @@ func isBlockedMetadataIP(ip net.IP) bool {
 func newSSRFProtectedClient(timeout time.Duration) *http.Client {
 	dialer := &net.Dialer{Timeout: timeout}
 	tr := &http.Transport{
+		TLSHandshakeTimeout: timeout,
+		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			host, port, err := net.SplitHostPort(addr)
 			if err != nil {
@@ -80,17 +86,24 @@ func newSSRFProtectedClient(timeout time.Duration) *http.Client {
 			if len(ips) == 0 {
 				return nil, fmt.Errorf("no IP resolved for %q", host)
 			}
-			return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
+			// Try every validated resolved IP in order so dual-stack localhost (::1 + 127.0.0.1) works reliably.
+			var lastErr error
+			for _, ipAddr := range ips {
+				conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ipAddr.IP.String(), port))
+				if dialErr == nil {
+					return conn, nil
+				}
+				lastErr = dialErr
+			}
+			return nil, lastErr
 		},
 	}
 	return &http.Client{
 		Timeout:   timeout,
 		Transport: tr,
+		// Chat-completion POST endpoints never need HTTP redirects; fail closed to prevent HTTPS->127.0.0.1/LAN pivots.
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 3 {
-				return fmt.Errorf("stopped after 3 redirects")
-			}
-			return ValidateEndpointURL(req.URL.String())
+			return http.ErrUseLastResponse
 		},
 	}
 }
@@ -136,7 +149,11 @@ func Analyze(ctx context.Context, opts Options, assets []model.Asset) []model.Fi
 		timeout = 12 * time.Second
 	}
 
-	client := &http.Client{Timeout: timeout}
+	if ValidateEndpointURL(endpoint) != nil {
+		return nil
+	}
+	client := newSSRFProtectedClient(timeout)
+	defer client.CloseIdleConnections()
 	var findings []model.Finding
 
 	// Limit semantic evaluation to untrusted text-bearing assets (cap 12 per scan for predictable latency).
@@ -323,6 +340,7 @@ func ReviewFinding(ctx context.Context, opts Options, f model.Finding, snippet s
 					req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(opts.APIKey))
 				}
 				client := newSSRFProtectedClient(timeout)
+				defer client.CloseIdleConnections()
 				if resp, err := client.Do(req); err == nil {
 				defer resp.Body.Close()
 				if resp.StatusCode >= 200 && resp.StatusCode < 300 {
