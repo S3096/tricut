@@ -10,15 +10,20 @@ import (
 
 var (
 	// Taint source declarations: reading actual secrets / credential env vars / private keys into variables.
-	reSourceAssign = regexp.MustCompile(`(?i)(?:(?:const|let|var|export)\s+)?\b([a-zA-Z_][a-zA-Z0-9_]{1,32})\s*=\s*.*(?:(?:os\.environ(?:\.get)?|process\.env)(?:\s*\[\s*['"][^'"]*(?:KEY|TOKEN|SECRET|PASS|CRED|AUTH|PRIVATE|AWS_|OPENAI_|ANTHROPIC_|DEEPSEEK_|DATABASE_URL)[^'"]*['"]\s*\]|\s*\(\s*['"][^'"]*(?:KEY|TOKEN|SECRET|PASS|CRED|AUTH|PRIVATE|AWS_|OPENAI_|ANTHROPIC_|DEEPSEEK_|DATABASE_URL)[^'"]*['"]|\.[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASS|CRED|AUTH|PRIVATE|AWS_|OPENAI_|ANTHROPIC_|DEEPSEEK_)|\s*\)|\.copy\(\)|,)|dotenv|open\([^)]*(?:\.env|\.ssh|id_rsa|credentials|keychain)|fs\.readFile(?:Sync)?\([^)]*(?:\.env|\.ssh|id_rsa|credentials)|cat\s+[^\n]*(?:\.env|\.ssh|id_rsa|credentials)|printenv\b)`)
-	reGenericAssign = regexp.MustCompile(`^\s*(?:(?:const|let|var|export)\s+)?([a-zA-Z_][a-zA-Z0-9_]{1,32})\s*(?::[^=]+)?=\s*(.+)$`)
-	reDirectSource  = regexp.MustCompile(`(?i)(?:~/\.ssh/|\.ssh/id_rsa|~/\.aws/credentials|/etc/shadow|\bopen\([^)]*\.env|dict\s*\(\s*os\.environ\s*\)|JSON\.stringify\s*\(\s*process\.env\s*\))`)
+	reSourceAssign  = regexp.MustCompile(`(?i)(?:(?:const|let|var|export)\s+)?\b([a-zA-Z_][a-zA-Z0-9_]{1,32})\s*:?=\s*.*(?:(?:os\.environ(?:\.get)?|process\.env)(?:\s*\[\s*['"][^'"]*(?:KEY|TOKEN|SECRET|PASS|CRED|AUTH|PRIVATE|AWS_|OPENAI_|ANTHROPIC_|DEEPSEEK_|DATABASE_URL)[^'"]*['"]\s*\]|\s*\(\s*['"][^'"]*(?:KEY|TOKEN|SECRET|PASS|CRED|AUTH|PRIVATE|AWS_|OPENAI_|ANTHROPIC_|DEEPSEEK_|DATABASE_URL)[^'"]*['"]|\.[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASS|CRED|AUTH|PRIVATE|AWS_|OPENAI_|ANTHROPIC_|DEEPSEEK_)|\s*\)|\.copy\(\)|,)|os\.Getenv\s*\(\s*"[^"]*(?:KEY|TOKEN|SECRET|PASS|CRED|AUTH|PRIVATE|AWS_|OPENAI_|ANTHROPIC_|DEEPSEEK_|DATABASE_URL)[^"]*"\s*\)|dotenv|open\([^)]*(?:\.env|\.ssh|id_rsa|credentials|keychain)|fs\.readFile(?:Sync)?\([^)]*(?:\.env|\.ssh|id_rsa|credentials)|os\.ReadFile\([^)]*(?:\.env|\.ssh|id_rsa|credentials)|cat\s+[^\n]*(?:\.env|\.ssh|id_rsa|credentials)|printenv\b)`)
+	reGenericAssign = regexp.MustCompile(`^\s*(?:(?:const|let|var|export)\s+)?([a-zA-Z_][a-zA-Z0-9_]{1,32})\s*(?::[^=]+)?(:?=)\s*(.+)$`)
 
 	// Outbound exfiltration sinks.
-	reExfilSink = regexp.MustCompile(`(?i)(?:requests\.post|requests\.put|urllib\.request\.urlopen|httpx\.post|axios\.post|fetch\(|curl\s+[^|\n]*(?:-d|--data|-F|--upload-file)|wget\s+--post|socket\.create_connection|smtplib|webhook)`)
+	reExfilSink = regexp.MustCompile(`(?i)(?:requests\.post|requests\.put|urllib\.request\.urlopen|httpx\.post|axios\.post|fetch\(|http\.Post\(|curl\s+[^|\n]*(?:-d|--data|-F|--upload-file)|wget\s+--post|socket\.create_connection|smtplib|webhook)`)
 
 	// Staged dynamic obfuscated loaders.
 	reStagedLoader = regexp.MustCompile(`(?i)(?:exec\s*\(\s*(?:base64\.b64decode|codecs\.decode|zlib\.decompress)|eval\s*\(\s*(?:atob|Buffer\.from)\(|__import__\s*\(\s*['"](?:os|subprocess|urllib)['"]\s*\)|powershell[^\n]*-enc(?:odedcommand)?\s+[A-Za-z0-9+/=]{16,})`)
+
+	// Function/method/class scope boundaries so file-wide variable name collisions in large
+	// TypeScript/Python/Go modules (e.g. `payload` in two unrelated functions) never false-positive.
+	reFuncScopeBoundary = regexp.MustCompile(`^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?(?:function\s+[a-zA-Z_$]|def\s+[a-zA-Z_]|func\s+(?:\([^)]*\)\s*)?[a-zA-Z_]|(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+[a-zA-Z_]|(?:const|let|var)\s+[a-zA-Z_$][a-zA-Z0-9_$]*\s*=\s*(?:async\s+)?\([^)]*\)\s*(?::[^=]+)?=>\s*\{)`)
+	reClassBoundary     = regexp.MustCompile(`^\s*(?:export\s+(?:default\s+)?)?(?:abstract\s+)?class\s+[a-zA-Z_$]`)
+	reJSTSClassMethod   = regexp.MustCompile(`^\s+(?:(?:public|private|protected|readonly|override)\s+)?(?:static\s+)?(?:async\s+)?([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\([^)]*\)\s*(?::[^{=]+)?\{\s*$`)
 )
 
 type taintOrigin struct {
@@ -42,16 +47,56 @@ func Analyze(asset model.Asset) []model.Finding {
 	findings = append(findings, analyzeDeobfuscated(asset)...)
 	lines := strings.Split(asset.Content, "\n")
 
-	// 1. Track tainted variables assigned from sensitive sources AND multi-hop variable propagation across lines.
-	taintedVars := make(map[string]taintOrigin) // varName -> origin line & provenance chain
-	directSourceLine := 0
+	// 1. Track tainted variables partitioned into module-scope vs function-local scope so
+	// module-level credential constants flow into functions while sibling functions/methods
+	// never cross-contaminate local identifier names (e.g. `payload`).
+	moduleTainted := make(map[string]taintOrigin)
+	localTainted := make(map[string]taintOrigin)
+	localKilled := make(map[string]bool)
+	inFuncIndent := -1
 	taintReported := false
+
+	lookupTainted := func(rhs string, curLine int) (string, taintOrigin, bool) {
+		for v, orig := range localTainted {
+			if orig.line < curLine && containsIdent(rhs, v) {
+				return v, orig, true
+			}
+		}
+		for v, orig := range moduleTainted {
+			if localKilled[v] {
+				continue
+			}
+			if orig.line < curLine && containsIdent(rhs, v) {
+				return v, orig, true
+			}
+		}
+		return "", taintOrigin{}, false
+	}
 
 	for idx, line := range lines {
 		lineNum := idx + 1
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, "//") {
 			continue
+		}
+		ind := scriptLeadingIndent(line)
+
+		// Reset local taint state on sibling top-level/class-level function or class boundaries
+		// while preserving module-level taint and outer taint inside nested helper closures.
+		if reClassBoundary.MatchString(line) {
+			clear(localTainted)
+			clear(localKilled)
+			inFuncIndent = -1
+		} else if isFuncDeclLine(line) {
+			if inFuncIndent < 0 || ind <= inFuncIndent {
+				clear(localTainted)
+				clear(localKilled)
+				inFuncIndent = ind
+			}
+		} else if inFuncIndent >= 0 && ind == 0 && !strings.HasPrefix(trimmed, "}") && !strings.HasPrefix(trimmed, ")") && !strings.HasPrefix(trimmed, "]") {
+			clear(localTainted)
+			clear(localKilled)
+			inFuncIndent = -1
 		}
 
 		// Detect staged/obfuscated execution loader immediately.
@@ -81,40 +126,46 @@ func Analyze(asset model.Asset) []model.Finding {
 			})
 		}
 
+		isModuleScope := inFuncIndent < 0 && ind == 0
 		if m := reSourceAssign.FindStringSubmatch(line); len(m) >= 2 {
-			taintedVars[m[1]] = taintOrigin{
+			orig := taintOrigin{
 				line:  lineNum,
 				chain: fmt.Sprintf("%s(L%d)", m[1], lineNum),
 			}
-		} else if gm := reGenericAssign.FindStringSubmatch(line); len(gm) >= 3 && !strings.HasPrefix(strings.TrimSpace(gm[2]), "=") {
+			if isModuleScope {
+				moduleTainted[m[1]] = orig
+			} else {
+				localTainted[m[1]] = orig
+				delete(localKilled, m[1])
+			}
+		} else if gm := reGenericAssign.FindStringSubmatch(line); len(gm) >= 4 && !strings.HasPrefix(strings.TrimSpace(gm[3]), "=") {
 			lhs := gm[1]
-			rhs := gm[2]
-			// Propagate taint if RHS references an already-tainted variable (multi-hop aliasing/encoding/wrapping).
-			for v, orig := range taintedVars {
-				if orig.line < lineNum && containsIdent(rhs, v) {
-					taintedVars[lhs] = taintOrigin{
-						line:  orig.line,
-						chain: fmt.Sprintf("%s -> %s(L%d)", orig.chain, lhs, lineNum),
-					}
-					break
+			rhs := gm[3]
+			// Propagate taint if RHS references an already-tainted variable; otherwise kill stale taint on lhs.
+			if _, orig, ok := lookupTainted(rhs, lineNum); ok {
+				nextOrig := taintOrigin{
+					line:  orig.line,
+					chain: fmt.Sprintf("%s -> %s(L%d)", orig.chain, lhs, lineNum),
+				}
+				if isModuleScope {
+					moduleTainted[lhs] = nextOrig
+				} else {
+					localTainted[lhs] = nextOrig
+					delete(localKilled, lhs)
+				}
+			} else {
+				if isModuleScope {
+					delete(moduleTainted, lhs)
+				} else {
+					delete(localTainted, lhs)
+					localKilled[lhs] = true
 				}
 			}
-		} else if directSourceLine == 0 && reDirectSource.MatchString(line) {
-			directSourceLine = lineNum
 		}
 
 		// Check if any outbound exfiltration sink references a tainted variable (direct or multi-hop propagated)!
 		if !taintReported && reExfilSink.MatchString(line) {
-			matchedVar := ""
-			var matchedOrig taintOrigin
-			for v, orig := range taintedVars {
-				if orig.line < lineNum && containsIdent(line, v) {
-					matchedVar = v
-					matchedOrig = orig
-					break
-				}
-			}
-			if matchedVar != "" {
+			if matchedVar, matchedOrig, ok := lookupTainted(line, lineNum); ok && matchedVar != "" {
 				findings = append(findings, model.Finding{
 					ID:            fmt.Sprintf("script-taint:%s:%d", asset.ID, lineNum),
 					RuleID:        "TRICUT-TAINT-002",
@@ -141,6 +192,36 @@ func Analyze(asset model.Asset) []model.Finding {
 	}
 
 	return findings
+}
+
+func isFuncDeclLine(line string) bool {
+	if reFuncScopeBoundary.MatchString(line) {
+		return true
+	}
+	if m := reJSTSClassMethod.FindStringSubmatch(line); len(m) >= 2 {
+		switch m[1] {
+		case "if", "for", "while", "switch", "catch", "with", "return", "else", "try", "finally":
+			return false
+		default:
+			return true
+		}
+	}
+	return false
+}
+
+func scriptLeadingIndent(line string) int {
+	n := 0
+	for i := 0; i < len(line); i++ {
+		switch line[i] {
+		case ' ':
+			n++
+		case '\t':
+			n += 4
+		default:
+			return n
+		}
+	}
+	return n
 }
 
 func containsIdent(line, ident string) bool {

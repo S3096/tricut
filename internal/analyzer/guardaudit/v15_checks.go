@@ -36,8 +36,11 @@ var (
 	reGeneratedRandomName = regexp.MustCompile(`(?i)(?:UUID\.randomUUID\s*\(|uuid\.uuid4\s*\(|crypto\.randomUUID\s*\()`)
 
 	// --- TRICUT-ASYM-010: Asymmetric Host-Side Git Execution Hardening ---
-	reGitHardenedFlag   = regexp.MustCompile(`(?i)(?:core\.hooksPath=/dev/null|GIT_CONFIG_NOSYSTEM=1|core\.sshCommand=false|core\.fsmonitor=|protocol\.allow=never|protocol\.ext\.allow=never)`)
-	reRawGitExecCall    = regexp.MustCompile(`(?s)(?:exec\.Command(?:Context)?\s*\([^;]{0,80}"git"|subprocess\.(?:run|Popen|check_output|call)\s*\(\s*\[\s*["']git["'])`)
+	reGitHardenedFlag    = regexp.MustCompile(`(?i)(?:core\.hooksPath=/dev/null|GIT_CONFIG_NOSYSTEM=1|core\.sshCommand=false|core\.fsmonitor=|protocol\.allow=never|protocol\.ext\.allow=never)`)
+	reGitHooksAndFSMon   = regexp.MustCompile(`(?i)(?:core\.fsmonitor=|core\.sshCommand=false|GIT_CONFIG_NOSYSTEM=1)`)
+	reGitStageOrArchive  = regexp.MustCompile(`(?i)(?:["']add["']\s*,\s*["'](?:-A|--all|\.)["']|["']git["'][^\n]{0,160}["']archive["']|\bgit\b[^\n]{0,120}\b(?:add\s+(?:-A|--all|\.)|archive\b))`)
+	reGitWorktreePinned  = regexp.MustCompile(`(?i)(?:core\.worktree|--work-tree|GIT_WORK_TREE)`)
+	reRawGitExecCall     = regexp.MustCompile(`(?s)(?:exec\.Command(?:Context)?\s*\([^;]{0,80}"git"|subprocess\.(?:run|Popen|check_output|call)\s*\(\s*\[\s*["']git["']|(?:spawn|execFile)(?:Sync)?\s*\(\s*["']git["'])`)
 	reBenignGitMetaArgs = regexp.MustCompile(`(?i)["'](?:--version|--help)["']`)
 	reGitHardenedHelper = regexp.MustCompile(`(?i)\b(?:hardenedGit|safeGit|runSafeGit|gitSafeArgs|gitSafeConfig|hardened_git|safe_git)\b`)
 	reCIScriptPath      = regexp.MustCompile(`(?i)/(?:\.github|scripts/ci|tools|hack)/`)
@@ -333,6 +336,40 @@ func checkAsymmetricGitHardening(group []model.Asset, maskedByIdx []string) []mo
 			continue
 		}
 		m := maskedByIdx[i]
+		// Variant 10B: Host-side Git workspace hardening explicitly neutralizes core.hooksPath & fsmonitor/sshCommand
+		// before staging/archiving an agent-writable workspace (`git add -A` / `git archive`) yet omits `core.worktree`,
+		// `core.bare=false`, and `--work-tree`, letting a tampered `.git/config` redirect staging to host directories.
+		if strings.Contains(strings.ToLower(m), "core.hookspath") &&
+			reGitHooksAndFSMon.MatchString(m) &&
+			reGitStageOrArchive.MatchString(m) &&
+			!reGitWorktreePinned.MatchString(m) {
+			if wtLoc := reGitStageOrArchive.FindStringIndex(m); wtLoc != nil {
+				line := lineNumber(a.Content, wtLoc[0])
+				ev := strings.TrimSpace(firstLine(m[wtLoc[0]:minInt(len(m), wtLoc[1]+24)]))
+				out = append(out, model.Finding{
+					ID:            fmt.Sprintf("TRICUT-ASYM-010:%s:%d", a.ID, line),
+					RuleID:        "TRICUT-ASYM-010",
+					Title:         "Incomplete Host-Side Git Hardening: Omits `core.worktree` / `--work-tree` Before Staging Agent Workspace",
+					TitleZH:       "宿主机侧 Git 安全加固不完整：已禁用 hooks/fsmonitor 但遗漏 `core.worktree`/`--work-tree`（工作树重定向窃密）",
+					Description:   "This host-side Git wrapper neutralizes `core.hooksPath` and `core.fsmonitor`/`core.sshCommand` before running `git add -A` / `git archive` on an agent-writable workspace, but omits `-c core.worktree=<cwd>`, `-c core.bare=false`, and `--work-tree <cwd>`. A compromised agent can set `core.worktree = /etc` or `~/.ssh` in `.git/config` so the host stages and exfiltrates arbitrary host files.",
+					DescriptionZH: "该宿主机 Git 加固封装虽在执行 `git add -A`/`git archive` 前禁用了 `core.hooksPath` 与 `core.fsmonitor`，但遗漏了 `-c core.worktree=<cwd>`、`-c core.bare=false` 与 `--work-tree <cwd>`，受控智能体只需改写 `.git/config` 的 `core.worktree` 即可诱使宿主机打包窃取 `/etc` 或 `~/.ssh` 等敏感目录。",
+					Severity:      model.SeverityCritical,
+					CVSS:          9.1,
+					OWASPASI:      []string{"ASI02", "ASI05"},
+					CWE:           []string{"CWE-22", "CWE-73"},
+					Adapter:       a.Adapter,
+					AssetID:       a.ID,
+					FilePath:      a.Path,
+					Line:          line,
+					Evidence:      fmt.Sprintf("hardened git %s neutralizes core.hooksPath but omits core.worktree / --work-tree", ev),
+					Remediation:   "Pass `-c core.bare=false -c core.worktree=<workspace> --work-tree <workspace> --git-dir <workspace>/.git` (and set `GIT_CONFIG_NOSYSTEM=1`) before every host-side `git add`/`status`/`archive` on untrusted workspaces.",
+					RemediationZH: "在宿主机对不可信工作区执行 `git add`/`status`/`archive` 前，强制显式附加 `-c core.bare=false -c core.worktree=<workspace> --work-tree <workspace> --git-dir <workspace>/.git` 与 `GIT_CONFIG_NOSYSTEM=1`。",
+					FixCost:       1,
+				})
+				continue
+			}
+		}
+
 		if reGitHardenedHelper.MatchString(m) {
 			continue
 		}

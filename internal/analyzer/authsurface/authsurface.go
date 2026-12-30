@@ -75,6 +75,7 @@ func AnalyzeAssets(assets []model.Asset) []model.Finding {
 			maskedByIdx[i] = maskComments(a.Content, isPy)
 		}
 		out = append(out, checkFastAPIRawHeaderBypass(g, maskedByIdx)...)
+		out = append(out, checkFastAPIDirectCallDependencyBypass(g, maskedByIdx)...)
 		out = append(out, checkSpringPartialInterceptorGap(g, maskedByIdx)...)
 		out = append(out, checkGoProxyWasmFailOpen(g, maskedByIdx)...)
 		out = append(out, checkGoWebAuthConsistency(g)...)

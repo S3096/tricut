@@ -19,7 +19,11 @@ var (
 	reAIActionHint         = regexp.MustCompile(`(?i)(?:uses:\s*[^\n]*(?:claude|anthropic|openai|gemini|codex|copilot|cursor|aider|openclaw|mcp|llm|ai[-_]agent)|run:[^\n]*(?:\b(?:claude|codex|gemini|aider|openclaw|opencode|goose)\b|mcp-server)|\b(?:anthropic|openai|gemini|claude|copilot)[-_](?:api[-_]?key|token)\b|github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)|pull_request_target)`)
 	reStrictAIAgentHint    = regexp.MustCompile(`(?i)(?:uses:\s*[^\n]*(?:claude|anthropic|openai|gemini|codex|copilot|cursor|aider|openclaw|mcp|llm|ai[-_]agent)|run:[^\n]*(?:\b(?:claude|codex|gemini|aider|openclaw|opencode|goose)\b|mcp-server)|\b(?:anthropic|openai|gemini|claude|copilot)[-_](?:api[-_]?key|token)\b)`)
 	reUntrustedEventField  = regexp.MustCompile(`(?i)github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)`)
-	reCICDMaintainerGate   = regexp.MustCompile(`(?i)(?:author_association\s*==\s*['"](?:OWNER|MEMBER|COLLABORATOR)['"]|contains\s*\(\s*fromJSON\s*\([^)]*(?:OWNER|MEMBER|COLLABORATOR)[^)]*\)\s*,\s*github\.event\.[^)]*author_association\s*\)|github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository|github\.event\.pull_request\.head\.repo\.fork\s*==\s*false|!\s*github\.event\.pull_request\.head\.repo\.fork|github\.event\.pull_request\.merged\s*==\s*true)`)
+	reCICDMaintainerGate    = regexp.MustCompile(`(?i)(?:author_association\s*==\s*['"](?:OWNER|MEMBER|COLLABORATOR)['"]|contains\s*\(\s*fromJSON\s*\([^)]*(?:OWNER|MEMBER|COLLABORATOR)[^)]*\)\s*,\s*github\.event\.[^)]*author_association\s*\)|github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository|github\.event\.pull_request\.head\.repo\.fork\s*==\s*false|!\s*github\.event\.pull_request\.head\.repo\.fork|github\.event\.pull_request\.merged\s*==\s*true)`)
+	reCICDUpstreamGateNeeds = regexp.MustCompile(`(?is)\bneeds\s*:\s*(?:\[\s*|\n[ \t]*-[ \t]+)?[a-z0-9_-]*(?:gate|auth|perm|check|verify)[a-z0-9_-]*`)
+	reCICDCollabPermCheck   = regexp.MustCompile(`(?i)(?:getCollaboratorPermissionLevel|collaborator[^\n]{0,40}permission|permission\s*(?:===?|==|in|\.(?:includes|has))\s*[^\n]{0,80}(?:admin|write|maintain))`)
+	reCICDPersistFalse      = regexp.MustCompile(`(?i)\bpersist-credentials\s*:\s*false\b`)
+	reCICDReadOnlyAgent     = regexp.MustCompile(`(?i)(?::read-only\b|--read-only\b|\bread_?only\s*:\s*true\b|\bmode\s*:\s*["']?read-only["']?)`)
 	reCICDPRTargetActive   = regexp.MustCompile(`(?m)(?:^\s*(?:-\s*)?pull_request_target\s*(?::|$)|^\s*on\s*:\s*(?:\[[^\]]*\bpull_request_target\b[^\]]*\]|pull_request_target\s*$))`)
 	reCICDWriteRiskPerm    = regexp.MustCompile(`(?im)^\s*(?:permissions\s*:\s*write-all\b|contents\s*:\s*write\b|actions\s*:\s*write\b|id-token\s*:\s*write\b|packages\s*:\s*write\b)`)
 	reCICDAnyWritePerm     = regexp.MustCompile(`(?im)^\s*(?:permissions\s*:\s*write-all\b|[a-z-]+\s*:\s*write\b)`)
@@ -143,7 +147,13 @@ func (a CICDAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					return nil
 				}
 				capSet := map[model.Capability]bool{}
-				hasMaintainerGate := reCICDMaintainerGate.MatchString(masked)
+				hasUpstreamGateReadOnly := reCICDUpstreamGateNeeds.MatchString(masked) &&
+					reCICDCollabPermCheck.MatchString(masked) &&
+					reCICDPersistFalse.MatchString(masked) &&
+					reCICDReadOnlyAgent.MatchString(masked) &&
+					!reCICDUntrustedHeadRef.MatchString(masked) &&
+					!reCICDWriteRiskPerm.MatchString(masked)
+				hasMaintainerGate := reCICDMaintainerGate.MatchString(masked) || hasUpstreamGateReadOnly
 				hasUntrustedPayload := HasUnsafeEventInterpolation(masked)
 				hasUngatedPRTarget := reCICDPRTargetActive.MatchString(masked) && !hasMaintainerGate
 				if hasUntrustedPayload || hasUngatedPRTarget {

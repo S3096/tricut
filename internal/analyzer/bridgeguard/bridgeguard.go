@@ -104,6 +104,7 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 	repoHasHostLaunch := false
 	repoHasBrowserBridge := false
 	repoHasDefaultEnforce := false
+	repoHasPyAppAuthMW := false
 
 	for i, a := range group {
 		ext := strings.ToLower(filepath.Ext(a.Path))
@@ -121,6 +122,9 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 		if ext == ".rs" && reRustDefaultEnforceAuth.MatchString(m) {
 			repoHasDefaultEnforce = true
 		}
+		if ext == ".py" && rePyAppGlobalAuthMW.MatchString(m) {
+			repoHasPyAppAuthMW = true
+		}
 	}
 
 	var out []model.Finding
@@ -130,13 +134,16 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 
 		w1 := checkWeakLocalWSAuth(a, m, ext, repoHasWSAuthEnforced, repoHasHostLaunch, repoHasBrowserBridge, repoHasDefaultEnforce)
 		if len(w1) == 0 {
-			w1 = checkLoopbackAdminAndNamedPipe(a, m, repoHasWSAuthEnforced)
+			w1 = checkLoopbackAdminAndNamedPipe(a, m, ext, repoHasPyAppAuthMW)
 		}
 		out = append(out, w1...)
 
 		ps := checkPowerShellUnicodeQuote(a, m)
 		if len(ps) == 0 {
 			ps = checkPowerShellQuoteStateDesync(a, m)
+		}
+		if len(ps) == 0 {
+			ps = checkStandalonePowerShellOrCmdStart(a, m, ext)
 		}
 		out = append(out, ps...)
 

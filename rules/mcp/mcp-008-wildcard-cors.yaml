@@ -21,7 +21,7 @@ match:
     - type: regex
       pattern: '(?im)^[^#/*\n]*(?:"allowedOrigins"\s*:\s*\[\s*"\*"\s*\]|Access-Control-Allow-Origin["'']?\s*[:=,]\s*["'']?\*["'']?|OLLAMA_ORIGINS\s*[:=]\s*["'']?\*["'']?)'
 exclude_patterns:
-  - '(?i)/\.well-known/(?:oauth-(?:protected-resource|authorization-server)|mcp(?:/|\.json|\b)|openid-configuration)'
+  - '(?i)/\.well-known/(?:oauth-(?:protected-resource|authorization-server)|mcp(?:/|\.json|\b)|openid-configuration|agent(?:-card)?\.json|jwks\.json|a2a(?:/|["''\s]|$))'
   - '(?i)Content-Security-Policy[^\n]{0,160}sandbox[^\n]{0,160}connect-src\s+[''"]?none[''"]?'
 remediation:
   autofix_id: ""

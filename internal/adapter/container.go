@@ -179,10 +179,11 @@ func hasSecuritySurfaceHint(lower string) bool {
 		(strings.Contains(lower, "cmd") || strings.Contains(lower, "shlex") || strings.Contains(lower, "tree_sitter") || strings.Contains(lower, "tree-sitter") || strings.Contains(lower, "printf")) {
 		return true
 	}
-	// FastAPI / gateway cross-route auth & standalone symmetric crypto helper surface (including lazy-mounted routers)
-	if ((strings.Contains(lower, "apirouter") || strings.Contains(lower, "@app.") || strings.Contains(lower, "@router.")) &&
-		(strings.Contains(lower, "depends(") || strings.Contains(lower, "x-user-id") || strings.Contains(lower, "header(") ||
-			strings.Contains(lower, "decrypt") || strings.Contains(lower, "encrypt"))) ||
+	// FastAPI / gateway cross-route auth & standalone symmetric crypto helper surface (including lazy-mounted routers & app auth middleware)
+	if (strings.Contains(lower, "fastapi") && strings.Contains(lower, "add_middleware")) ||
+		((strings.Contains(lower, "apirouter") || strings.Contains(lower, "@app.") || strings.Contains(lower, "@router.")) &&
+			(strings.Contains(lower, "depends(") || strings.Contains(lower, "security(") || strings.Contains(lower, "x-user-id") || strings.Contains(lower, "header(") ||
+				strings.Contains(lower, "decrypt") || strings.Contains(lower, "encrypt") || strings.Contains(lower, "from "))) ||
 		((strings.Contains(lower, "def encrypt_") || strings.Contains(lower, "function encrypt")) &&
 			(strings.Contains(lower, "def decrypt_") || strings.Contains(lower, "function decrypt"))) {
 		return true
@@ -193,10 +194,11 @@ func hasSecuritySurfaceHint(lower string) bool {
 			strings.Contains(lower, "store_file") || strings.Contains(lower, "storefile") || strings.Contains(lower, "writeuploadedfile")) {
 		return true
 	}
-	// Host-side git workspace hardening / subprocess CLI argument unpacking / PowerShell quoting surface
+	// Host-side git workspace hardening / subprocess CLI argument unpacking / PowerShell quoting / Windows cmd start surface
 	if strings.Contains(lower, "core.hookspath") || strings.Contains(lower, "git_config_nosystem") ||
 		(strings.Contains(lower, "subprocess") && (strings.Contains(lower, ".extend(") || strings.Contains(lower, `["git"`) || strings.Contains(lower, `['git'`))) ||
-		((strings.Contains(lower, "powershell") || strings.Contains(lower, "pwsh")) && (strings.Contains(lower, "-command") || strings.Contains(lower, `"-c"`) || strings.Contains(lower, `'-c'`) || strings.Contains(lower, `"/c"`) || strings.Contains(lower, "replace(") || strings.Contains(lower, "replaceall(") || strings.Contains(lower, "quotestate") || strings.Contains(lower, "quote_state"))) {
+		((strings.Contains(lower, "powershell") || strings.Contains(lower, "pwsh") || strings.Contains(lower, "ps1")) && (strings.Contains(lower, "-command") || strings.Contains(lower, `"-c"`) || strings.Contains(lower, `'-c'`) || strings.Contains(lower, `"/c"`) || strings.Contains(lower, "replace(") || strings.Contains(lower, "replaceall(") || strings.Contains(lower, "quotestate") || strings.Contains(lower, "quote_state"))) ||
+		((strings.Contains(lower, `"/c"`) || strings.Contains(lower, `'/c'`)) && (strings.Contains(lower, `"start"`) || strings.Contains(lower, `'start'`))) {
 		return true
 	}
 	// Browser / WebDriver BiDi / CDP protocol bridge, MV3 extension DNR/subframe guards, & local WebSocket daemon surface
@@ -240,10 +242,24 @@ func hasSecuritySurfaceHint(lower string) bool {
 		(strings.Contains(lower, "createnamedpipe") || ((strings.Contains(lower, `\\.\pipe\`) || strings.Contains(lower, `\\\\.\\pipe\\`)) && (strings.Contains(lower, "createserver") || strings.Contains(lower, "namedpipeserver") || strings.Contains(lower, "create_named_pipe")))) {
 		return true
 	}
-	// MCP stdio config launcher / network MCP config URL validator surface
-	if strings.Contains(lower, "stdioserverparameters") || strings.Contains(lower, "stdioclienttransport") ||
+	// MCP stdio config launcher, pre-confirm deploy/build execution, HTTP tunnel proxy, archive symlink, SQL read-only, & broken SSRF guard surfaces
+	if strings.Contains(lower, "stdioserverparameters") || strings.Contains(lower, "stdioclienttransport") || strings.Contains(lower, "stdio_client") ||
 		((strings.Contains(lower, "mcp_config") || strings.Contains(lower, "connection_url")) &&
-			(strings.Contains(lower, "urlsplit") || strings.Contains(lower, "urlparse") || strings.Contains(lower, "new url("))) {
+			(strings.Contains(lower, "urlsplit") || strings.Contains(lower, "urlparse") || strings.Contains(lower, "new url("))) ||
+		((strings.Contains(lower, "createserver") || strings.Contains(lower, "express()") || strings.Contains(lower, "fastify()")) && strings.Contains(lower, "return true") && strings.Contains(lower, "token")) ||
+		(strings.Contains(lower, "confirm") && (strings.Contains(lower, "resolveconfig") || strings.Contains(lower, "loadconfig") || strings.Contains(lower, "loaduserconfig") || strings.Contains(lower, "importconfig") || strings.Contains(lower, "execsync(") || strings.Contains(lower, "execfilesync(") || strings.Contains(lower, "spawnsync(") || strings.Contains(lower, "subprocess.run") || strings.Contains(lower, "subprocess.popen") || strings.Contains(lower, "buildcommand") || strings.Contains(lower, "build_command") || strings.Contains(lower, "runbuild"))) ||
+		((strings.Contains(lower, "unquote(") || strings.Contains(lower, "unquote_plus(") || strings.Contains(lower, "decodeuricomponent(") || strings.Contains(lower, "decodeuri(")) &&
+			(strings.Contains(lower, "httpx") || strings.Contains(lower, "asgitransport") || strings.Contains(lower, "fetch(") || strings.Contains(lower, "aiohttp") || strings.Contains(lower, "reverseproxy"))) ||
+		((strings.Contains(lower, "chmodsync(") || strings.Contains(lower, "promises.chmod(") || strings.Contains(lower, "os.chmod(") || (strings.Contains(lower, "path.relative(") && strings.Contains(lower, "dirname("))) &&
+			(strings.Contains(lower, "tar") || strings.Contains(lower, "extract") || strings.Contains(lower, "archive") || strings.Contains(lower, "rootfs") || strings.Contains(lower, "sandbox") || strings.Contains(lower, "workspace") || strings.Contains(lower, "collector") || strings.Contains(lower, "unpack") || strings.Contains(lower, "unzip"))) ||
+		((strings.Contains(lower, "readonlyhint") || strings.Contains(lower, "isreadonlyquery") || strings.Contains(lower, "read_only_sql") || strings.Contains(lower, "readonly_sql") || strings.Contains(lower, "validatereadonlysql") || strings.Contains(lower, "read_only_query") || strings.Contains(lower, "execute_read_only") || strings.Contains(lower, "validate_read_only") || strings.Contains(lower, "check_read_only")) &&
+			(strings.Contains(lower, "select") || strings.Contains(lower, "insert") || strings.Contains(lower, "delete") || strings.Contains(lower, "drop") || strings.Contains(lower, "update"))) ||
+		(strings.Contains(lower, "is_link_local") && (strings.Contains(lower, "allow") || strings.Contains(lower, "private") || strings.Contains(lower, "lan"))) ||
+		((strings.Contains(lower, "follow_redirects") || strings.Contains(lower, "allow_redirects")) && strings.Contains(lower, "true")) ||
+		strings.Contains(lower, `redirect: "follow"`) || strings.Contains(lower, `redirect: 'follow'`) ||
+		((strings.Contains(lower, "download_attachment") || strings.Contains(lower, "download_media") || strings.Contains(lower, "fetch_attachment") || strings.Contains(lower, "fetch_media") || strings.Contains(lower, "download_file_from_url") || strings.Contains(lower, "attachment") || strings.Contains(lower, "media_url") || strings.Contains(lower, "file_url") || strings.Contains(lower, "image_url") || strings.Contains(lower, "avatar_url") || strings.Contains(lower, "voice_url") || strings.Contains(lower, "audio_url") || strings.Contains(lower, "download_url")) &&
+			(strings.Contains(lower, "is_authorized") || strings.Contains(lower, "allowed_users") || strings.Contains(lower, "allowed_senders") || strings.Contains(lower, "sender_allowlist") || strings.Contains(lower, "is_allowed_user") || strings.Contains(lower, "check_sender") || strings.Contains(lower, "verify_sender") || strings.Contains(lower, "require_auth") || strings.Contains(lower, "check_permission") || strings.Contains(lower, "verify_signature") || strings.Contains(lower, "verify_webhook"))) ||
+		((strings.Contains(lower, `"127.0.0.1"`) || strings.Contains(lower, `'127.0.0.1'`)) && (strings.Contains(lower, "ssrf") || strings.Contains(lower, "blocked") || strings.Contains(lower, "private"))) {
 		return true
 	}
 	// Explicit cloud-metadata / private-IP SSRF guard module (including standalone validator modules)
@@ -302,7 +318,8 @@ var goMCPSDKImports = []string{
 func IsTestCodePath(rel, nameLower string) bool {
 	norm := "/" + strings.ToLower(filepath.ToSlash(rel))
 	if strings.Contains(norm, "/tests/") || strings.Contains(norm, "/__tests__/") ||
-		strings.Contains(norm, "/test/") || strings.Contains(norm, "/testdata/") ||
+		strings.Contains(norm, "/test/") || strings.Contains(norm, "/testing/") ||
+		strings.Contains(norm, "/testdata/") ||
 		strings.Contains(norm, "/testcase/") || strings.Contains(norm, "/testcases/") ||
 		strings.Contains(norm, "/test-servers/") || strings.Contains(norm, "/__mocks__/") ||
 		strings.Contains(norm, "/e2e/") || strings.Contains(norm, "/evals/") ||
@@ -313,6 +330,14 @@ func IsTestCodePath(rel, nameLower string) bool {
 		return true
 	}
 	if strings.Contains(norm, "/src/data/") && (strings.Contains(nameLower, "prompt") || strings.Contains(nameLower, "compliance")) {
+		return true
+	}
+	if strings.HasPrefix(nameLower, "fake-") || strings.HasPrefix(nameLower, "fake_") ||
+		strings.Contains(nameLower, "-fake.") || strings.Contains(nameLower, "_fake.") ||
+		strings.HasPrefix(nameLower, "mock-") || strings.HasPrefix(nameLower, "mock_") ||
+		strings.Contains(nameLower, "-mock.") || strings.Contains(nameLower, "_mock.") ||
+		strings.HasPrefix(nameLower, "stub-") || strings.HasPrefix(nameLower, "stub_") ||
+		strings.Contains(nameLower, "-stub.") || strings.Contains(nameLower, "_stub.") {
 		return true
 	}
 	return strings.HasSuffix(nameLower, "_test.go") ||
@@ -346,6 +371,8 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 		}
 		var repoAssets []model.Asset
 		var httpSiblings []siblingCandidate
+		var goFSSiblings []siblingCandidate
+		goOpenRootPkgs := map[string]bool{}
 		repoHasAIOrMCP := false
 		repoHasSSRFGuard := false
 
@@ -366,6 +393,7 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				// Verify real Go import declarations via stdlib go/parser (ImportsOnly) so
 				// string literals or scanner regex definitions never trigger false positives.
 				isGoMCP := false
+				importsOS := false
 				importsOSExec := false
 				importsPathFilepath := false
 				importsNetHTTP := false
@@ -380,6 +408,8 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 							continue
 						}
 						switch impPath {
+						case "os":
+							importsOS = true
 						case "os/exec":
 							importsOSExec = true
 						case "path/filepath":
@@ -411,6 +441,10 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 						}
 					}
 				}
+				isGoOpenRoot := importsOS && strings.Contains(content, "os.OpenRoot(")
+				if isGoOpenRoot {
+					goOpenRootPkgs[filepath.Clean(filepath.Dir(path))] = true
+				}
 				if !isGoMCP {
 					if importsHTTPTest {
 						return nil
@@ -423,7 +457,11 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 						strings.Contains(content, `exec.Command("git"`) ||
 						(strings.Contains(content, `exec.CommandContext(`) && strings.Contains(content, `"git"`)))
 					isGoArgvUnpack := importsOSExec && strings.Contains(content, "exec.Command") && strings.Contains(content, "append(") && strings.Contains(content, "...)")
-					isGoPowerShell := importsOSExec && (strings.Contains(lowGo, "powershell") || strings.Contains(lowGo, "pwsh"))
+					isGoPowerShell := (importsOSExec && (strings.Contains(lowGo, "powershell") || strings.Contains(lowGo, "pwsh") ||
+						(strings.Contains(lowGo, `"/c"`) && strings.Contains(lowGo, `"start"`)))) ||
+						((strings.Contains(lowGo, "powershell") || strings.Contains(lowGo, "pwsh") || strings.Contains(lowGo, "ps1")) &&
+							(strings.Contains(content, "strings.ReplaceAll(") || strings.Contains(content, "strings.Replace(")) &&
+							strings.Contains(content, `"'"`) && strings.Contains(content, `"''"`))
 					isGoTmux := importsOSExec && strings.Contains(lowGo, "tmux") && strings.Contains(lowGo, "send-keys")
 					isGoWSOrCORS := importsGoWS || (importsGoWebFW && (strings.Contains(content, "middleware.CORS(") || strings.Contains(content, "cors.Default(") || strings.Contains(content, "cors.New(")))
 					isGoSandboxSpec := (strings.Contains(content, "Privileged:") || strings.Contains(content, "SYS_ADMIN") || strings.Contains(content, "Unconfined") || strings.Contains(content, "/dev/kvm") || strings.Contains(content, "MaskedPaths")) && (strings.Contains(content, "SecurityContext") || strings.Contains(content, "HostConfig") || strings.Contains(content, "PodSpec") || strings.Contains(content, "CapAdd"))
@@ -439,6 +477,7 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 							strings.Contains(content, ".With(") || strings.Contains(content, ".All(") || strings.Contains(content, ".Add(") ||
 							strings.Contains(content, ".Method(") || strings.Contains(content, ".MethodFunc(") ||
 							strings.Contains(content, ".Handle(") || strings.Contains(content, ".HandleFunc(") ||
+							strings.Contains(content, "http.NewServeMux") ||
 							strings.Contains(content, "http.ListenAndServe") || strings.Contains(content, "http.Server") ||
 							strings.Contains(content, "*gin.Context") || strings.Contains(content, "*app.RequestContext") ||
 							strings.Contains(content, "echo.Context") || strings.Contains(content, "*fiber.Ctx") ||
@@ -451,7 +490,23 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 							strings.Contains(content, "IsPrivate(") || strings.Contains(content, "IsLinkLocalUnicast(") ||
 							(strings.Contains(content, "169.254.169.254") && (strings.Contains(content, "net.ParseIP") || strings.Contains(content, "net.Dialer") || strings.Contains(content, "http.Client"))) ||
 							(strings.Contains(content, "http.Client") && (strings.Contains(content, "http.NewRequest") || strings.Contains(content, ".Do(") || strings.Contains(content, ".Get(") || strings.Contains(content, ".Post(") || strings.Contains(content, "Timeout:"))))
-					if !isGoGitSurface && !isGoArgvUnpack && !isGoPowerShell && !isGoTmux && !isGoWSOrCORS && !isGoSandboxSpec && !isGoNamedPipe && !isGoProxyWasm && !isGoFileMgr && !isGoWebAuth && !isGoEgress {
+					isGoProxyUnescape := importsNetHTTP && strings.Contains(content, "PathUnescape(")
+					isGoSQLReadOnly := (strings.Contains(lowGo, "readonlyhint") || strings.Contains(lowGo, "isreadonlyquery") ||
+						strings.Contains(lowGo, "read_only_sql") || strings.Contains(lowGo, "readonly_sql") ||
+						strings.Contains(lowGo, "validatereadonlysql") || strings.Contains(lowGo, "read_only_query") ||
+						strings.Contains(lowGo, "execute_read_only")) &&
+						(strings.Contains(lowGo, "select|") || strings.Contains(lowGo, "insert|") || strings.Contains(lowGo, "delete|") || strings.Contains(lowGo, "drop|"))
+					isGoLinkLocalSSRF := (importsNetHTTP || importsNet || strings.Contains(content, `"net/url"`)) &&
+						((strings.Contains(content, "IsLinkLocalUnicast") && (strings.Contains(lowGo, "allow") || strings.Contains(lowGo, "private"))) ||
+							(strings.Contains(content, `"127.0.0.1"`) && (strings.Contains(lowGo, "ssrf") || strings.Contains(lowGo, "blocked") || strings.Contains(lowGo, "private"))))
+					if !isGoGitSurface && !isGoArgvUnpack && !isGoPowerShell && !isGoTmux && !isGoWSOrCORS && !isGoSandboxSpec && !isGoNamedPipe && !isGoProxyWasm && !isGoFileMgr && !isGoWebAuth && !isGoEgress && !isGoOpenRoot && !isGoProxyUnescape && !isGoSQLReadOnly && !isGoLinkLocalSSRF {
+						if importsOS && (strings.Contains(content, "os.ReadFile(") || strings.Contains(content, "os.WriteFile(") ||
+							strings.Contains(content, "os.OpenFile(") || strings.Contains(content, "os.Rename(") ||
+							strings.Contains(content, "os.Remove(") || strings.Contains(content, "os.RemoveAll(") || strings.Contains(content, "os.Chmod(")) {
+							goFSSiblings = append(goFSSiblings, siblingCandidate{
+								path: path, rel: rel, ext: ext, content: content, hash: hash, lower: lowGo,
+							})
+						}
 						return nil
 					}
 				}
@@ -507,7 +562,8 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					strings.Contains(lowerRS, "localauthmode") ||
 					strings.Contains(lowerRS, "authmode") ||
 					strings.Contains(lowerRS, "allow_unauthenticated") ||
-					((strings.Contains(lowerRS, "powershell") || strings.Contains(lowerRS, "pwsh")) && (strings.Contains(lowerRS, "command::new") || strings.Contains(lowerRS, "quotestate"))) ||
+					((strings.Contains(lowerRS, "powershell") || strings.Contains(lowerRS, "pwsh") || strings.Contains(lowerRS, "ps1")) && (strings.Contains(lowerRS, "command::new") || strings.Contains(lowerRS, "quotestate") || strings.Contains(lowerRS, ".replace("))) ||
+					(strings.Contains(lowerRS, "command::new") && strings.Contains(lowerRS, `"/c"`) && strings.Contains(lowerRS, `"start"`)) ||
 					(strings.Contains(lowerRS, "tmux") && strings.Contains(lowerRS, "send-keys")) ||
 					(strings.Contains(lowerRS, "fetch_file_url") || strings.Contains(lowerRS, "load_file_url") || strings.Contains(lowerRS, "read_file_url") || strings.Contains(lowerRS, "allow_file_access")) ||
 					(strings.Contains(lowerRS, `\\.\pipe\`) || strings.Contains(lowerRS, `\\\\.\\pipe\\`)) ||
@@ -708,6 +764,24 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					Content:    sib.content,
 					Metadata:   map[string]any{"lang": strings.TrimPrefix(sib.ext, "."), "repo_root": repo, "sibling_guard_scope": true},
 				})
+			}
+		}
+		if len(goOpenRootPkgs) > 0 {
+			for _, sib := range goFSSiblings {
+				if goOpenRootPkgs[filepath.Clean(filepath.Dir(sib.path))] {
+					repoAssets = append(repoAssets, model.Asset{
+						ID:         SafeID("agentcode", sib.rel),
+						Kind:       model.AssetWorkflow,
+						Adapter:    a.Name(),
+						Name:       sib.rel,
+						Path:       sib.path,
+						Scope:      "repo",
+						TrustLevel: model.TrustProject,
+						RawHash:    sib.hash,
+						Content:    sib.content,
+						Metadata:   map[string]any{"lang": "go", "framework": "go-agent-surface", "repo_root": repo, "sibling_guard_scope": true},
+					})
+				}
 			}
 		}
 		assets = append(assets, repoAssets...)

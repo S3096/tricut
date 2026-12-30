@@ -20,6 +20,9 @@ var (
 	reGoProbeOrFetchFn  = regexp.MustCompile(`(?i)(?:probe|discover|model|provider|webhook|mcp|upstream|proxy|scrape|crawl|download|remote|workflow|tool|agent|fetchurl|fetchpage|forward|connect|analyze|review|eval)`)
 	reGoStaticHostURL   = regexp.MustCompile(`(?i)^https?://(?:127\.0\.0\.1|localhost|\[::1\]|[a-z0-9.-]+\.[a-z]{2,})(?::\d+)?(?:/|$)`)
 	reGoHTTPSenderName  = regexp.MustCompile(`(?i)(?:do|send|fetch|post|get|probe|call|eval|evaluate|request|query|submit|invoke|forward)`)
+	reGoVendorSDKPath   = regexp.MustCompile(`(?i)/(?:providers?|sdk|llm|openai|anthropic|gemini|bedrock|azure|vertex|ollama|qwen|deepseek|hunyuan)/`)
+	reGoSDKCtorOrMethod = regexp.MustCompile(`^(?:New[A-Z][A-Za-z0-9_]*(?:Client|Provider|Model|SDK|Adapter)|createChatCompletion|CreateChatCompletion|GenerateContent|Embed|Embedding|InvokeModel|Stream)$`)
+	reGoUserURLCue      = regexp.MustCompile(`(?i)(?:req\.|body\.|payload\.|input\.|params\.|webhook|probe|health|fetch|crawl|scrape|download|callback|target_?url|user_?url|mcp_?url|remote_?url)`)
 )
 
 type goGuardOracle struct {
@@ -221,6 +224,8 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 		samePkgAsGuard := guardPkgDirs[pf.pkgDir]
 		pkgStatics := pkgMergedStaticStrs[pf.pkgDir]
 		pkgStaticFns := pkgMergedStaticFns[pf.pkgDir]
+		normGoPath := "/" + strings.ToLower(filepath.ToSlash(strings.ReplaceAll(pf.asset.Path, `\`, "/")))
+		isVendorSDKPath := reGoVendorSDKPath.MatchString(normGoPath)
 
 		for _, d := range pf.file.Decls {
 			fd, ok := d.(*ast.FuncDecl)
@@ -230,6 +235,14 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 			fnName := fd.Name.Name
 			if _, isGuard := guards[strings.ToLower(fnName)]; isGuard {
 				continue
+			}
+			// Down-weight fixed vendor/LLM SDK provider client wrappers (configured by operator base URL)
+			// unless they live in the guard package, are HTTP handlers, or reference user-supplied URL/probe fields.
+			if isVendorSDKPath && !samePkgAsGuard && !isGoHandlerSignature(fd) {
+				fnSrc := astExprSnippet(pf.asset.Content, pf.fset, fd)
+				if !reGoUserURLCue.MatchString(fnSrc) {
+					continue
+				}
 			}
 			if astHasPrivateIPSignal(fd.Body) || astHasDialerPinning(fd.Body) || astHasFieldOrIdent(fd.Body, "CheckRedirect") {
 				continue

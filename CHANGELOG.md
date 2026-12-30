@@ -2,6 +2,33 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [1.8.0] — Broken SSRF/Proxy/SQL/FS/MCP Guards, FastAPI Dependency Bypass, Windows/Node/Go Bridge Hardening & 6 Precision Fixes
+
+### New Source-Level Deep Analyzers (+6 Rule IDs & 2 Expanded Checks → 160 Total)
+- **FastAPI Direct-Call Dependency Injection Bypass (`internal/analyzer/authsurface/v18_fastapi_bypass.go`)**:
+  - **`TRICUT-AUTH-003`**: Detects FastAPI route handlers (including same-file aliases, single-line bodies, router-level `APIRouter(dependencies=[Depends(...)])`, and explicitly imported cross-file routers) that directly `await`/call a privileged `@router.*` handler as a plain Python function, bypassing FastAPI's `Depends(require_admin / require_permission)` layer while avoiding method-call (`service.fn()`) and nested-`def` false positives.
+- **HTTP Proxy / Tunnel Traversal & Broken SSRF Guard Auditor (`internal/analyzer/guardaudit/v18_checks.go`)**:
+  - **`TRICUT-PROXY-001`**: Detects reverse-proxy / peer-tunnel middleware combining URL `unquote()`/`decodeURIComponent()`/`url.PathUnescape()` with permissive path-prefix regex allowlists (`^/api/...(?:/.*)?$`) and HTTP client dispatch (`httpx`/`ASGITransport`/`fetch`) without dot-segment normalization or `..` rejection.
+  - **`TRICUT-SSRF-004`**: Audits broken SSRF implementations across Python, JS/TS, and Go: (a) private-LAN allowlists erroneously permitting `is_link_local` (`169.254.0.0/16` cloud IMDS) with function-scoped negative-predicate awareness, (b) string-only literal `127.0.0.1` filters omitting `127.0.0.0/8`, `::ffff:` IPv4-mapped IPv6, or IPv6 bracket stripping, (c) functions validating URLs via SSRF guards then passing `follow_redirects=True` / `allow_redirects=True` / `redirect: "follow"`, and (d) pre-auth remote attachment/media fetches executing before caller authorization gates.
+- **Go `os.OpenRoot` Asymmetry, Archive Symlink/Boundary Escape, Non-Admin/Pre-Confirm MCP RCE & Regex-Only SQL (`internal/analyzer/guardaudit/v18_fs_sql_mcp.go`)**:
+  - **`TRICUT-FS-005`**: Pure-Go `go/ast` same-package `os.OpenRoot(...)` asymmetry detector (with temp-dir lifecycle & `EvalSymlinks`/`Lstat` exemptions), plus JS/TS/Python archive/rootfs deferred `chmod` without `lstat`/`O_NOFOLLOW` (exempting SHA-256-verified installers & `0o600`/`0o700` temp files) and `path.relative(root, dirname(entry))` boundary checks omitting explicit `entry === root` rejection.
+  - **`TRICUT-MCP-014`**: Detects multi-user API routes spawning dynamic `StdioServerParameters`/`StdioClientTransport`/`stdio_client` subprocesses without admin role enforcement or command allowlists, plus MCP tool handlers (including inline `server.tool(...)`/`registerTool(...)` callbacks) executing dynamic config evaluation (`resolveConfig`/`importConfig`/`.js` loaders) or build commands (`execSync`/`spawnSync`/`subprocess.run`) before `if (confirm !== true)` confirmation gates.
+  - **`TRICUT-SQL-001`**: Detects `readOnlyHint: true` MCP database tools and read-only SQL guards relying solely on regex keyword checks without `BEGIN TRANSACTION READ ONLY` / `PRAGMA query_only = ON` / SQL AST parsing or stacked `;` & PostgreSQL `DO $$` / `COPY` / `CALL` / `MERGE` defenses.
+- **Expanded Local Bridge, Windows `cmd /c start`, Standalone PowerShell & Host Git Hardening**:
+  - **`TRICUT-BRIDGE-001` (Sub-checks 1C-c & 1C-d)**: Flags Node.js local HTTP bridges failing open when tokens are unset (`if (!config?.token) return true`, excluding expiry/pagination helpers) and Go loopback `http.NewServeMux()` control listeners (including Go 1.22 method-prefixed routes & `[::1]`) lacking bearer/Origin validation.
+  - **`TRICUT-BRIDGE-002` (Variant 2D)**: Flags standalone PowerShell single-quote escaping helpers (TS/JS/Python/Go/Rust) omitting Unicode smart quotes (`U+2018`–`U+201B`) and Windows `cmd /c start "" <dynamicURL>` launchers missing strict `http:`/`https:` scheme + `cmd.exe` metacharacter (`&|^<>%`) validation.
+  - **`TRICUT-ASYM-010` (Variant 10B)**: Flags host-side Git hardening wrappers that disable `core.hooksPath` and `core.fsmonitor`/`core.sshCommand` before `git add -A`/`git archive` while omitting `core.worktree` / `--work-tree` / `GIT_WORK_TREE`.
+
+### Six High-Impact Precision Fixes, Rule-Engine Clause Excludes & Dogfooding Hardening
+- **Per-Clause YAML `exclude_patterns` (`internal/analyzer/ruleengine/engine.go`, `rules/cicd/cicd-002-gha-overprivileged.yaml`)**: Added clause-level `exclude_patterns` support so `pull_request_target` workflows protected by upstream collaborator-permission gate jobs (`needs:` scalar/inline/block-list + `getCollaboratorPermissionLevel` + `persist-credentials: false` + `:read-only`) are cleanly exempted while `permissions: write-all` is never excluded.
+- **Precision False-Positive Reduction**:
+  - `TRICUT-BRIDGE-001`: Recognizes Python FastAPI app-level auth middleware (`add_middleware`) and per-file `APIRouter(dependencies=[Depends(<auth>)])`, and skips `/testing/` + `fake-*`/`mock-*`/`stub-*` fixtures.
+  - `TRICUT-TAINT-002` (`internal/analyzer/script/script.go`): Function/method-scoped local taint reset + clean reassignment kill-set + preserved module-scope taint + Go `:=` & TS/JS class-method boundaries.
+  - `TRICUT-ASYM-012` (`internal/analyzer/guardaudit/go_egress.go`): Reduces Go vendor LLM SDK client noise unless handling user-supplied URLs/webhooks/probes.
+  - `TRICUT-CVE-2026-25130`: Exempts defensive hardcoded `--upload-pack=git-upload-pack` / `--receive-pack=git-receive-pack` / `core.sshCommand=false` overrides while still catching quoted injections (`--upload-pack="git-upload-pack $(id)"`).
+  - `TRICUT-MCP-008`: Exempts public read-only `/.well-known/` discovery cards (`agent-card.json`, `jwks.json`, `a2a`).
+  - Unified comment masking across `guardaudit` onto `internal/sourcemask`, hardened `scripts/build_radar.mjs` `git` invocations with `-c core.hooksPath=/dev/null -c core.fsmonitor= -c core.sshCommand=false -c protocol.ext.allow=never` + `GIT_CONFIG_NOSYSTEM=1`, and verified full CLI + Browser Go WASM Playground discovery parity.
+
 ## [1.7.0] — Global Rust Test Masking, Sandbox & Fine-Tuning RCE, PTY/Subframe/DNR Guards & Precision Hardening
 
 ### New Source-Level Deep Analyzers (+6 Rule IDs & 2 Expanded Checks → 154 Total)

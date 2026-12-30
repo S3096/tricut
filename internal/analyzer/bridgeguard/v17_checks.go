@@ -10,10 +10,26 @@ import (
 )
 
 var (
-	// --- TRICUT-BRIDGE-001 Sub-check 1C: Loopback /admin/* without Host/Origin/token & Windows static named pipe ---
+	// --- TRICUT-BRIDGE-001 Sub-check 1C: Loopback /admin/* without Host/Origin/token, Node fail-open token, Go loopback ServeMux & Windows static named pipe ---
 	reLoopbackAdminRoute = regexp.MustCompile(`(?i)(?:["']/admin(?:/|["'])|route\s*\(\s*["']/admin)`)
-	reLoopbackBindCue    = regexp.MustCompile(`(?i)(?:127\.0\.0\.1|localhost|::1|SocketAddr::from\s*\(\s*\[\s*127|TcpListener::bind|axum::Router|actix_web|warp::path|http\.ListenAndServe|FastAPI|createServer)`)
-	reAdminAuthOrHostChk = regexp.MustCompile(`(?i)(?:x-auth-token|authorization|bearer|verify_?token|check_?auth|require_?auth|validate_?origin|check_?origin|CheckOrigin|host_?allowlist|trusted_?hosts|allowed_?hosts|sec-fetch-site|csrf|auth_?middleware|AuthLayer|RequireAuth)`)
+	reLoopbackBindCue    = regexp.MustCompile(`(?i)(?:127\.0\.0\.1|localhost|::1|SocketAddr::from\s*\(\s*\[\s*127|TcpListener::bind|axum::Router|actix_web|warp::path|http\.ListenAndServe|http\.NewServeMux|FastAPI|createServer)`)
+	reAdminAuthOrHostChk   = regexp.MustCompile(`(?i)(?:x-auth-token|authorization|bearer|verify_?token|check_?auth|require_?auth|require_?admin|require_?permission|get_current_user|current_user|(?:Depends|Security)\s*\(\s*[a-zA-Z0-9_.]*(?:auth|admin|user|token|jwt|perm|role|session|verify|security|bearer|key|guard|owner|superuser)|validate_?origin|check_?origin|CheckOrigin|host_?allowlist|trusted_?hosts|allowed_?hosts|sec-fetch-site|csrf|auth_?middleware|AuthLayer|RequireAuth)`)
+	rePyAppGlobalAuthMW    = regexp.MustCompile(`(?i)add_middleware\s*\([^)\n]*(?:auth|jwt|session|rbac|security|bearer|token)`)
+	rePyFileRouterAuthDep  = regexp.MustCompile(`(?i)APIRouter\s*\([^)\n]*dependencies\s*=\s*\[[^\]]*(?:Depends|Security)\s*\(\s*[a-zA-Z0-9_.]*(?:auth|admin|user|token|jwt|perm|role|session|verify|security|bearer|key|guard|owner|superuser)`)
+	rePyFastAPIRouterDef   = regexp.MustCompile(`(?i)\bAPIRouter\s*\(`)
+	reNodeFailOpenToken    = regexp.MustCompile(`(?is)\bif\s*\(\s*!\s*(?:[a-zA-Z0-9_.?]*(?:auth_?token|api_?token|access_?token|bearer_?token|config\??\.token|opts\??\.token|options\??\.token|expected_?token|server_?token|token))\s*\)\s*(?:\{\s*)?return\s+true\b`)
+	reNodeNonAuthTokenPred = regexp.MustCompile(`(?i)(?:is_?token_?expired|token_?expired|is_?expired|needs_?refresh|should_?refresh|is_?empty|is_?missing|next_?page_?token|page_?token|cancel_?token|cancellation_?token)`)
+	reNodeAuthVerifyCtx    = regexp.MustCompile(`(?i)(?:verify|check|valid|auth|allow|guard|authorize|isAuthorized|req\.headers|authorization|bearer|x-auth-token|x-api-key|timingSafeEqual)`)
+	reNodeHTTPServerCue    = regexp.MustCompile(`(?i)(?:http\.createServer|createServer\s*\(|express\s*\(\)|fastify\s*\()`)
+	reGoLoopbackMux        = regexp.MustCompile(`(?i)\bhttp\.NewServeMux\s*\(\s*\)`)
+	reGoLoopbackCtrlPath   = regexp.MustCompile(`(?i)Handle(?:Func)?\s*\(\s*"(?:(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+)?/(?:admin|exec|eval|run|shell|shutdown|config|tasks|sandbox)`)
+
+	// --- TRICUT-BRIDGE-002 Variant 2D: Standalone PowerShell single-quote escaper & Windows `cmd /c start "" <url>` injection ---
+	reStandalonePSQuoteFn = regexp.MustCompile(`(?im)^[ \t]*(?:(?:export\s+)?(?:async\s+)?function\s+[a-zA-Z0-9_]*(?:powershell|pwsh|ps1)[a-zA-Z0-9_]*|(?:export\s+)?(?:const|let|var)\s+[a-zA-Z0-9_]*(?:powershell|pwsh|ps1)[a-zA-Z0-9_]*\s*=|(?:public|private|protected|static|async)\s+(?:(?:static|async)\s+)?[a-zA-Z0-9_]*(?:powershell|pwsh|ps1)[a-zA-Z0-9_]*\s*\(|(?:async\s+)?def\s+[a-zA-Z0-9_]*(?:powershell|pwsh|ps1)[a-zA-Z0-9_]*\s*\(|func\s+(?:\([^)]*\)\s*)?[a-zA-Z0-9_]*(?:powershell|pwsh|ps1)[a-zA-Z0-9_]*\s*\(|(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+[a-zA-Z0-9_]*(?:powershell|pwsh|ps1)[a-zA-Z0-9_]*\s*\()`)
+	reWinCmdStartCall     = regexp.MustCompile(`(?is)(?:(?:spawn|execFile)(?:Sync)?\s*\(\s*["']cmd(?:\.exe)?["']\s*,\s*\[\s*["']/c["']\s*,\s*["']start["']|exec\.Command(?:Context)?\s*\([^;\n]{0,60}"cmd(?:\.exe)?"\s*,\s*"/c"\s*,\s*"start"|Command::new\s*\(\s*["']cmd(?:\.exe)?["']\s*\)[^;\n]{0,80}["']/c["'][^;\n]{0,40}["']start["']|subprocess\.(?:run|Popen|call)\s*\(\s*\[\s*["']cmd(?:\.exe)?["']\s*,\s*["']/c["']\s*,\s*["']start["'])`)
+	reWinCmdMetaGuard     = regexp.MustCompile(`(?i)(?:replace\s*\(\s*(?:/[^/\n]*[&|^<>%][^/\n]*/|["'][^"'\n]*[&|^<>%])|(?:/[^/\n]*[&|^<>%][^/\n]*/|\[\s*["'][&|^<>%]["'])\s*\.(?:test|exec)\s*\(|(?:includes|contains|ContainsAny|IndexAny)\s*\([^)\n]*["'][^"'\n]*[&|^<>%][^"'\n]*["']|escapeCmd|sanitizeCmd|reject.*metachar|CMD_META|FORBIDDEN_CMD_CHARS)`)
+	reWinCmdProtoStrict   = regexp.MustCompile(`(?i)(?:protocol\s*===?\s*["']https?:["']|\[\s*["']https?:["']\s*,\s*["']https?:["']\s*\]|parsed\.scheme\s+in\s*\(\s*["']http["']\s*,\s*["']https["'])`)
+	reStaticHTTPSArgOnly  = regexp.MustCompile(`(?i)^\s*(?:,\s*(?:""|''))?\s*,\s*(?:["']https?://[^"'${}%+\s]+["'])\s*$`)
 
 	reWinStaticNamedPipe = regexp.MustCompile(`(?i)(?:\\\\\.\\pipe\\[A-Za-z0-9_.-]+|\\\\\\\\\.\\\\pipe\\\\[A-Za-z0-9_.-]+)`)
 	reWinPipeDynamicTail = regexp.MustCompile(`^(?:\{\}|\$\{|%[svdx]|[ \t]*\+|[ \t]*,|\{)`)
@@ -60,9 +76,12 @@ var (
 )
 
 // checkLoopbackAdminAndNamedPipe implements TRICUT-BRIDGE-001 Sub-check 1C:
-//  1. Unauthenticated loopback `/admin/*` HTTP control routes missing Host/Origin/token guards (DNS-rebinding).
-//  2. Windows global static named pipes (`\\.\pipe\<static>`) created without DACL/SID/SecurityDescriptor ACLs.
-func checkLoopbackAdminAndNamedPipe(a model.Asset, masked string, _ bool) []model.Finding {
+//  1. Windows global static named pipes (`\\.\pipe\<static>`) created without DACL/SID/SecurityDescriptor ACLs.
+//  2. Unauthenticated loopback `/admin/*` HTTP control routes missing Host/Origin/token guards (DNS-rebinding),
+//     skipping FastAPI `APIRouter` modules protected by `Depends(...)` or app-level global auth middleware.
+//  3. Node.js `http.createServer` fail-open token verification (`if (!config.token) return true`).
+//  4. Go `http.NewServeMux()` loopback control listeners (`/admin`, `/exec`, `/eval`, `/run`, `/shell`) without auth/Origin checks.
+func checkLoopbackAdminAndNamedPipe(a model.Asset, masked, ext string, repoHasPyAppAuthMW bool) []model.Finding {
 	// 1C-a: Windows static global named pipe without ACL / SecurityDescriptor.
 	if reWinPipeServerCue.MatchString(masked) && !reWinPipeACLGuard.MatchString(masked) {
 		for _, loc := range reWinStaticNamedPipe.FindAllStringIndex(masked, -1) {
@@ -96,7 +115,78 @@ func checkLoopbackAdminAndNamedPipe(a model.Asset, masked string, _ bool) []mode
 		}
 	}
 
+	// 1C-c: Node.js local HTTP server with fail-open token check (`if (!config.token) return true`).
+	if (ext == ".ts" || ext == ".tsx" || ext == ".js" || ext == ".jsx" || ext == ".mjs") &&
+		reNodeHTTPServerCue.MatchString(masked) {
+		for _, loc := range reNodeFailOpenToken.FindAllStringIndex(masked, -1) {
+			pre := masked[maxInt(0, loc[0]-220):loc[0]]
+			if reNodeNonAuthTokenPred.MatchString(pre) {
+				continue
+			}
+			ctxWin := masked[maxInt(0, loc[0]-240):minInt(len(masked), loc[1]+220)]
+			if !reNodeAuthVerifyCtx.MatchString(ctxWin) {
+				continue
+			}
+			line := lineNumber(a.Content, loc[0])
+			ev := compactSnippet(masked[loc[0]:minInt(len(masked), loc[1])])
+			return []model.Finding{{
+				ID:            fmt.Sprintf("TRICUT-BRIDGE-001:%s:%d", a.ID, line),
+				RuleID:        "TRICUT-BRIDGE-001",
+				Title:         "Local HTTP Bridge Fails Open When Auth Token Is Unset (`if (!token) return true`)",
+				TitleZH:       "本地 HTTP 桥接服务在未配置令牌时默认 Fail-Open 放行（`if (!token) return true`）",
+				Description:   "This local Node.js HTTP server bypasses authentication whenever the configured token is empty (`if (!token) return true`), allowing any local process or malicious webpage (via CORS/DNS rebinding) to invoke privileged local agent or browser endpoints without credentials.",
+				DescriptionZH: "该本地 Node.js HTTP 服务在未设置令牌时直接 `return true` 放行鉴权，导致默认部署下任意本机进程或恶意网页（经跨域/DNS 重绑定）均可无鉴权调用本地智能体或浏览器控制接口。",
+				Severity:      model.SeverityCritical,
+				CVSS:          9.1,
+				OWASPASI:      []string{"ASI03", "ASI07"},
+				CWE:           []string{"CWE-306", "CWE-636"},
+				Adapter:       a.Adapter,
+				AssetID:       a.ID,
+				FilePath:      a.Path,
+				Line:          line,
+				Evidence:      fmt.Sprintf("fail-open token check in local HTTP server: %s", ev),
+				Remediation:   "Fail closed (`return false`) when no token is configured, generate a cryptographic random per-launch token automatically, and enforce strict `Host`/`Origin` allowlists.",
+				RemediationZH: "未配置令牌时必须默认拒绝（`return false`）并自动生成高熵随机启动令牌，同时强制校验 `Host`/`Origin` 白名单。",
+				FixCost:       1,
+			}}
+		}
+	}
+
+	// 1C-d: Go loopback `http.NewServeMux()` control server without auth or Origin/Host checks.
+	if ext == ".go" && reGoLoopbackMux.MatchString(masked) && reLoopbackBindCue.MatchString(masked) &&
+		!reAdminAuthOrHostChk.MatchString(masked) {
+		if loc := reGoLoopbackCtrlPath.FindStringIndex(masked); loc != nil &&
+			(strings.Contains(masked, "127.0.0.1") || strings.Contains(strings.ToLower(masked), "localhost") || strings.Contains(masked, "::1")) {
+			line := lineNumber(a.Content, loc[0])
+			ev := compactSnippet(masked[loc[0]:minInt(len(masked), loc[0]+96)])
+			return []model.Finding{{
+				ID:            fmt.Sprintf("TRICUT-BRIDGE-001:%s:%d", a.ID, line),
+				RuleID:        "TRICUT-BRIDGE-001",
+				Title:         "Unauthenticated Go Loopback `http.NewServeMux` Control Listener Vulnerable to DNS Rebinding",
+				TitleZH:       "Go 本地回环 `http.NewServeMux` 控制面接口缺少令牌与 Host/Origin 校验",
+				Description:   "This Go loopback `http.NewServeMux` listener registers privileged control endpoints (`/admin`, `/exec`, `/eval`, `/run`, `/shell`, `/config`, `/tasks`) on `127.0.0.1`/`localhost` without bearer authentication or `Host`/`Origin` validation, enabling DNS-rebinding or local cross-process takeover.",
+				DescriptionZH: "该 Go 本地回环 `http.NewServeMux` 在 `127.0.0.1`/`localhost` 注册了高权限控制端点，但缺少 Bearer 令牌与 `Host`/`Origin` 校验，可遭 DNS 重绑定或同机低权限进程接管。",
+				Severity:      model.SeverityHigh,
+				CVSS:          8.8,
+				OWASPASI:      []string{"ASI03", "ASI07"},
+				CWE:           []string{"CWE-306", "CWE-350"},
+				Adapter:       a.Adapter,
+				AssetID:       a.ID,
+				FilePath:      a.Path,
+				Line:          line,
+				Evidence:      fmt.Sprintf("loopback http.NewServeMux route (%s) lacks auth and Host/Origin checks", ev),
+				Remediation:   "Wrap the loopback mux in a mandatory per-launch bearer-token + strict `Host`/`Origin` validation middleware.",
+				RemediationZH: "为本地回环 ServeMux 统一包裹强随机启动令牌与严格 `Host`/`Origin` 校验中间件。",
+				FixCost:       1,
+			}}
+		}
+	}
+
 	// 1C-b: Loopback-bound `/admin/*` control listener missing Host/Origin/token verification.
+	// Skip Python FastAPI sub-routers when app-level global auth middleware or per-file router auth dependency is present.
+	if ext == ".py" && rePyFastAPIRouterDef.MatchString(masked) && (repoHasPyAppAuthMW || rePyFileRouterAuthDep.MatchString(masked)) {
+		return nil
+	}
 	if reLoopbackAdminRoute.MatchString(masked) && reLoopbackBindCue.MatchString(masked) && !reAdminAuthOrHostChk.MatchString(masked) {
 		loc := reLoopbackAdminRoute.FindStringIndex(masked)
 		line := lineNumber(a.Content, loc[0])
@@ -123,6 +213,190 @@ func checkLoopbackAdminAndNamedPipe(a model.Asset, masked string, _ bool) []mode
 		}}
 	}
 	return nil
+}
+
+// checkStandalonePowerShellOrCmdStart implements TRICUT-BRIDGE-002 Variant 2D:
+//   - 2D-a: Standalone PowerShell single-quote escaping helper replacing only ASCII `'` (`replace(/'/g, "''")`)
+//     while omitting Unicode smart quotes U+2018-U+201B (even when spawn/exec is in a separate file).
+//   - 2D-b: Windows URL/file launcher invoking `cmd /c start "" <dynamicURL>` without strict `http:`/`https:`
+//     validation and cmd.exe metacharacter (`&`, `|`, `^`, `<`, `>`, `%`) escaping/rejection.
+func checkStandalonePowerShellOrCmdStart(a model.Asset, masked, ext string) []model.Finding {
+	// 2D-a: Standalone PowerShell single-quote escaper without Unicode smart-quote defense.
+	if reStandalonePSQuoteFn.MatchString(masked) && !rePowerShellSafeHard.MatchString(masked) {
+		for _, fnLoc := range reStandalonePSQuoteFn.FindAllStringIndex(masked, -1) {
+			winEnd := boundFuncWindow(masked, fnLoc[0], fnLoc[1], ext, 1400)
+			win := masked[fnLoc[0]:winEnd]
+			if escLoc := reASCIIQuoteEscape.FindStringIndex(win); escLoc != nil {
+				absPos := fnLoc[0] + escLoc[0]
+				line := lineNumber(a.Content, absPos)
+				ev := compactSnippet(win[escLoc[0]:minInt(len(win), escLoc[1]+48)])
+				return []model.Finding{{
+					ID:            fmt.Sprintf("TRICUT-BRIDGE-002:%s:%d", a.ID, line),
+					RuleID:        "TRICUT-BRIDGE-002",
+					Title:         "PowerShell Quoting Helper Escapes Only ASCII Single Quotes (Unicode Smart-Quote Bypass U+2018–U+201B)",
+					TitleZH:       "PowerShell 转义函数仅处理 ASCII 单引号（可被 Unicode 弯引号 U+2018–U+201B 闭合注入）",
+					Description:   "This standalone PowerShell string-escaping helper doubles only ASCII `'` (`U+0027`), omitting Unicode smart single quotes (`U+2018`–`U+201B`) that PowerShell's lexer treats identically to `'`. Callers embedding untrusted text via this helper remain vulnerable to PowerShell command injection.",
+					DescriptionZH: "该独立 PowerShell 字符串转义函数仅替换 ASCII 单引号 `'`，未处理 PowerShell 词法器同等视为单引号的 Unicode 弯引号（`U+2018`–`U+201B`），调用方拼入不可信内容后仍可触发命令注入。",
+					Severity:      model.SeverityHigh,
+					CVSS:          8.8,
+					OWASPASI:      []string{"ASI02", "ASI05"},
+					CWE:           []string{"CWE-78", "CWE-116"},
+					Adapter:       a.Adapter,
+					AssetID:       a.ID,
+					FilePath:      a.Path,
+					Line:          line,
+					Evidence:      fmt.Sprintf("PowerShell helper escapes only ASCII quotes: %s", ev),
+					Remediation:   "Pass dynamic values to PowerShell via environment variables (`$env:ARG`) or UTF-16LE Base64 `-EncodedCommand`, or reject/double all Unicode smart quotes (`U+2018`–`U+201E`) in addition to ASCII `'`.",
+					RemediationZH: "改用环境变量（`$env:ARG`）或 UTF-16LE Base64 `-EncodedCommand` 传参，或在转义函数中同时拒绝/转义 `U+2018`–`U+201E` Unicode 弯引号。",
+					FixCost:       1,
+				}}
+			}
+		}
+	}
+
+	// 2D-b: Windows `cmd /c start "" <url>` command injection.
+	for _, loc := range reWinCmdStartCall.FindAllStringIndex(masked, -1) {
+		if isStaticCmdStartArg(masked, loc[1]) {
+			continue
+		}
+		winStart := maxInt(0, loc[0]-420)
+		winEnd := minInt(len(masked), loc[1]+260)
+		win := masked[winStart:winEnd]
+		if reWinCmdMetaGuard.MatchString(win) && reWinCmdProtoStrict.MatchString(win) {
+			continue
+		}
+		line := lineNumber(a.Content, loc[0])
+		ev := compactSnippet(masked[loc[0]:minInt(len(masked), loc[1]+48)])
+		return []model.Finding{{
+			ID:            fmt.Sprintf("TRICUT-BRIDGE-002:%s:%d", a.ID, line),
+			RuleID:        "TRICUT-BRIDGE-002",
+			Title:         "Windows `cmd /c start` URL Opener Command Injection (Unescaped `cmd.exe` Metacharacters)",
+			TitleZH:       "Windows `cmd /c start` 打开动态 URL 缺少协议白名单与 `cmd.exe` 元字符过滤（命令注入）",
+			Description:   "Invoking Windows `cmd /c start \"\" <url>` with a dynamic URL passes the string through `cmd.exe`'s shell parser, where unescaped `&`, `|`, `^`, `%VAR%`, or `>` metacharacters execute arbitrary host commands (and unvalidated schemes allow `file://` or `ms-msdt:` execution).",
+			DescriptionZH: "通过 Windows `cmd /c start \"\" <url>` 打开动态链接会经由 `cmd.exe` 解析，未转义的 `&`、`|`、`^`、`>`、`%VAR%` 元字符会直接执行任意宿主机命令，且未校验 `http:`/`https:` 协议可被滥用触发本地文件或危险 URI 处理器。",
+			Severity:      model.SeverityHigh,
+			CVSS:          8.6,
+			OWASPASI:      []string{"ASI02", "ASI05"},
+			CWE:           []string{"CWE-78", "CWE-88"},
+			Adapter:       a.Adapter,
+			AssetID:       a.ID,
+			FilePath:      a.Path,
+			Line:          line,
+			Evidence:      fmt.Sprintf("Windows cmd /c start without strict scheme & cmd metacharacter guard: %s", ev),
+			Remediation:   "Avoid `cmd /c start`; launch URLs via Windows `ShellExecuteW` / `rundll32 url.dll,FileProtocolHandler` (or strictly validate `http:`/`https:` scheme AND reject all `&|^<>%\\r\\n\"` characters before invoking `cmd`).",
+			RemediationZH: "避免使用 `cmd /c start`，改用原生 `ShellExecuteW` API（或严格校验仅允许 `http:`/`https:` 协议并拒绝 `&|^<>%\\r\\n\"` 等全部 `cmd.exe` 元字符）。",
+			FixCost:       1,
+		}}
+	}
+	return nil
+}
+
+// boundFuncWindow limits standalone helper scanning to the enclosing function body.
+func boundFuncWindow(masked string, fnStart, sigHint int, ext string, maxLen int) int {
+	n := len(masked)
+	limit := minInt(n, fnStart+maxLen)
+	if ext == ".py" {
+		lineStart := fnStart
+		for lineStart > 0 && masked[lineStart-1] != '\n' {
+			lineStart--
+		}
+		defIndent := 0
+		for i := lineStart; i < n && (masked[i] == ' ' || masked[i] == '\t'); i++ {
+			if masked[i] == '\t' {
+				defIndent += 4
+			} else {
+				defIndent++
+			}
+		}
+		cur := sigHint
+		if nl := strings.IndexByte(masked[cur:limit], '\n'); nl >= 0 {
+			cur += nl + 1
+		} else {
+			return limit
+		}
+		for cur < limit {
+			nl := strings.IndexByte(masked[cur:limit], '\n')
+			next := limit
+			if nl >= 0 {
+				next = cur + nl + 1
+			}
+			raw := masked[cur:next]
+			if strings.TrimSpace(raw) != "" {
+				ind := 0
+				for i := 0; i < len(raw) && (raw[i] == ' ' || raw[i] == '\t'); i++ {
+					if raw[i] == '\t' {
+						ind += 4
+					} else {
+						ind++
+					}
+				}
+				if ind <= defIndent {
+					return cur
+				}
+			}
+			cur = next
+		}
+		return limit
+	}
+	// Brace-delimited languages (TS/JS/Go/Rust): check for `{` on/shortly after signature;
+	// arrow functions without braces terminate at newline/semicolon.
+	sigScanEnd := minInt(limit, sigHint+220)
+	if brace := strings.IndexByte(masked[sigHint:sigScanEnd], '{'); brace >= 0 {
+		openIdx := sigHint + brace
+		if endIdx := findMatchingBrace(masked, openIdx, maxLen, ext); endIdx > openIdx {
+			return endIdx
+		}
+	} else if nl := strings.IndexAny(masked[sigHint:sigScanEnd], ";\n"); nl >= 0 {
+		return sigHint + nl
+	}
+	return minInt(n, sigHint+420)
+}
+
+// isStaticCmdStartArg returns true only when the argument list tail right after `"start"`
+// in the same call passes a purely static literal https?:// URL with no dynamic interpolation.
+func isStaticCmdStartArg(masked string, afterStart int) bool {
+	if afterStart >= len(masked) {
+		return false
+	}
+	limit := minInt(len(masked), afterStart+220)
+	depth := 0
+	var quote byte
+	end := limit
+	for i := afterStart; i < limit; i++ {
+		c := masked[i]
+		if quote != 0 {
+			if c == '\\' && i+1 < limit {
+				i++
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' || c == '`' {
+			quote = c
+			continue
+		}
+		switch c {
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			if depth == 0 {
+				end = i
+				i = limit
+			} else {
+				depth--
+			}
+		case ';':
+			if depth == 0 {
+				end = i
+				i = limit
+			}
+		}
+	}
+	tail := masked[afterStart:end]
+	return reStaticHTTPSArgOnly.MatchString(tail)
 }
 
 // checkPowerShellQuoteStateDesync implements TRICUT-BRIDGE-002 Variant 2C:

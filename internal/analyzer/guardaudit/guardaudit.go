@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 )
 
 var (
@@ -201,7 +202,7 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 		ext := strings.ToLower(filepath.Ext(a.Path))
 		isPy := ext == ".py"
 		isJS := ext == ".ts" || ext == ".tsx" || ext == ".js" || ext == ".jsx" || ext == ".mjs"
-		masked := maskCodeComments(a.Content, isPy)
+		masked := sourcemask.MaskComments(a.Content, ext)
 		maskedByIdx[i] = masked
 		if !isPy && !isJS {
 			continue
@@ -357,9 +358,21 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 
 		// Check 11: TRICUT-ASYM-011 (Unbounded subprocess CLI argument unpacking before argparse/flag-accepting CLIs)
 		out = append(out, checkSubprocessArgUnpacking(a, masked, ext)...)
+
+		// Check 15: TRICUT-PROXY-001 (Unnormalized HTTP proxy/tunnel path-traversal & double-unquote bypass)
+		out = append(out, checkProxyPathTraversalAndDoubleUnquote(a, masked, ext)...)
+
+		// Check 16: TRICUT-SSRF-004 (Broken SSRF guard: IMDS is_link_local allowlist, literal 127.0.0.1, follow_redirects=True, pre-auth fetch)
+		out = append(out, checkBrokenSSRFGuards(a, masked, ext)...)
+
+		// Check 17: TRICUT-MCP-014 (Non-admin stdio MCP spawn & pre-confirm config/build execution)
+		out = append(out, checkNonAdminStdioAndPreConfirmExec(a, masked, ext)...)
+
+		// Check 18: TRICUT-SQL-001 (Regex-only read-only SQL validator bypass: stacked ; / DO $$ / missing READ ONLY tx)
+		out = append(out, checkRegexOnlyReadOnlySQL(a, masked, ext)...)
 	}
 
-	// Cross-file v1.5.0 / v1.6.0 intra-repository checks:
+	// Cross-file v1.5.0 / v1.6.0 / v1.8.0 intra-repository checks:
 	// Check 7: TRICUT-ASYM-007 (Cross-domain symmetric ciphertext confusion across unauthenticated gateway routes)
 	out = append(out, checkCiphertextConfusion(group, maskedByIdx)...)
 	// Check 10: TRICUT-ASYM-010 (Asymmetric host-side Git hardening on agent-writable workspaces)
@@ -370,6 +383,8 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 	out = append(out, checkGoCORSFallbackAndWSAsymmetry(group)...)
 	// Check 14: TRICUT-ASYM-013 (Python same-file LLM follow_redirects=False & intra-repo CDP webSocketDebuggerUrl SSRF asymmetry)
 	out = append(out, checkPythonLLMAndCDPSSRFAsymmetry(group, maskedByIdx)...)
+	// Check 19: TRICUT-FS-005 (Archive extraction & untrusted rootfs symlink / os.OpenRoot / deferred-chmod escape)
+	out = append(out, checkFSArchiveSymlinkAndOpenRootAsymmetry(group, maskedByIdx)...)
 
 	return out
 }
@@ -1184,119 +1199,9 @@ func extractBalancedParens(s string, openIdx, maxLen int) string {
 
 func maskCodeComments(s string, isPy bool) string {
 	if isPy {
-		return maskPythonCommentsAndDocstrings(s)
+		return sourcemask.MaskComments(s, ".py")
 	}
-	// Single quote-aware pass so `/*` inside strings/globs (`"/**"`, `filepath.Glob("dir/*")`)
-	// never wipes subsequent code and Go raw backtick strings do not treat `\` as an escape.
-	b := []byte(s)
-	n := len(b)
-	var quote byte
-	for i := 0; i < n; i++ {
-		c := b[i]
-		if c == '\n' {
-			if quote != '`' {
-				quote = 0
-			}
-			continue
-		}
-		if quote != 0 {
-			if c == '\\' && quote != '`' && i+1 < n {
-				i++
-				continue
-			}
-			if c == quote {
-				quote = 0
-			}
-			continue
-		}
-		if c == '"' || c == '\'' || c == '`' {
-			quote = c
-			continue
-		}
-		if c == '/' && i+1 < n && b[i+1] == '/' {
-			if i > 0 && b[i-1] == ':' {
-				continue
-			}
-			for i < n && b[i] != '\n' {
-				b[i] = ' '
-				i++
-			}
-			continue
-		}
-		if c == '/' && i+1 < n && b[i+1] == '*' {
-			b[i], b[i+1] = ' ', ' '
-			i += 2
-			for i < n {
-				if b[i] == '*' && i+1 < n && b[i+1] == '/' {
-					b[i], b[i+1] = ' ', ' '
-					i++
-					break
-				}
-				if b[i] != '\n' {
-					b[i] = ' '
-				}
-				i++
-			}
-		}
-	}
-	return string(b)
-}
-
-func maskPythonCommentsAndDocstrings(s string) string {
-	b := []byte(s)
-	n := len(b)
-	for i := 0; i < n; {
-		if i+2 < n && ((b[i] == '"' && b[i+1] == '"' && b[i+2] == '"') || (b[i] == '\'' && b[i+1] == '\'' && b[i+2] == '\'')) {
-			q := b[i]
-			i += 3
-			for i < n {
-				if b[i] == '\\' && i+1 < n {
-					if b[i] != '\n' {
-						b[i] = ' '
-					}
-					if b[i+1] != '\n' {
-						b[i+1] = ' '
-					}
-					i += 2
-					continue
-				}
-				if i+2 < n && b[i] == q && b[i+1] == q && b[i+2] == q {
-					i += 3
-					break
-				}
-				if b[i] != '\n' {
-					b[i] = ' '
-				}
-				i++
-			}
-			continue
-		}
-		if b[i] == '"' || b[i] == '\'' {
-			q := b[i]
-			i++
-			for i < n && b[i] != '\n' {
-				if b[i] == '\\' && i+1 < n {
-					i += 2
-					continue
-				}
-				if b[i] == q {
-					i++
-					break
-				}
-				i++
-			}
-			continue
-		}
-		if b[i] == '#' {
-			for i < n && b[i] != '\n' {
-				b[i] = ' '
-				i++
-			}
-			continue
-		}
-		i++
-	}
-	return string(b)
+	return sourcemask.MaskComments(s, ".js")
 }
 
 func leadingIndent(line string) int {

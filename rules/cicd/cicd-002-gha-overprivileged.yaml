@@ -17,14 +17,17 @@ target:
   asset_kinds: [workflow]
 match:
   condition: or
+  ignore_comments: true
   clauses:
     - type: regex
       pattern: '(?im)^\s*permissions\s*:\s*write-all\b'
     - type: regex
       pattern: '(?m)^\s*(?:-\s*)?pull_request_target\s*(?::|$)'
-exclude_patterns:
-  - '(?i)github\.event\.pull_request\.merged\s*==\s*true'
-  - '(?i)github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository'
+      exclude_patterns:
+        - '(?i)github\.event\.pull_request\.merged\s*==\s*true'
+        - '(?i)github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository'
+        - '(?is)(?:getCollaboratorPermissionLevel|collaborator[^\n]{0,40}permission|permission\s*(?:===?|==|in|\.(?:includes|has))\s*[^\n]{0,80}(?:admin|write|maintain))[\s\S]*needs\s*:\s*(?:\[\s*|\n[ \t]*-[ \t]+)?[a-z0-9_-]*(?:gate|auth|perm|check|verify)[a-z0-9_-]*[\s\S]*persist-credentials\s*:\s*false[\s\S]*(?::read-only|--read-only|read_?only\s*:\s*true)'
+        - '(?is)needs\s*:\s*(?:\[\s*|\n[ \t]*-[ \t]+)?[a-z0-9_-]*(?:gate|auth|perm|check|verify)[a-z0-9_-]*[\s\S]*(?:getCollaboratorPermissionLevel|collaborator[^\n]{0,40}permission|permission\s*(?:===?|==|in|\.(?:includes|has))\s*[^\n]{0,80}(?:admin|write|maintain))[\s\S]*persist-credentials\s*:\s*false[\s\S]*(?::read-only|--read-only|read_?only\s*:\s*true)'
 remediation:
   autofix_id: "gha-tighten-permissions"
   fix_cost: 1

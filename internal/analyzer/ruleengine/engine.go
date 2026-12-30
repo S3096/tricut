@@ -24,8 +24,9 @@ type Rule struct {
 	Exclude     []string        `yaml:"exclude_patterns,omitempty"`
 	Remediation RuleRemediation `yaml:"remediation"`
 
-	compiledClauses []*regexp.Regexp
-	compiledExclude []*regexp.Regexp
+	compiledClauses        []*regexp.Regexp
+	compiledClauseExcludes [][]*regexp.Regexp
+	compiledExclude        []*regexp.Regexp
 }
 
 type RuleInfo struct {
@@ -56,10 +57,11 @@ type RuleMatch struct {
 }
 
 type MatchClause struct {
-	Type    string `yaml:"type"` // regex, contains, icontains, jsonpath_exists, jsonpath_equals, jsonpath_regex, capability
-	Pattern string `yaml:"pattern,omitempty"`
-	Expr    string `yaml:"expr,omitempty"`
-	Value   string `yaml:"value,omitempty"`
+	Type    string   `yaml:"type"` // regex, contains, icontains, jsonpath_exists, jsonpath_equals, jsonpath_regex, capability
+	Pattern string   `yaml:"pattern,omitempty"`
+	Expr    string   `yaml:"expr,omitempty"`
+	Value   string   `yaml:"value,omitempty"`
+	Exclude []string `yaml:"exclude_patterns,omitempty"`
 }
 
 type RuleRemediation struct {
@@ -143,6 +145,7 @@ func (e *Engine) Rules() []Rule {
 
 func (r *Rule) compile() error {
 	r.compiledClauses = make([]*regexp.Regexp, len(r.Match.Clauses))
+	r.compiledClauseExcludes = make([][]*regexp.Regexp, len(r.Match.Clauses))
 	for i, c := range r.Match.Clauses {
 		if c.Type == "regex" || c.Type == "jsonpath_regex" || c.Type == "yamlpath_regex" {
 			re, err := regexp.Compile(c.Pattern)
@@ -150,6 +153,16 @@ func (r *Rule) compile() error {
 				return fmt.Errorf("clause %d invalid regex %q: %w", i, c.Pattern, err)
 			}
 			r.compiledClauses[i] = re
+		}
+		if len(c.Exclude) > 0 {
+			r.compiledClauseExcludes[i] = make([]*regexp.Regexp, 0, len(c.Exclude))
+			for _, ex := range c.Exclude {
+				re, err := regexp.Compile(ex)
+				if err != nil {
+					return fmt.Errorf("clause %d invalid exclude regex %q: %w", i, ex, err)
+				}
+				r.compiledClauseExcludes[i] = append(r.compiledClauseExcludes[i], re)
+			}
 		}
 	}
 	r.compiledExclude = make([]*regexp.Regexp, 0, len(r.Exclude))
@@ -337,6 +350,13 @@ func (r *Rule) evalClause(a model.Asset, idx int, c MatchClause, cache *assetEva
 		switch strings.ToLower(c.Type) {
 		case "regex", "contains", "icontains":
 			content = cache.getMasked(a.Path, a.Content)
+		}
+	}
+	if idx < len(r.compiledClauseExcludes) {
+		for _, ex := range r.compiledClauseExcludes[idx] {
+			if ex.MatchString(content) {
+				return false, 0, ""
+			}
 		}
 	}
 	switch strings.ToLower(c.Type) {

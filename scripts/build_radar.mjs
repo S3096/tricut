@@ -162,11 +162,22 @@ async function scanLiveCorpus(listPath) {
       const slug = repo.replace("/", "__");
       const dir = path.join(workDir, slug);
       try {
-        execFileSync("git", ["clone", "--depth=1", "--quiet", `https://github.com/${repo}.git`, dir], {
+        const hardenedGitFlags = [
+          "-c", "core.hooksPath=/dev/null",
+          "-c", "core.fsmonitor=",
+          "-c", "core.sshCommand=false",
+          "-c", "protocol.ext.allow=never",
+        ];
+        const gitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: "1" };
+        execFileSync("git", [...hardenedGitFlags, "clone", "--depth=1", "--quiet", `https://github.com/${repo}.git`, dir], {
           stdio: "pipe",
           timeout: 60_000,
+          env: gitEnv,
         });
-        const commit = execFileSync("git", ["-C", dir, "rev-parse", "--short=7", "HEAD"], { encoding: "utf8" }).trim();
+        const commit = execFileSync("git", [...hardenedGitFlags, "-C", dir, "rev-parse", "--short=7", "HEAD"], {
+          encoding: "utf8",
+          env: gitEnv,
+        }).trim();
         const t0 = Date.now();
         const jsonOut = execFileSync(tricutBin, ["scan", "--repo", dir, "--format", "json", "--no-color"], {
           encoding: "utf8",
