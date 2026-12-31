@@ -26,6 +26,7 @@ match:
       exclude_patterns:
         - '(?i)github\.event\.pull_request\.merged\s*==\s*true'
         - '(?i)github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository'
+        - '(?i)(?:contains\s*\(\s*fromJSON\s*\(\s*["'']\[\s*\d+(?:\s*,\s*\d+)*\s*\]["'']\s*\)\s*,\s*github\.(?:event\.pull_request\.user\.id|actor_id)\s*\)|github\.(?:event\.pull_request\.user\.id|actor_id)\s*==\s*["'']?\d+["'']?)'
         - '(?is)(?:getCollaboratorPermissionLevel|collaborator[^\n]{0,40}permission|permission\s*(?:===?|==|in|\.(?:includes|has))\s*[^\n]{0,80}(?:admin|write|maintain))[\s\S]*needs\s*:\s*(?:\[\s*|\n[ \t]*-[ \t]+)?[a-z0-9_-]*(?:gate|auth|perm|check|verify)[a-z0-9_-]*[\s\S]*persist-credentials\s*:\s*false[\s\S]*(?::read-only|--read-only|read_?only\s*:\s*true)'
         - '(?is)needs\s*:\s*(?:\[\s*|\n[ \t]*-[ \t]+)?[a-z0-9_-]*(?:gate|auth|perm|check|verify)[a-z0-9_-]*[\s\S]*(?:getCollaboratorPermissionLevel|collaborator[^\n]{0,40}permission|permission\s*(?:===?|==|in|\.(?:includes|has))\s*[^\n]{0,80}(?:admin|write|maintain))[\s\S]*persist-credentials\s*:\s*false[\s\S]*(?::read-only|--read-only|read_?only\s*:\s*true)'
 remediation:

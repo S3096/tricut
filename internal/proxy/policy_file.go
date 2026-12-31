@@ -8,25 +8,31 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/S3096/tricut/internal/privpolicy"
 )
 
-// RuntimePolicyFile is the YAML/JSON runtime policy schema synthesized by `tricut policy-gen`
-// and enforced live by `tricut proxy --policy-file`, `tricut run --policy-file`, and `tricut wrap --policy-file`.
+// RuntimePolicyFile is the YAML/JSON runtime policy schema synthesized by `tricut policy-gen` (v1.1)
+// or `tricut policy compile` (`tricut.privilege/v2` Progent-style programmable privilege DSL)
+// and enforced live by `tricut proxy`, `tricut run`, `tricut wrap`, and `tricut hook eval`.
 type RuntimePolicyFile struct {
-	Version             string   `yaml:"version" json:"version"`
-	GeneratedFor        string   `yaml:"generated_for" json:"generated_for"`
-	EnforcementMode     string   `yaml:"enforcement_mode" json:"enforcement_mode"`
-	CrossCallTaintGuard *bool    `yaml:"cross_call_taint_guard,omitempty" json:"cross_call_taint_guard,omitempty"`
-	SandboxTarget       string   `yaml:"sandbox_target,omitempty" json:"sandbox_target,omitempty"`
-	AllowNetwork        bool     `yaml:"allow_network" json:"allow_network"`
-	AllowedWorkspaces   []string `yaml:"allowed_workspaces,omitempty" json:"allowed_workspaces,omitempty"`
-	AllowedTools        []string `yaml:"allowed_tools,omitempty" json:"allowed_tools,omitempty"`
-	DeniedTools         []string `yaml:"denied_tools,omitempty" json:"denied_tools,omitempty"`
-	AllowedDomains      []string `yaml:"allowed_domains,omitempty" json:"allowed_domains,omitempty"`
-	AllowedRecipients   []string `yaml:"allowed_recipients,omitempty" json:"allowed_recipients,omitempty"`
+	Schema              string                     `yaml:"schema,omitempty" json:"schema,omitempty"`
+	Version             string                     `yaml:"version" json:"version"`
+	GeneratedFor        string                     `yaml:"generated_for" json:"generated_for"`
+	EnforcementMode     string                     `yaml:"enforcement_mode" json:"enforcement_mode"`
+	CrossCallTaintGuard *bool                      `yaml:"cross_call_taint_guard,omitempty" json:"cross_call_taint_guard,omitempty"`
+	SandboxTarget       string                     `yaml:"sandbox_target,omitempty" json:"sandbox_target,omitempty"`
+	AllowNetwork        bool                       `yaml:"allow_network" json:"allow_network"`
+	AllowedWorkspaces   []string                   `yaml:"allowed_workspaces,omitempty" json:"allowed_workspaces,omitempty"`
+	AllowedTools        []string                   `yaml:"allowed_tools,omitempty" json:"allowed_tools,omitempty"`
+	DeniedTools         []string                   `yaml:"denied_tools,omitempty" json:"denied_tools,omitempty"`
+	AllowedDomains      []string                   `yaml:"allowed_domains,omitempty" json:"allowed_domains,omitempty"`
+	AllowedRecipients   []string                   `yaml:"allowed_recipients,omitempty" json:"allowed_recipients,omitempty"`
+	PrivilegePolicy     *privpolicy.CompiledPolicy `yaml:"-" json:"privilege_policy,omitempty"`
 }
 
-// LoadPolicyFile reads and validates a YAML or JSON LeastPrivilegePolicy file for runtime enforcement.
+// LoadPolicyFile reads and validates either a v1.1 LeastPrivilegePolicy or a v2.0.0
+// `tricut.privilege/v2` Progent-style CompiledPolicy YAML/JSON file for runtime enforcement.
 func LoadPolicyFile(path string) (RuntimePolicyFile, error) {
 	clean := strings.TrimSpace(path)
 	if clean == "" {
@@ -35,6 +41,42 @@ func LoadPolicyFile(path string) (RuntimePolicyFile, error) {
 	raw, err := os.ReadFile(clean)
 	if err != nil {
 		return RuntimePolicyFile{}, fmt.Errorf("read policy file %s: %w", clean, err)
+	}
+	if privpolicy.IsPrivilegePolicyBytes(raw) {
+		pp, err := privpolicy.ParsePolicy(raw)
+		if err != nil {
+			return RuntimePolicyFile{}, fmt.Errorf("parse privilege policy %s: %w", clean, err)
+		}
+		taintGuard := pp.CrossCallTaintGuard
+		return RuntimePolicyFile{
+			Schema:              pp.Schema,
+			Version:             pp.Version,
+			GeneratedFor:        pp.GeneratedFor,
+			EnforcementMode:     pp.EnforcementMode,
+			CrossCallTaintGuard: &taintGuard,
+			SandboxTarget:       pp.SandboxTarget,
+			AllowNetwork:        pp.AllowNetwork,
+			AllowedWorkspaces:   append([]string(nil), pp.AllowedWorkspaces...),
+			AllowedDomains:      append([]string(nil), pp.AllowedDomains...),
+			AllowedRecipients:   append([]string(nil), pp.AllowedRecipients...),
+			PrivilegePolicy:     &pp,
+		}, nil
+	}
+	// Fail closed if the policy declares an unknown schema or contains v2-only privilege fields
+	// (`rules`, `default_effect`, `monotonic_lock`) without valid `schema: tricut.privilege/v2`.
+	var probe map[string]any
+	if err := yaml.Unmarshal(raw, &probe); err != nil {
+		return RuntimePolicyFile{}, fmt.Errorf("parse policy file %s: %w", clean, err)
+	}
+	if rawSchema, ok := probe["schema"]; ok {
+		if s := strings.TrimSpace(fmt.Sprintf("%v", rawSchema)); s != "" && !strings.EqualFold(s, privpolicy.SchemaVersion) {
+			return RuntimePolicyFile{}, fmt.Errorf("unsupported policy schema %q in %s (expected %q or omit schema for v1.1)", s, clean, privpolicy.SchemaVersion)
+		}
+	}
+	for _, v2Key := range []string{"rules", "default_effect", "monotonic_lock"} {
+		if _, has := probe[v2Key]; has {
+			return RuntimePolicyFile{}, fmt.Errorf("policy file %s contains v2 privilege field %q without `schema: %s` (rejected fail-closed)", clean, v2Key, privpolicy.SchemaVersion)
+		}
 	}
 	var pol RuntimePolicyFile
 	if err := yaml.Unmarshal(raw, &pol); err != nil {
@@ -71,6 +113,10 @@ func ApplyPolicyFile(cfg *Config, pol RuntimePolicyFile, explicitMode bool) {
 	cfg.AllowedWorkspaces = mergeUniqueStrings(pol.AllowedWorkspaces, cfg.AllowedWorkspaces, false)
 	cfg.AllowedDomains = mergeUniqueStrings(pol.AllowedDomains, cfg.AllowedDomains, true)
 	cfg.AllowedRecipients = mergeUniqueStrings(pol.AllowedRecipients, cfg.AllowedRecipients, true)
+	if pol.PrivilegePolicy != nil {
+		cp := *pol.PrivilegePolicy
+		cfg.PrivilegePolicy = &cp
+	}
 }
 
 func mergeUniqueStrings(base, extra []string, lowerKey bool) []string {
@@ -133,7 +179,9 @@ func ExtractAuditHints(args any, argStr string) (domains, recipients, paths []st
 	if argStr != "" {
 		for _, u := range reExternalURL.FindAllString(argStr, -1) {
 			if host := extractURLHost(u); host != "" && !isLoopbackHost(host) {
-				domains = appendUniqueLimited(domains, host, 8)
+				if bad, _ := privpolicy.IsPrivateOrMetadataTarget(host); !bad {
+					domains = appendUniqueLimited(domains, host, 8)
+				}
 			}
 		}
 		for _, em := range reEmailAddr.FindAllString(argStr, -1) {
@@ -291,32 +339,54 @@ func hasPathTraversal(s string) bool {
 	return false
 }
 
-func decodeFileURI(raw string) (string, bool) {
-	lower := strings.ToLower(strings.TrimSpace(raw))
-	if !strings.HasPrefix(lower, "file://") {
-		return "", false
+func decodeFileURI(raw string) (string, bool, error) {
+	trimmed := strings.TrimSpace(raw)
+	lower := strings.ToLower(trimmed)
+	if !strings.HasPrefix(lower, "file:") {
+		return "", false, nil
 	}
-	rest := strings.TrimSpace(raw)[len("file://"):]
-	// Decode up to 2 rounds of percent-encoding so `%2e%2e` and `%252e%252e` cannot evade traversal checks.
-	for i := 0; i < 2; i++ {
-		if unescaped, err := url.PathUnescape(rest); err == nil && unescaped != rest {
-			rest = unescaped
-		} else {
+	if strings.ContainsRune(trimmed, '\x00') {
+		return "", true, fmt.Errorf("file URI contains forbidden NUL byte")
+	}
+	var rest string
+	if strings.HasPrefix(lower, "file://") {
+		u, err := url.Parse(trimmed)
+		if err != nil {
+			return "", true, fmt.Errorf("invalid file URI %q", trimmed)
+		}
+		if u.Host != "" && !strings.EqualFold(u.Host, "localhost") {
+			return "", true, fmt.Errorf("remote file:// host %q rejected fail-closed", u.Host)
+		}
+		rest = u.EscapedPath()
+		if rest == "" {
+			rest = u.Path
+		}
+	} else {
+		rest = trimmed[len("file:"):]
+	}
+	for i := 0; i < 5; i++ {
+		unescaped, err := url.PathUnescape(rest)
+		if err != nil {
+			return "", true, fmt.Errorf("malformed percent-encoding in file URI %q", trimmed)
+		}
+		if unescaped == rest {
 			break
 		}
+		rest = unescaped
 	}
-	// Strip optional localhost prefix: file://localhost/etc/passwd -> /etc/passwd
-	if strings.HasPrefix(strings.ToLower(rest), "localhost/") {
-		rest = rest[len("localhost"):]
+	if unescaped, err := url.PathUnescape(rest); err == nil && unescaped != rest {
+		return "", true, fmt.Errorf("excessive nested percent-encoding in file URI rejected fail-closed")
 	}
-	// file:///C:/Users/... -> C:/Users/...
+	if strings.ContainsRune(rest, '\x00') {
+		return "", true, fmt.Errorf("decoded file URI contains forbidden NUL byte")
+	}
 	if len(rest) >= 4 && rest[0] == '/' && isWindowsDrivePath(rest[1:]) && rest[3] == '/' {
 		rest = rest[1:]
 	}
 	if rest == "" {
-		return "/", true
+		return "/", true, nil
 	}
-	return rest, true
+	return rest, true, nil
 }
 
 func isWindowsDriveRelative(raw string) bool {
@@ -335,7 +405,13 @@ func checkAllowedWorkspaces(toolName string, args any, allowedRoots []string) (s
 	}
 	paths := extractPathArguments(args)
 	for _, raw := range paths {
-		if decoded, isFileURI := decodeFileURI(raw); isFileURI {
+		if strings.ContainsRune(raw, '\x00') {
+			return "TRICUT-RT-024", fmt.Sprintf("NUL byte in path %q in tool %q rejected fail-closed", raw, toolName)
+		}
+		if decoded, isFileURI, err := decodeFileURI(raw); isFileURI {
+			if err != nil {
+				return "TRICUT-RT-024", fmt.Sprintf("invalid file URI in tool %q: %v", toolName, err)
+			}
 			raw = decoded
 		} else if strings.Contains(raw, "://") {
 			continue

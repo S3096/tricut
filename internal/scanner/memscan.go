@@ -100,6 +100,7 @@ func RunInMemory(files []VirtualFile) (model.ScanResult, error) {
 	findings = append(findings, guardaudit.AnalyzeAssets(scanAssets)...)
 	findings = append(findings, authsurface.AnalyzeAssets(scanAssets)...)
 	findings = append(findings, bridgeguard.AnalyzeAssets(scanAssets)...)
+	findings = append(findings, browsersec.AnalyzeAssets(scanAssets)...)
 	findings = deduplicateFindings(findings)
 
 	gOut := graph.Analyze(assets, findings)
@@ -232,6 +233,9 @@ func classifyVirtualFile(agentID, rel, content string) []model.Asset {
 		case strings.Contains(lowRel, "hermes") || strings.Contains(lowRel, "aider") || strings.Contains(lowRel, "goose"):
 			eco = "nextgen-agents"
 		case strings.Contains(base, "docker-compose") || strings.Contains(base, "compose"):
+			if strings.Contains("/"+lowRel, "/examples/") || strings.Contains("/"+lowRel, "/example/") {
+				return nil
+			}
 			eco, kind = "container", model.AssetContainer
 		case isGitHubWorkflowPath(lowRel):
 			// GitHub Actions ignores subdirectories under .github/workflows/ (e.g. .github/workflows/disabled/).

@@ -11,13 +11,14 @@ import (
 
 var (
 	// --- TRICUT-BRIDGE-001 Sub-check 1C: Loopback /admin/* without Host/Origin/token, Node fail-open token, Go loopback ServeMux & Windows static named pipe ---
-	reLoopbackAdminRoute = regexp.MustCompile(`(?i)(?:["']/admin(?:/|["'])|route\s*\(\s*["']/admin)`)
-	reLoopbackBindCue    = regexp.MustCompile(`(?i)(?:127\.0\.0\.1|localhost|::1|SocketAddr::from\s*\(\s*\[\s*127|TcpListener::bind|axum::Router|actix_web|warp::path|http\.ListenAndServe|http\.NewServeMux|FastAPI|createServer)`)
-	reAdminAuthOrHostChk   = regexp.MustCompile(`(?i)(?:x-auth-token|authorization|bearer|verify_?token|check_?auth|require_?auth|require_?admin|require_?permission|get_current_user|current_user|(?:Depends|Security)\s*\(\s*[a-zA-Z0-9_.]*(?:auth|admin|user|token|jwt|perm|role|session|verify|security|bearer|key|guard|owner|superuser)|validate_?origin|check_?origin|CheckOrigin|host_?allowlist|trusted_?hosts|allowed_?hosts|sec-fetch-site|csrf|auth_?middleware|AuthLayer|RequireAuth)`)
-	rePyAppGlobalAuthMW    = regexp.MustCompile(`(?i)add_middleware\s*\([^)\n]*(?:auth|jwt|session|rbac|security|bearer|token)`)
-	rePyFileRouterAuthDep  = regexp.MustCompile(`(?i)APIRouter\s*\([^)\n]*dependencies\s*=\s*\[[^\]]*(?:Depends|Security)\s*\(\s*[a-zA-Z0-9_.]*(?:auth|admin|user|token|jwt|perm|role|session|verify|security|bearer|key|guard|owner|superuser)`)
-	rePyFastAPIRouterDef   = regexp.MustCompile(`(?i)\bAPIRouter\s*\(`)
-	reNodeFailOpenToken    = regexp.MustCompile(`(?is)\bif\s*\(\s*!\s*(?:[a-zA-Z0-9_.?]*(?:auth_?token|api_?token|access_?token|bearer_?token|config\??\.token|opts\??\.token|options\??\.token|expected_?token|server_?token|token))\s*\)\s*(?:\{\s*)?return\s+true\b`)
+	reLoopbackAdminRoute  = regexp.MustCompile(`(?i)(?:["']/admin(?:/|["'])|route\s*\(\s*["']/admin)`)
+	reBenignAdminStatus   = regexp.MustCompile(`(?i)["']/admin/(?:health|healthz|ready|readyz|live|status|version|ping|metrics)["']`)
+	reLoopbackBindCue     = regexp.MustCompile(`(?i)(?:127\.0\.0\.1|localhost|::1|SocketAddr::from\s*\(\s*\[\s*127|TcpListener::bind|axum::Router|actix_web|warp::path|http\.ListenAndServe|http\.NewServeMux|FastAPI|createServer)`)
+	reAdminAuthOrHostChk  = regexp.MustCompile(`(?i)(?:x-auth-token|authorization|bearer|verify_?token|check_?auth|require_?auth|require_?admin|require_?permission|get_current_user|current_user|(?:Depends|Security)\s*\(\s*[a-zA-Z0-9_.]*(?:auth|admin|user|token|jwt|perm|role|session|verify|security|bearer|key|guard|owner|superuser)|validate_?origin|check_?origin|CheckOrigin|host_?allowlist|trusted_?hosts|allowed_?hosts|sec-fetch-site|csrf|auth_?middleware|AuthLayer|RequireAuth)`)
+	rePyAppGlobalAuthMW   = regexp.MustCompile(`(?i)add_middleware\s*\([^)\n]*(?:auth|jwt|session|rbac|security|bearer|token)`)
+	rePyFileRouterAuthDep = regexp.MustCompile(`(?i)APIRouter\s*\([^)\n]*dependencies\s*=\s*\[[^\]]*(?:Depends|Security)\s*\(\s*[a-zA-Z0-9_.]*(?:auth|admin|user|token|jwt|perm|role|session|verify|security|bearer|key|guard|owner|superuser)`)
+	rePyFastAPIRouterDef  = regexp.MustCompile(`(?i)\bAPIRouter\s*\(`)
+	reNodeFailOpenToken   = regexp.MustCompile(`(?is)\bif\s*\(\s*!\s*(?:[a-zA-Z0-9_.?]*(?:auth_?token|api_?token|access_?token|bearer_?token|config\??\.token|opts\??\.token|options\??\.token|expected_?token|server_?token|expectedToken|apiKey|authToken|token))\s*\)\s*(?:\{\s*)?return\s+true\b`)
 	reNodeNonAuthTokenPred = regexp.MustCompile(`(?i)(?:is_?token_?expired|token_?expired|is_?expired|needs_?refresh|should_?refresh|is_?empty|is_?missing|next_?page_?token|page_?token|cancel_?token|cancellation_?token)`)
 	reNodeAuthVerifyCtx    = regexp.MustCompile(`(?i)(?:verify|check|valid|auth|allow|guard|authorize|isAuthorized|req\.headers|authorization|bearer|x-auth-token|x-api-key|timingSafeEqual)`)
 	reNodeHTTPServerCue    = regexp.MustCompile(`(?i)(?:http\.createServer|createServer\s*\(|express\s*\(\)|fastify\s*\()`)
@@ -188,29 +189,34 @@ func checkLoopbackAdminAndNamedPipe(a model.Asset, masked, ext string, repoHasPy
 		return nil
 	}
 	if reLoopbackAdminRoute.MatchString(masked) && reLoopbackBindCue.MatchString(masked) && !reAdminAuthOrHostChk.MatchString(masked) {
-		loc := reLoopbackAdminRoute.FindStringIndex(masked)
-		line := lineNumber(a.Content, loc[0])
-		ev := compactSnippet(masked[loc[0]:minInt(len(masked), loc[0]+96)])
-		return []model.Finding{{
-			ID:            fmt.Sprintf("TRICUT-BRIDGE-001:%s:%d", a.ID, line),
-			RuleID:        "TRICUT-BRIDGE-001",
-			Title:         "Unauthenticated Loopback `/admin/*` Control Route Vulnerable to DNS Rebinding / CSRF",
-			TitleZH:       "本地回环 `/admin/*` 管理接口缺少 Host/Origin 与令牌校验（存在 DNS 重绑定接管风险）",
-			Description:   "Local agent/daemon exposes `/admin/*` control routes on loopback (`127.0.0.1`/`localhost`) without bearer authentication or `Host`/`Origin` allowlist checks, enabling DNS-rebinding or cross-origin takeover from visited webpages.",
-			DescriptionZH: "本地智能体/守护进程在回环地址（`127.0.0.1`/`localhost`）暴露 `/admin/*` 控制路由，但未校验 Bearer 令牌或 `Host`/`Origin` 白名单，用户访问恶意网页即可经 DNS 重绑定接管本地控制面。",
-			Severity:      model.SeverityHigh,
-			CVSS:          8.6,
-			OWASPASI:      []string{"ASI03", "ASI07"},
-			CWE:           []string{"CWE-306", "CWE-350"},
-			Adapter:       a.Adapter,
-			AssetID:       a.ID,
-			FilePath:      a.Path,
-			Line:          line,
-			Evidence:      fmt.Sprintf("loopback /admin route (%s) lacks Host/Origin and bearer-token validation", ev),
-			Remediation:   "Require a per-launch random bearer token (`Authorization` / `X-Auth-Token`) and strict `Host` + `Origin` allowlist verification on all loopback `/admin/*` endpoints.",
-			RemediationZH: "对所有本地回环 `/admin/*` 路由强制要求随机启动令牌（`Authorization`/`X-Auth-Token`）以及严格的 `Host` 与 `Origin` 白名单校验。",
-			FixCost:       1,
-		}}
+		for _, loc := range reLoopbackAdminRoute.FindAllStringIndex(masked, -1) {
+			routeProbe := masked[loc[0]:minInt(len(masked), loc[0]+48)]
+			if reBenignAdminStatus.MatchString(routeProbe) {
+				continue
+			}
+			line := lineNumber(a.Content, loc[0])
+			ev := compactSnippet(masked[loc[0]:minInt(len(masked), loc[0]+96)])
+			return []model.Finding{{
+				ID:            fmt.Sprintf("TRICUT-BRIDGE-001:%s:%d", a.ID, line),
+				RuleID:        "TRICUT-BRIDGE-001",
+				Title:         "Unauthenticated Loopback `/admin/*` Control Route Vulnerable to DNS Rebinding / CSRF",
+				TitleZH:       "本地回环 `/admin/*` 管理接口缺少 Host/Origin 与令牌校验（存在 DNS 重绑定接管风险）",
+				Description:   "Local agent/daemon exposes `/admin/*` control routes on loopback (`127.0.0.1`/`localhost`) without bearer authentication or `Host`/`Origin` allowlist checks, enabling DNS-rebinding or cross-origin takeover from visited webpages.",
+				DescriptionZH: "本地智能体/守护进程在回环地址（`127.0.0.1`/`localhost`）暴露 `/admin/*` 控制路由，但未校验 Bearer 令牌或 `Host`/`Origin` 白名单，用户访问恶意网页即可经 DNS 重绑定接管本地控制面。",
+				Severity:      model.SeverityHigh,
+				CVSS:          8.6,
+				OWASPASI:      []string{"ASI03", "ASI07"},
+				CWE:           []string{"CWE-306", "CWE-350"},
+				Adapter:       a.Adapter,
+				AssetID:       a.ID,
+				FilePath:      a.Path,
+				Line:          line,
+				Evidence:      fmt.Sprintf("loopback /admin route (%s) lacks Host/Origin and bearer-token validation", ev),
+				Remediation:   "Require a per-launch random bearer token (`Authorization` / `X-Auth-Token`) and strict `Host` + `Origin` allowlist verification on all loopback `/admin/*` endpoints.",
+				RemediationZH: "对所有本地回环 `/admin/*` 路由强制要求随机启动令牌（`Authorization`/`X-Auth-Token`）以及严格的 `Host` 与 `Origin` 白名单校验。",
+				FixCost:       1,
+			}}
+		}
 	}
 	return nil
 }

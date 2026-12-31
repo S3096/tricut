@@ -18,9 +18,9 @@ target:
   asset_kinds: [workflow]
 match:
   condition: or
+  ignore_comments: true
   clauses:
-    - type: regex
-      pattern: '(?m)^[ \t]*(?:[^#\n]*[ \t]+[^\s:]+\s*:[^\n]*|(?:run|prompt|script|body|message|command|args|comment|input|text|direct_prompt)\s*:[^\n]*|[^:\n#]*|[^\n]*=[ \t]*["''][^\n]*)\$\{\{\s*github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)'
+    - type: gha_unsafe_event_interp
 remediation:
   autofix_id: ""
   fix_cost: 2

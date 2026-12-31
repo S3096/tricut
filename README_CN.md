@@ -78,7 +78,7 @@
 
 | 防线层级 | 核心命令 | 解决什么问题 |
 | :--- | :--- | :--- |
-| **静态体检** | `tricut scan` | 零执行扫描 **19+ 国内外 AI 生态**（160 项检测），`11.5 µs` 精确**最小割**直指 1–2 处最小改法。 |
+| **静态体检** | `tricut scan` | 零执行扫描 **19+ 国内外 AI 生态**（166 项检测），`11.5 µs` 精确**最小割**直指 1–2 处最小改法。 |
 | **原生 Hooks** | `tricut hook` | 一行接管 **Claude Code & Cursor** 原生 Hook（`<5 ms`），零明文 SHA-256 跨轮次污点拦断（`7/7` 自测）。 |
 | **准入修复** | `tricut vet` · `fix` | 安装前 `SAFE / REVIEW / BLOCK` 裁决、**22 项快照可回滚修复**与 Ed25519 签名锁。 |
 | **实时护盾** | `tricut proxy` · `run` | 七层 MCP/LLM 防火墙（IFC 编码走私、慢速滴漏、蜜罐、HITL 审批）+ OS 内核沙箱（**80/80** 红队）。 |
@@ -218,7 +218,7 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
       <sub><code>tricut scan</code> · 信任任何仓库或本机配置前的零执行全景体检。</sub>
       <ul>
         <li>覆盖 <strong>19+ 国内外 AI 生态</strong>，支持整仓、本机与 PR 增量扫描，绝不执行不可信代码。</li>
-        <li><strong>160 项检测能力</strong>（75 条双语 YAML 规则 + 85 项深度引擎），直击 2025–2026 CVE、同仓防线旁路、破损 SSRF/IMDS 防护、FastAPI 跨路由直接调用绕过 <code>Depends()</code>、HTTP 代理双次 <code>unquote()</code> 路径穿越、非管理员 <code>stdio</code> 与确认前 MCP RCE、正则假只读 SQL 绕过、Go AST 跨路由鉴权/出站 SSRF/CORS/WS/<code>os.OpenRoot</code> 不对称、Rust/Node/Go 本地桥接 / PowerShell <code>QuoteState</code> / Windows <code>cmd /c start</code> / <code>tmux</code> PTY 与浏览器子帧/DNR/<code>file://</code> 缺口、容器特权注入与 <code>trust_remote_code</code>、JVM/Deno/Python AST 沙箱逃逸、OAuth 2.1 DCR XSS、HITL Shadow DOM 劫持、CI-Agent 污点链、RAG 与 MCP Stdio/HTTP 网关。</li>
+        <li><strong>166 项检测能力</strong>（75 条双语 YAML 规则 + 91 项深度引擎），直击 2025–2026 CVE、同仓防线旁路、环回自跳与 RPC 可选字段授权短路、Go OAuth2 <code>token_uri</code> SSRF 与 <code>RoundTripper</code> 凭据泄露、破损 SSRF/IMDS 防护、FastAPI 跨路由直接调用绕过 <code>Depends()</code>、HTTP 代理双次 <code>unquote()</code> 路径穿越、非管理员 <code>stdio</code> 与确认前 MCP RCE、正则假只读 SQL 绕过、Electron Preload/<code>ipcMain</code>/CORS 隔离、图表/Webview/活跃 DOM XSS、Go AST 跨路由鉴权/出站 SSRF/CORS/WS/<code>os.OpenRoot</code> 不对称、Rust/Node/Go 本地桥接与鉴权注入代理 / PowerShell <code>QuoteState</code> / Windows <code>cmd /c start</code> / <code>tmux</code> PTY 与浏览器子帧/DNR/<code>file://</code> 缺口、容器特权注入与 <code>trust_remote_code</code>、JVM/Deno/Python AST 沙箱逃逸、OAuth 2.1 DCR XSS、HITL Shadow DOM 劫持、CI-Agent 污点链、RAG 与可编程 <code>tricut policy</code> 权限策略编译。</li>
         <li><strong>4 跳静态反混淆与反射还原</strong>，跨五语言把隐蔽 Sink 直接反哺回攻击图。</li>
         <li>高容错解析：兼容 BOM / CRLF / JSONC，显式告警防静默漏检，原生支持企业私有 CA。</li>
       </ul>

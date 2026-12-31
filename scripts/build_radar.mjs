@@ -3,11 +3,14 @@
 // Modes:
 //   1. `--from-markdown docs/STATE_OF_MCP_SECURITY.md`: builds radar-data.json + index.html from the verified 50-repo empirical study.
 //   2. `--scan-repos benchmarks/realworld-audit/radar-repos.json --bin ./bin/tricut [--limit N]`: shallow-clones and audits live GitHub repos.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -23,6 +26,7 @@ const fromJson = flagVal("--from-json", "");
 const scanRepos = flagVal("--scan-repos", "");
 const tricutBin = path.resolve(flagVal("--bin", "bin/tricut"));
 const limit = parseInt(flagVal("--limit", "0"), 10) || 0;
+const concurrency = Math.max(1, Math.min(8, parseInt(flagVal("--concurrency", "4"), 10) || 4));
 
 function loadCategories() {
   const m = new Map();
@@ -156,33 +160,40 @@ async function scanLiveCorpus(listPath) {
   const targets = limit > 0 ? items.slice(0, limit) : items;
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "tricut-radar-"));
   const results = [];
-  try {
-    for (const item of targets) {
+  const hardenedGitFlags = [
+    "-c", "core.hooksPath=/dev/null",
+    "-c", "core.fsmonitor=",
+    "-c", "core.sshCommand=false",
+    "-c", "protocol.ext.allow=never",
+  ];
+  const gitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: "1" };
+
+  let cursor = 0;
+  const worker = async () => {
+    while (true) {
+      const idx = cursor++;
+      if (idx >= targets.length) break;
+      const item = targets[idx];
       const repo = item.repo;
       const slug = repo.replace("/", "__");
       const dir = path.join(workDir, slug);
       try {
-        const hardenedGitFlags = [
-          "-c", "core.hooksPath=/dev/null",
-          "-c", "core.fsmonitor=",
-          "-c", "core.sshCommand=false",
-          "-c", "protocol.ext.allow=never",
-        ];
-        const gitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: "1" };
-        execFileSync("git", [...hardenedGitFlags, "clone", "--depth=1", "--quiet", `https://github.com/${repo}.git`, dir], {
-          stdio: "pipe",
-          timeout: 60_000,
+        await execFileAsync("git", [...hardenedGitFlags, "clone", "--depth=1", "--quiet", `https://github.com/${repo}.git`, dir], {
+          timeout: 90_000,
+          maxBuffer: 8 * 1024 * 1024,
           env: gitEnv,
         });
-        const commit = execFileSync("git", [...hardenedGitFlags, "-C", dir, "rev-parse", "--short=7", "HEAD"], {
+        const { stdout: commitOut } = await execFileAsync("git", [...hardenedGitFlags, "-C", dir, "rev-parse", "--short=7", "HEAD"], {
           encoding: "utf8",
+          timeout: 15_000,
           env: gitEnv,
-        }).trim();
+        });
+        const commit = commitOut.trim();
         const t0 = Date.now();
-        const jsonOut = execFileSync(tricutBin, ["scan", "--repo", dir, "--format", "json", "--no-color"], {
+        const { stdout: jsonOut } = await execFileAsync(tricutBin, ["scan", "--repo", dir, "--format", "json", "--no-color"], {
           encoding: "utf8",
           maxBuffer: 64 * 1024 * 1024,
-          timeout: 60_000,
+          timeout: 90_000,
         });
         const wallMs = Date.now() - t0;
         const parsed = JSON.parse(jsonOut);
@@ -215,12 +226,17 @@ async function scanLiveCorpus(listPath) {
           rules: extractRules(uniqueRules.slice(0, 8).join(", ")),
           notes,
         });
+        console.log(`[radar] ${results.length}/${targets.length} ${repo} -> score=${parsed.score ?? 0} (${parsed.grade || "F"}) findings=${findings} chains=${chains} (${wallMs}ms)`);
       } catch (err) {
         console.error(`[radar] skipped ${repo}: ${err.message}`);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }
     }
+  };
+
+  try {
+    await Promise.all(Array.from({ length: Math.min(concurrency, targets.length) }, () => worker()));
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }

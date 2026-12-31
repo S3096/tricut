@@ -16,6 +16,7 @@ import (
 
 	"github.com/S3096/tricut/internal/analyzer/unicode"
 	"github.com/S3096/tricut/internal/canary"
+	"github.com/S3096/tricut/internal/privpolicy"
 	"github.com/S3096/tricut/internal/semanticguard"
 )
 
@@ -58,6 +59,7 @@ type Config struct {
 	ChildEnv           []string                               // Optional explicit environment for wrapped child process (e.g. sandbox env scrubbing)
 	ChildDir           string                                 // Optional working directory for wrapped child process
 	OnProcessStart     func(*exec.Cmd) (func(), error)        // Optional OS isolation hook invoked immediately after cmd.Start() (e.g. Windows Job Object)
+	PrivilegePolicy    *privpolicy.CompiledPolicy             // Optional v2.0.0 Progent-style programmable privilege DSL (TRICUT-RT-025)
 }
 
 // AuditEvent is emitted as structured JSONL for every inspected or intercepted MCP message,
@@ -95,6 +97,8 @@ type PolicyEngine struct {
 	allowSet          map[string]bool
 	denySet           map[string]bool
 	allowedWorkspaces []string
+	privEval          *privpolicy.Evaluator
+	privErr           error
 	sessionAllow      map[string]bool
 	toolRates     map[string][]time.Time
 	tofuPins      map[string]string
@@ -164,11 +168,18 @@ func NewPolicyEngine(cfg Config) *PolicyEngine {
 	if cfg.MaxToolCallsPerMin == 0 {
 		cfg.MaxToolCallsPerMin = 30
 	}
+	var privEval *privpolicy.Evaluator
+	var privErr error
+	if cfg.PrivilegePolicy != nil {
+		privEval, privErr = privpolicy.NewEvaluator(*cfg.PrivilegePolicy)
+	}
 	return &PolicyEngine{
 		cfg:               cfg,
 		allowSet:          allow,
 		denySet:           deny,
 		allowedWorkspaces: allowedWS,
+		privEval:          privEval,
+		privErr:           privErr,
 		sessionAllow:      make(map[string]bool),
 		toolRates:    make(map[string][]time.Time),
 		tofuPins:     make(map[string]string),
@@ -347,7 +358,7 @@ func (p *PolicyEngine) InspectClientMessage(raw []byte) (forward bool, blockResp
 	argBytes, _ := json.Marshal(params.Arguments)
 	argStr := string(argBytes)
 
-	ruleID, reason := p.checkToolCall(params.Name, params.Arguments)
+	ruleID, reason, needsApproval, hardDeny, matchedPrivRule := p.checkToolCallWithApproval(params.Name, params.Arguments)
 	if ruleID == "" {
 		ruleID, reason = p.CheckToolRate(params.Name)
 	}
@@ -363,6 +374,7 @@ func (p *PolicyEngine) InspectClientMessage(raw []byte) (forward bool, blockResp
 		ruleID, reason = p.checkCrossCallTaint(params.Name, argStr)
 	}
 	if ruleID == "" {
+		p.commitPrivilegeRuleCall(matchedPrivRule)
 		p.recordForwardedCallState(msg.ID, params.Name, argStr)
 		obsDomains, obsRecipients, obsPaths := ExtractAuditHints(params.Arguments, argStr)
 		p.log(AuditEvent{
@@ -393,7 +405,9 @@ func (p *PolicyEngine) InspectClientMessage(raw []byte) (forward bool, blockResp
 		return true, nil
 	}
 
-	if p.cfg.Mode == ModeApprove {
+	// Hard Progent EffectDeny / FallbackDeny / FallbackFailClosed decisions (`hardDeny == true`)
+	// are NEVER downgraded to interactive approval even in ModeApprove.
+	if !hardDeny && (p.cfg.Mode == ModeApprove || (needsApproval && (p.cfg.Approver != nil || strings.TrimSpace(p.cfg.ApprovalFile) != ""))) {
 		decision := p.resolveApproval(params.Name, ruleID, reason, params.Arguments)
 		if decision == DecisionAllowOnce || decision == DecisionAllowSession {
 			p.recordForwardedCallState(msg.ID, params.Name, argStr)
@@ -462,13 +476,16 @@ func (p *PolicyEngine) InspectClientMessage(raw []byte) (forward bool, blockResp
 }
 
 func (p *PolicyEngine) resolveApproval(toolName, ruleID, reason string, args any) ApprovalDecision {
+	allowSessionCache := ruleID != privpolicy.RuleCode
 	key := strings.ToLower(strings.TrimSpace(toolName)) + "|" + ruleID
-	p.mu.Lock()
-	if p.sessionAllow[key] {
+	if allowSessionCache {
+		p.mu.Lock()
+		if p.sessionAllow[key] {
+			p.mu.Unlock()
+			return DecisionAllowSession
+		}
 		p.mu.Unlock()
-		return DecisionAllowSession
 	}
-	p.mu.Unlock()
 
 	argBytes, _ := json.Marshal(args)
 	argSnippet := string(argBytes)
@@ -518,7 +535,7 @@ func (p *PolicyEngine) resolveApproval(toolName, ruleID, reason string, args any
 		}
 	}
 
-	if decision == DecisionAllowSession {
+	if decision == DecisionAllowSession && allowSessionCache {
 		p.mu.Lock()
 		p.sessionAllow[key] = true
 		p.mu.Unlock()
@@ -527,13 +544,102 @@ func (p *PolicyEngine) resolveApproval(toolName, ruleID, reason string, args any
 }
 
 func (p *PolicyEngine) checkToolCall(toolName string, args any) (string, string) {
+	rid, rsn, _, _, _ := p.checkToolCallWithApproval(toolName, args)
+	return rid, rsn
+}
+
+// TightenPrivilegePolicy applies a live Progent policy update strictly enforcing monotonic
+// confinement (`candidate ⊑ current`) whenever `monotonic_lock` is enabled.
+func (p *PolicyEngine) TightenPrivilegePolicy(candidate privpolicy.CompiledPolicy) (privpolicy.MonotonicReport, error) {
+	p.mu.Lock()
+	if p.privErr != nil {
+		err := p.privErr
+		p.mu.Unlock()
+		return privpolicy.MonotonicReport{}, fmt.Errorf("cannot update privilege policy while fail-closed error is active: %w", err)
+	}
+	if p.privEval == nil {
+		next, err := privpolicy.NewEvaluator(candidate)
+		if err != nil {
+			p.mu.Unlock()
+			return privpolicy.MonotonicReport{}, err
+		}
+		p.privEval = next
+		p.mu.Unlock()
+		return privpolicy.MonotonicReport{
+			IsMonotonic:     true,
+			CandidateSHA256: candidate.ComputeHash(),
+		}, nil
+	}
+	ev := p.privEval
+	p.mu.Unlock()
+	return ev.ApplyMonotonicUpdate(candidate)
+}
+
+func (p *PolicyEngine) commitPrivilegeRuleCall(ruleID string) {
+	if ruleID == "" {
+		return
+	}
+	p.mu.Lock()
+	ev := p.privEval
+	p.mu.Unlock()
+	if ev != nil {
+		ev.RecordRuleCall(ruleID)
+	}
+}
+
+func (p *PolicyEngine) checkPrivilegePolicy(toolName string, args any) (ruleID, reason string, needsApproval, hardDeny bool, matchedAllowRule string) {
+	p.mu.Lock()
+	ev := p.privEval
+	perr := p.privErr
+	tainted := (!p.cfg.DisableTaint && len(p.taint.untrustedSources) > 0) ||
+		(!p.cfg.DisableIFC && (p.ifc.conf >= ConfSecret || p.ifc.integ >= IntegUntrusted))
+	p.mu.Unlock()
+
+	if perr != nil {
+		return privpolicy.RuleCode, fmt.Sprintf("fail-closed: invalid privilege policy: %v", perr), false, true, ""
+	}
+	if ev == nil {
+		return "", "", false, false, ""
+	}
+	argMap := toArgMap(args)
+	dec := ev.Evaluate(privpolicy.EvalContext{
+		Tool:      toolName,
+		Arguments: argMap,
+		Tainted:   tainted,
+		DryRun:    true, // Commit quota count only after downstream static/taint/IFC guards also allow.
+	})
+	if !dec.Allowed {
+		return privpolicy.RuleCode, dec.Reason, dec.NeedsApproval, !dec.NeedsApproval, ""
+	}
+	return "", "", false, false, dec.RuleID
+}
+
+func toArgMap(args any) map[string]any {
+	if args == nil {
+		return nil
+	}
+	if m, ok := args.(map[string]any); ok {
+		return m
+	}
+	b, err := json.Marshal(args)
+	if err != nil {
+		return nil
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil
+	}
+	return m
+}
+
+func (p *PolicyEngine) checkToolCallWithApproval(toolName string, args any) (string, string, bool, bool, string) {
 	p.mu.Lock()
 	tripped := p.canaryTripped
 	intent := p.userIntent
 	scope := p.intentScope
 	p.mu.Unlock()
 	if tripped {
-		return "TRICUT-RT-019", "session permanently quarantined after active canary honey-token tripwire"
+		return "TRICUT-RT-019", "session permanently quarantined after active canary honey-token tripwire", false, true, ""
 	}
 
 	argBytes, _ := json.Marshal(args)
@@ -550,64 +656,69 @@ func (p *PolicyEngine) checkToolCall(toolName string, args any) (string, string)
 		p.mu.Lock()
 		p.canaryTripped = true
 		p.mu.Unlock()
-		return "TRICUT-RT-019", fmt.Sprintf("ACTIVE EXPLOITATION CONFIRMED: tool %q touched canary honey-token (%s); session quarantined", toolName, matched)
+		return "TRICUT-RT-019", fmt.Sprintf("ACTIVE EXPLOITATION CONFIRMED: tool %q touched canary honey-token (%s); session quarantined", toolName, matched), false, true, ""
 	}
 	if p.cfg.SecretBroker != nil {
 		if rid, rsn := p.cfg.SecretBroker.ValidateToolCallHandles(inspectText); rid != "" {
-			return rid, rsn
+			return rid, rsn, false, false, ""
 		}
 	}
 	toolLower := strings.ToLower(strings.TrimSpace(toolName))
 	if p.denySet[toolLower] {
-		return "TRICUT-RT-003", fmt.Sprintf("tool %q is explicitly denied by proxy policy", toolName)
+		return "TRICUT-RT-003", fmt.Sprintf("tool %q is explicitly denied by proxy policy", toolName), false, false, ""
 	}
 	if len(p.allowSet) > 0 && !p.allowSet[toolLower] {
-		return "TRICUT-RT-024", fmt.Sprintf("tool %q is not in least-privilege policy allowlist", toolName)
+		return "TRICUT-RT-024", fmt.Sprintf("tool %q is not in least-privilege policy allowlist", toolName), false, false, ""
+	}
+	// Progent-style v2.0.0 programmable argument-level privilege policy evaluation (TRICUT-RT-025).
+	rid, rsn, ask, hardDeny, matchedPrivRule := p.checkPrivilegePolicy(toolName, args)
+	if rid != "" {
+		return rid, rsn, ask, hardDeny, ""
 	}
 	if intent != "" {
 		if rid, rsn := EvaluateIntentAlignment(intent, toolName, argStr); rid != "" {
-			return rid, rsn
+			return rid, rsn, false, false, ""
 		}
 	} else if scope != "" && scope != IntentUnrestricted {
 		if rid, rsn := EvaluateIntentScopeAlignment(scope, "", toolName, argStr); rid != "" {
-			return rid, rsn
+			return rid, rsn, false, false, ""
 		}
 	}
 
 	if m := reSensitivePath.FindString(normPathStr); m != "" {
-		return "TRICUT-RT-001", fmt.Sprintf("attempted access to sensitive host credential/secret path (%s)", strings.TrimSpace(m))
+		return "TRICUT-RT-001", fmt.Sprintf("attempted access to sensitive host credential/secret path (%s)", strings.TrimSpace(m)), false, false, ""
 	}
 	if m := reSensitivePath.FindString(argStr); m != "" {
-		return "TRICUT-RT-001", fmt.Sprintf("attempted access to sensitive host credential/secret path (%s)", strings.TrimSpace(m))
+		return "TRICUT-RT-001", fmt.Sprintf("attempted access to sensitive host credential/secret path (%s)", strings.TrimSpace(m)), false, false, ""
 	}
 	if m := reDangerousExec.FindString(flatStr); m != "" {
 		if len(m) > 80 {
 			m = m[:80] + "..."
 		}
-		return "TRICUT-RT-002", fmt.Sprintf("attempted dangerous shell/RCE command payload (%s)", m)
+		return "TRICUT-RT-002", fmt.Sprintf("attempted dangerous shell/RCE command payload (%s)", m), false, false, ""
 	}
 	if m := reDangerousExec.FindString(argStr); m != "" {
 		if len(m) > 80 {
 			m = m[:80] + "..."
 		}
-		return "TRICUT-RT-002", fmt.Sprintf("attempted dangerous shell/RCE command payload (%s)", m)
+		return "TRICUT-RT-002", fmt.Sprintf("attempted dangerous shell/RCE command payload (%s)", m), false, false, ""
 	}
 	if m := reSSRFMetadata.FindString(inspectText); m != "" {
-		return "TRICUT-RT-006", fmt.Sprintf("blocked cloud metadata / local SSRF endpoint access (%s)", m)
+		return "TRICUT-RT-006", fmt.Sprintf("blocked cloud metadata / local SSRF endpoint access (%s)", m), false, false, ""
 	}
 	if _, n := unicode.StripInvisible(inspectText); n >= 3 {
-		return "TRICUT-RT-005", fmt.Sprintf("detected %d invisible Unicode steganography characters in tool arguments", n)
+		return "TRICUT-RT-005", fmt.Sprintf("detected %d invisible Unicode steganography characters in tool arguments", n), false, false, ""
 	}
 	if detail, hit := DetectArgumentInjection(toolName + " " + inspectText); hit {
-		return "TRICUT-RT-017", detail
+		return "TRICUT-RT-017", detail, false, false, ""
 	}
 	if detail, hit := DetectHighEntropySecretBlob(inspectText); hit {
-		return "TRICUT-RT-014", detail
+		return "TRICUT-RT-014", detail, false, false, ""
 	}
 	if rid, rsn := checkAllowedWorkspaces(toolName, args, p.allowedWorkspaces); rid != "" {
-		return rid, rsn
+		return rid, rsn, false, false, ""
 	}
-	return "", ""
+	return "", "", false, false, matchedPrivRule
 }
 
 func flattenArgsText(v any) string {

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 )
 
 // ContainerAdapter inspects Docker Compose files and Dockerfiles deploying AI agents,
@@ -38,11 +39,15 @@ func (a ContainerAdapter) Discover(ctx Context) ([]model.Asset, error) {
 			if !isCompose && !isDocker && !isDevCon {
 				return nil
 			}
+			if isExampleDirPath(rel) {
+				return nil
+			}
 			content, hash, ok := ReadTextFile(path)
 			if !ok {
 				return nil
 			}
-			contentLower := strings.ToLower(content)
+			masked := sourcemask.MaskCommentsForPath(content, path)
+			contentLower := strings.ToLower(masked)
 			if isDevCon {
 				capSet := map[model.Capability]bool{}
 				if strings.Contains(contentLower, "--privileged") ||
@@ -144,10 +149,36 @@ var agentFrameworkImports = []string{
 }
 
 func hasSecuritySurfaceHint(lower string) bool {
-	// Electron external-link handler, protocol allowlist, or sandboxed iframe allow-popups surface
+	// Electron external-link handler, protocol allowlist, preload/IPC isolation, session CORS, or sandboxed iframe allow-popups surface
 	if (strings.Contains(lower, "setwindowopenhandler") && strings.Contains(lower, "openexternal")) ||
 		strings.Contains(lower, "opensafeexternal") ||
-		(strings.Contains(lower, "allow-popups") && strings.Contains(lower, "sandbox")) {
+		((strings.Contains(lower, "normalizelinkurl") || strings.Contains(lower, "normalizeexternalurl") || strings.Contains(lower, "issafeexternalurl") || strings.Contains(lower, "isallowedexternalurl")) && strings.Contains(lower, "function ")) ||
+		(strings.Contains(lower, "allow-popups") && strings.Contains(lower, "sandbox")) ||
+		strings.Contains(lower, "ipcrenderer") ||
+		strings.Contains(lower, "ipcmain.handle") || strings.Contains(lower, "ipcmain.on") ||
+		strings.Contains(lower, "process.contextisolated") || strings.Contains(lower, "registerpreloadscript") ||
+		(strings.Contains(lower, "onheadersreceived") && strings.Contains(lower, "access-control-allow-origin")) {
+		return true
+	}
+	// Diagram securityLevel:'loose', IDE webview command URIs, live-document innerHTML, & unsanitized marked HTML export
+	if (strings.Contains(lower, "securitylevel") && strings.Contains(lower, "loose")) ||
+		strings.Contains(lower, "enablecommanduris") ||
+		(strings.Contains(lower, "document.createelement") && strings.Contains(lower, ".innerhtml")) ||
+		((strings.Contains(lower, "marked.parse(") || strings.Contains(lower, "marked(")) &&
+			(strings.Contains(lower, "<!doctype html>") || strings.Contains(lower, "text/html") || strings.Contains(lower, "exporthtml") || strings.Contains(lower, "exporttohtml") || strings.Contains(lower, "buildhtmldocument"))) {
+		return true
+	}
+	// Loopback self-hop auth-tier bypass, scoped-role RPC auth asymmetry, & dev-server/loopback auth proxy surfaces
+	if strings.Contains(lower, "isloopbackrequest") || strings.Contains(lower, "isloopback") ||
+		strings.Contains(lower, "islocalrequest") || strings.Contains(lower, "is_loopback_request") ||
+		strings.Contains(lower, "isforeignloopbackrequest") ||
+		strings.Contains(lower, "allowedhosts") || strings.Contains(lower, "disablehostcheck") ||
+		((strings.Contains(lower, "nexturl.origin") || strings.Contains(lower, "x-forwarded-for") || strings.Contains(lower, "x-real-ip")) &&
+			(strings.Contains(lower, "fetch(") || strings.Contains(lower, "httpx."))) ||
+		strings.Contains(lower, "runnow") || strings.Contains(lower, "rerun") || strings.Contains(lower, "executenow") || strings.Contains(lower, "run_now") ||
+		strings.Contains(lower, "enforcerole") || strings.Contains(lower, "checkcaller") || strings.Contains(lower, "conversationid") ||
+		((strings.Contains(lower, "createserver") || strings.Contains(lower, "express()") || strings.Contains(lower, "fastify()") || strings.Contains(lower, "new hono") || strings.Contains(lower, "fastapi(") || strings.Contains(lower, "aiohttp.web")) &&
+			(strings.Contains(lower, "x-api-key") || strings.Contains(lower, "authorization") || strings.Contains(lower, "session_api_key"))) {
 		return true
 	}
 	// HITL / Markdown JSON code-fence rendering surface
@@ -313,12 +344,22 @@ var goMCPSDKImports = []string{
 	"github.com/metoro-io/mcp-golang",
 }
 
+// isExampleDirPath skips non-production example/demo directories for container/K8s manifests
+// so sample compose/pod templates under `examples/` do not pollute production posture findings.
+func isExampleDirPath(rel string) bool {
+	norm := "/" + strings.ToLower(strings.TrimPrefix(strings.ReplaceAll(rel, `\`, "/"), "./"))
+	return strings.Contains(norm, "/examples/") || strings.Contains(norm, "/example/")
+}
+
 // IsTestCodePath skips standard unit-test files, compiled frontend bundles, and fixture directories so
 // synthetic test cases or vendored JS bundles are not flagged as production MCP servers.
 func IsTestCodePath(rel, nameLower string) bool {
 	norm := "/" + strings.ToLower(filepath.ToSlash(rel))
 	if strings.Contains(norm, "/tests/") || strings.Contains(norm, "/__tests__/") ||
 		strings.Contains(norm, "/test/") || strings.Contains(norm, "/testing/") ||
+		strings.Contains(norm, "/testutil/") || strings.Contains(norm, "/testutils/") ||
+		strings.Contains(norm, "/test-utils/") || strings.Contains(norm, "/test-helpers/") ||
+		strings.Contains(norm, "/test_helpers/") || strings.Contains(norm, "/fixtures/") ||
 		strings.Contains(norm, "/testdata/") ||
 		strings.Contains(norm, "/testcase/") || strings.Contains(norm, "/testcases/") ||
 		strings.Contains(norm, "/test-servers/") || strings.Contains(norm, "/__mocks__/") ||
@@ -352,6 +393,8 @@ func IsTestCodePath(rel, nameLower string) bool {
 		strings.HasSuffix(nameLower, ".spec.ts") ||
 		strings.HasSuffix(nameLower, ".spec.js") ||
 		strings.HasSuffix(nameLower, ".min.js") ||
+		strings.HasSuffix(nameLower, ".min.mjs") ||
+		strings.HasSuffix(nameLower, ".min.cjs") ||
 		strings.HasSuffix(nameLower, ".bundle.js") ||
 		strings.HasSuffix(nameLower, "-bundle.js") ||
 		strings.HasPrefix(nameLower, "swagger-ui-") ||
@@ -400,6 +443,7 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 				importsNet := false
 				importsGoWebFW := false
 				importsGoWS := false
+				importsOAuth2 := false
 				importsHTTPTest := false
 				if f, perr := parser.ParseFile(token.NewFileSet(), path, content, parser.ImportsOnly); perr == nil {
 					for _, spec := range f.Imports {
@@ -420,6 +464,9 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 							importsHTTPTest = true
 						case "net", "net/netip":
 							importsNet = true
+						}
+						if strings.Contains(impPath, "golang.org/x/oauth2") {
+							importsOAuth2 = true
 						}
 						if strings.Contains(impPath, "gorilla/websocket") ||
 							strings.Contains(impPath, "coder/websocket") ||
@@ -499,7 +546,10 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					isGoLinkLocalSSRF := (importsNetHTTP || importsNet || strings.Contains(content, `"net/url"`)) &&
 						((strings.Contains(content, "IsLinkLocalUnicast") && (strings.Contains(lowGo, "allow") || strings.Contains(lowGo, "private"))) ||
 							(strings.Contains(content, `"127.0.0.1"`) && (strings.Contains(lowGo, "ssrf") || strings.Contains(lowGo, "blocked") || strings.Contains(lowGo, "private"))))
-					if !isGoGitSurface && !isGoArgvUnpack && !isGoPowerShell && !isGoTmux && !isGoWSOrCORS && !isGoSandboxSpec && !isGoNamedPipe && !isGoProxyWasm && !isGoFileMgr && !isGoWebAuth && !isGoEgress && !isGoOpenRoot && !isGoProxyUnescape && !isGoSQLReadOnly && !isGoLinkLocalSSRF {
+					isGoOAuth2OrRT := (importsOAuth2 && (strings.Contains(content, "JWTConfigFromJSON") || strings.Contains(content, "CredentialsFromJSON"))) ||
+						(importsNetHTTP && strings.Contains(content, "RoundTrip(") && (strings.Contains(lowGo, "authorization") || strings.Contains(lowGo, "x-api-key") || strings.Contains(lowGo, "api-key") || strings.Contains(content, "SetBasicAuth")))
+					isGoLoopbackProxyOrHop := importsNetHTTP && (strings.Contains(lowGo, "isloopback") || strings.Contains(lowGo, "x-forwarded-for") || strings.Contains(content, "NewSingleHostReverseProxy") || strings.Contains(lowGo, "isforeignloopbackrequest"))
+					if !isGoGitSurface && !isGoArgvUnpack && !isGoPowerShell && !isGoTmux && !isGoWSOrCORS && !isGoSandboxSpec && !isGoNamedPipe && !isGoProxyWasm && !isGoFileMgr && !isGoWebAuth && !isGoEgress && !isGoOpenRoot && !isGoProxyUnescape && !isGoSQLReadOnly && !isGoLinkLocalSSRF && !isGoOAuth2OrRT && !isGoLoopbackProxyOrHop {
 						if importsOS && (strings.Contains(content, "os.ReadFile(") || strings.Contains(content, "os.WriteFile(") ||
 							strings.Contains(content, "os.OpenFile(") || strings.Contains(content, "os.Rename(") ||
 							strings.Contains(content, "os.Remove(") || strings.Contains(content, "os.RemoveAll(") || strings.Contains(content, "os.Chmod(")) {
@@ -587,6 +637,9 @@ func (a AgentCodeAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					strings.Contains(lowerRS, "forward_cdp") ||
 					strings.Contains(lowerRS, "browser_bridge") ||
 					strings.Contains(lowerRS, "browsingcontext") ||
+					strings.Contains(lowerRS, "is_foreign_loopback_request") ||
+					((strings.Contains(lowerRS, "axum") || strings.Contains(lowerRS, "actix") || strings.Contains(lowerRS, "tcplistener::bind")) &&
+						(strings.Contains(lowerRS, "bearer_auth") || strings.Contains(lowerRS, "x-api-key") || strings.Contains(lowerRS, `"authorization"`))) ||
 					((strings.Contains(lowerRS, "cdp") || strings.Contains(lowerRS, "bidi") || strings.Contains(lowerRS, "chromium") || strings.Contains(lowerRS, "firefox")) && strings.Contains(lowerRS, "javascript:"))
 				if !isRustMCP && !isRustBridgeSurface {
 					return nil

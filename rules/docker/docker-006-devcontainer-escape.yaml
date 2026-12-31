@@ -3,8 +3,8 @@ info:
   name: DevContainer Privileged Mode, Docker Socket, or Host Credential Bind Escape
   name_zh: DevContainer 特权模式、Docker Socket 或宿主机密钥挂载逃逸风险
   author: tricut-core
-  severity: critical
-  cvss: 9.4
+  severity: low
+  cvss: 3.3
   owasp_asi: [ASI05, ASI03]
   cwe: [CWE-250, CWE-284]
   description: >

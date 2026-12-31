@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 )
 
 // K8sAgentAdapter discovers Kubernetes Pod, Deployment, StatefulSet, DaemonSet, Job,
@@ -38,7 +39,7 @@ func (a K8sAgentAdapter) Discover(ctx Context) ([]model.Asset, error) {
 			}
 			// Skip Docker Compose and GitHub Workflows (handled by dedicated adapters).
 			normRel := strings.ToLower(strings.ReplaceAll(rel, "\\", "/"))
-			if strings.Contains(lower, "compose") || strings.Contains(normRel, ".github/workflows/") {
+			if strings.Contains(lower, "compose") || strings.Contains(normRel, ".github/workflows/") || isExampleDirPath(rel) {
 				return nil
 			}
 
@@ -46,10 +47,11 @@ func (a K8sAgentAdapter) Discover(ctx Context) ([]model.Asset, error) {
 			if !ok {
 				return nil
 			}
-			if !reK8sAPIVersion.MatchString(content) || !reK8sKind.MatchString(content) {
+			masked := sourcemask.MaskCommentsForPath(content, path)
+			if !reK8sAPIVersion.MatchString(masked) || !reK8sKind.MatchString(masked) {
 				return nil
 			}
-			contentLower := strings.ToLower(content)
+			contentLower := strings.ToLower(masked)
 			isAI := false
 			for _, hint := range k8sAIHints {
 				if strings.Contains(contentLower, hint) {

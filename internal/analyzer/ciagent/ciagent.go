@@ -9,6 +9,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 )
 
 var (
@@ -92,6 +93,9 @@ func Analyze(asset model.Asset) []model.Finding {
 	}
 
 	active := maskYAMLCommentsPreservingLines(content)
+	if sourcemask.AllGHAJobsDisabled(active) {
+		return nil
+	}
 	if !reCIAgentStep.MatchString(active) {
 		return nil
 	}
@@ -110,7 +114,9 @@ func Analyze(asset model.Asset) []model.Finding {
 		rePersistCredsFalse.MatchString(active) &&
 		reAgentReadOnlyMode.MatchString(active) &&
 		!hasUntrustedCheckout && !hasHighWritePerm
-	hasMaintainerGate := reMaintainerGuard.MatchString(active) || hasUpstreamGateReadOnly
+	hasMaintainerGate := reMaintainerGuard.MatchString(active) ||
+		hasUpstreamGateReadOnly ||
+		(sourcemask.HasGHANumericAuthorIDAllowlist(active) && !hasUntrustedCheckout && !hasHighWritePerm)
 	isBaseOnlyReadOnly := reBaseOnlyCheckout.MatchString(active) && !hasUntrustedCheckout && !hasHighWritePerm && !reCodingAgentExec.MatchString(active) && !hasUnsafeEventInterp(active)
 
 	// Parse top-level `on:` trigger events via yaml.v3 so `permissions:\n  issues: read`

@@ -40,12 +40,14 @@ var (
 	reGitHooksAndFSMon   = regexp.MustCompile(`(?i)(?:core\.fsmonitor=|core\.sshCommand=false|GIT_CONFIG_NOSYSTEM=1)`)
 	reGitStageOrArchive  = regexp.MustCompile(`(?i)(?:["']add["']\s*,\s*["'](?:-A|--all|\.)["']|["']git["'][^\n]{0,160}["']archive["']|\bgit\b[^\n]{0,120}\b(?:add\s+(?:-A|--all|\.)|archive\b))`)
 	reGitWorktreePinned  = regexp.MustCompile(`(?i)(?:core\.worktree|--work-tree|GIT_WORK_TREE)`)
+	reGitBarePinned      = regexp.MustCompile(`(?i)core\.bare=false`)
 	reRawGitExecCall     = regexp.MustCompile(`(?s)(?:exec\.Command(?:Context)?\s*\([^;]{0,80}"git"|subprocess\.(?:run|Popen|check_output|call)\s*\(\s*\[\s*["']git["']|(?:spawn|execFile)(?:Sync)?\s*\(\s*["']git["'])`)
-	reBenignGitMetaArgs = regexp.MustCompile(`(?i)["'](?:--version|--help)["']`)
-	reGitHardenedHelper = regexp.MustCompile(`(?i)\b(?:hardenedGit|safeGit|runSafeGit|gitSafeArgs|gitSafeConfig|hardened_git|safe_git)\b`)
-	reCIScriptPath      = regexp.MustCompile(`(?i)/(?:\.github|scripts/ci|tools|hack)/`)
-	reVariadicGoParam   = regexp.MustCompile(`(?m)\bfunc\s+(?:\([^)]*\)\s*)?[a-z][a-zA-Z0-9_]*\s*\([^)\n]*\b([a-zA-Z_][a-zA-Z0-9_]*)\s+\.\.\.\s*string`)
-	reGoFuncDeclStart   = regexp.MustCompile(`(?m)^func\s+`)
+	reBenignGitMetaArgs  = regexp.MustCompile(`(?i)["'](?:--version|--help|rev-parse|status|diff|log|show|branch|tag|ls-files|ls-remote|describe|symbolic-ref|merge-base|cat-file|for-each-ref|check-ignore)["']`)
+	reGitHardenedHelper  = regexp.MustCompile(`(?i)\b(?:hardenedGit|safeGit|runSafeGit|gitSafeArgs|gitSafeConfig|hardened_git|safe_git|secureGit|sanitizedGit|vcsHardened)\b`)
+	reGitHardenedFnDecl  = regexp.MustCompile(`(?im)(?:\bfunc\s+(?:\([^)]*\)\s*)?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(|\b(?:export\s+)?(?:async\s+)?function\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(|\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\()`)
+	reCIScriptPath       = regexp.MustCompile(`(?i)/(?:\.github|scripts/ci|tools|hack)/`)
+	reVariadicGoParam    = regexp.MustCompile(`(?m)\bfunc\s+(?:\([^)]*\)\s*)?[a-z][a-zA-Z0-9_]*\s*\([^)\n]*\b([a-zA-Z_][a-zA-Z0-9_]*)\s+\.\.\.\s*string`)
+	reGoFuncDeclStart    = regexp.MustCompile(`(?m)^func\s+`)
 
 	// --- TRICUT-ASYM-011: Unbounded Subprocess CLI Argument Unpacking ---
 	reGoArgvAppendFlag  = regexp.MustCompile(`(?s)append\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*,\s*"--[a-zA-Z0-9_-]+"[^;]{0,120}\bappend\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*,\s*([a-zA-Z0-9_.]+)\.\.\.\s*\)`)
@@ -337,22 +339,26 @@ func checkAsymmetricGitHardening(group []model.Asset, maskedByIdx []string) []mo
 		}
 		m := maskedByIdx[i]
 		// Variant 10B: Host-side Git workspace hardening explicitly neutralizes core.hooksPath & fsmonitor/sshCommand
-		// before staging/archiving an agent-writable workspace (`git add -A` / `git archive`) yet omits `core.worktree`,
-		// `core.bare=false`, and `--work-tree`, letting a tampered `.git/config` redirect staging to host directories.
+		// before staging/archiving an agent-writable workspace (`git add -A` / `git archive`) yet omits `core.worktree`
+		// or `core.bare=false`, letting a tampered `.git/config` redirect staging to host directories.
 		if strings.Contains(strings.ToLower(m), "core.hookspath") &&
 			reGitHooksAndFSMon.MatchString(m) &&
 			reGitStageOrArchive.MatchString(m) &&
-			!reGitWorktreePinned.MatchString(m) {
+			(!reGitWorktreePinned.MatchString(m) || !reGitBarePinned.MatchString(m)) {
+			// If `--work-tree` AND `--git-dir` are both explicitly pinned, worktree redirection is blocked.
+			if reGitWorktreePinned.MatchString(m) && strings.Contains(strings.ToLower(m), "--git-dir") {
+				continue
+			}
 			if wtLoc := reGitStageOrArchive.FindStringIndex(m); wtLoc != nil {
 				line := lineNumber(a.Content, wtLoc[0])
 				ev := strings.TrimSpace(firstLine(m[wtLoc[0]:minInt(len(m), wtLoc[1]+24)]))
 				out = append(out, model.Finding{
 					ID:            fmt.Sprintf("TRICUT-ASYM-010:%s:%d", a.ID, line),
 					RuleID:        "TRICUT-ASYM-010",
-					Title:         "Incomplete Host-Side Git Hardening: Omits `core.worktree` / `--work-tree` Before Staging Agent Workspace",
-					TitleZH:       "宿主机侧 Git 安全加固不完整：已禁用 hooks/fsmonitor 但遗漏 `core.worktree`/`--work-tree`（工作树重定向窃密）",
-					Description:   "This host-side Git wrapper neutralizes `core.hooksPath` and `core.fsmonitor`/`core.sshCommand` before running `git add -A` / `git archive` on an agent-writable workspace, but omits `-c core.worktree=<cwd>`, `-c core.bare=false`, and `--work-tree <cwd>`. A compromised agent can set `core.worktree = /etc` or `~/.ssh` in `.git/config` so the host stages and exfiltrates arbitrary host files.",
-					DescriptionZH: "该宿主机 Git 加固封装虽在执行 `git add -A`/`git archive` 前禁用了 `core.hooksPath` 与 `core.fsmonitor`，但遗漏了 `-c core.worktree=<cwd>`、`-c core.bare=false` 与 `--work-tree <cwd>`，受控智能体只需改写 `.git/config` 的 `core.worktree` 即可诱使宿主机打包窃取 `/etc` 或 `~/.ssh` 等敏感目录。",
+					Title:         "Incomplete Host-Side Git Hardening: Omits `core.worktree` / `core.bare=false` Before Staging Agent Workspace",
+					TitleZH:       "宿主机侧 Git 安全加固不完整：已禁用 hooks/fsmonitor 但遗漏 `core.worktree`/`core.bare=false`（工作树重定向窃密）",
+					Description:   "This host-side Git wrapper neutralizes `core.hooksPath` and `core.fsmonitor`/`core.sshCommand` before running `git add -A` / `git archive` on an agent-writable workspace, but omits `-c core.worktree=<cwd>` or `-c core.bare=false`. A compromised agent can set `core.worktree = /etc` or `core.bare = true` in `.git/config` so the host stages and exfiltrates arbitrary host files.",
+					DescriptionZH: "该宿主机 Git 加固封装虽在执行 `git add -A`/`git archive` 前禁用了 `core.hooksPath` 与 `core.fsmonitor`，但遗漏了 `-c core.worktree=<cwd>` 或 `-c core.bare=false`，受控智能体只需改写 `.git/config` 即可诱使宿主机打包窃取 `/etc` 或 `~/.ssh` 等敏感目录。",
 					Severity:      model.SeverityCritical,
 					CVSS:          9.1,
 					OWASPASI:      []string{"ASI02", "ASI05"},
@@ -361,7 +367,7 @@ func checkAsymmetricGitHardening(group []model.Asset, maskedByIdx []string) []mo
 					AssetID:       a.ID,
 					FilePath:      a.Path,
 					Line:          line,
-					Evidence:      fmt.Sprintf("hardened git %s neutralizes core.hooksPath but omits core.worktree / --work-tree", ev),
+					Evidence:      fmt.Sprintf("hardened git %s neutralizes core.hooksPath but omits core.worktree / core.bare=false", ev),
 					Remediation:   "Pass `-c core.bare=false -c core.worktree=<workspace> --work-tree <workspace> --git-dir <workspace>/.git` (and set `GIT_CONFIG_NOSYSTEM=1`) before every host-side `git add`/`status`/`archive` on untrusted workspaces.",
 					RemediationZH: "在宿主机对不可信工作区执行 `git add`/`status`/`archive` 前，强制显式附加 `-c core.bare=false -c core.worktree=<workspace> --work-tree <workspace> --git-dir <workspace>/.git` 与 `GIT_CONFIG_NOSYSTEM=1`。",
 					FixCost:       1,
@@ -373,9 +379,12 @@ func checkAsymmetricGitHardening(group []model.Asset, maskedByIdx []string) []mo
 		if reGitHardenedHelper.MatchString(m) {
 			continue
 		}
+		// Collect same-file helper functions that inject `-c core.hooksPath=/dev/null` or `-c core.fsmonitor=false`
+		// so defensive VCS wrapper utilities invoking their own arg-builder helper never false-positive.
+		sameFileGitGuards := collectSameFileGitGuardHelpers(m)
+
 		// Only skip a dynamic `exec.Command("git", args...)` when the enclosing function/window itself
-		// constructs hardened git flags (`core.hooksPath=/dev/null` / `GIT_CONFIG_NOSYSTEM=1`),
-		// not merely because an unrelated function elsewhere in the file is hardened.
+		// constructs hardened git flags or calls a same-file hardening helper.
 		for _, loc := range reRawGitExecCall.FindAllStringIndex(m, -1) {
 			// Skip matches embedded inside string/backtick literals.
 			if loc[0] > 0 && (m[loc[0]-1] == '`' || m[loc[0]-1] == '"' || m[loc[0]-1] == '\'') {
@@ -390,9 +399,10 @@ func checkAsymmetricGitHardening(group []model.Asset, maskedByIdx []string) []mo
 				continue
 			}
 			// Check the local enclosing window (e.g. args := []string{"-c", "core.hooksPath=/dev/null", ...}; exec.Command("git", args...))
-			winStart := maxInt(0, loc[0]-520)
+			winStart := maxInt(0, loc[0]-640)
 			winEnd := minInt(len(m), loc[1]+260)
-			if reGitHardenedFlag.MatchString(m[winStart:winEnd]) {
+			localWin := m[winStart:winEnd]
+			if reGitHardenedFlag.MatchString(localWin) || callsAnyHelper(localWin, sameFileGitGuards) {
 				continue
 			}
 			line := lineNumber(a.Content, loc[0])
@@ -589,4 +599,46 @@ func firstNonEmpty(items []string) string {
 		}
 	}
 	return ""
+}
+
+func collectSameFileGitGuardHelpers(masked string) []string {
+	if !reGitHardenedFlag.MatchString(masked) {
+		return nil
+	}
+	locs := reGitHardenedFnDecl.FindAllStringSubmatchIndex(masked, -1)
+	var helpers []string
+	seen := map[string]bool{}
+	for idx, loc := range locs {
+		name := ""
+		for g := 2; g+1 < len(loc); g += 2 {
+			if loc[g] >= 0 && loc[g+1] > loc[g] {
+				name = masked[loc[g]:loc[g+1]]
+				break
+			}
+		}
+		if name == "" || seen[name] {
+			continue
+		}
+		end := len(masked)
+		if idx+1 < len(locs) {
+			end = locs[idx+1][0]
+		}
+		if end-loc[0] > 1800 {
+			end = loc[0] + 1800
+		}
+		if reGitHardenedFlag.MatchString(masked[loc[0]:end]) {
+			seen[name] = true
+			helpers = append(helpers, name)
+		}
+	}
+	return helpers
+}
+
+func callsAnyHelper(window string, helpers []string) bool {
+	for _, h := range helpers {
+		if strings.Contains(window, h+"(") {
+			return true
+		}
+	}
+	return false
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 )
 
 // CICDAdapter inspects GitHub Actions workflows (.github/workflows/*.yml) that invoke
@@ -68,41 +69,19 @@ func MaskYAMLComments(s string) string {
 }
 
 // HasUnsafeEventInterpolation returns true if masked YAML interpolates untrusted github.event.*
-// fields outside a safe YAML `env:` key-value assignment block (handles Markdown `#` in prompts,
-// `PROMPT="Title:${{...}}"`, and lowercase `env:` keys accurately).
+// fields outside safe YAML `env:` key-value assignment blocks and `concurrency:` / `group:` keys.
 func HasUnsafeEventInterpolation(maskedYAML string) bool {
-	lines := strings.Split(maskedYAML, "\n")
-	inEnvBlock := false
-	envIndent := -1
-	for _, ln := range lines {
-		trimmed := strings.TrimSpace(ln)
-		if trimmed == "" {
-			continue
-		}
-		indent := len(ln) - len(strings.TrimLeft(ln, " \t"))
-		if inEnvBlock && indent <= envIndent {
-			inEnvBlock = false
-			envIndent = -1
-		}
-		if m := reYAMLEnvBlockStart.FindStringSubmatch(ln); len(m) >= 2 {
-			inEnvBlock = true
-			envIndent = len(m[1])
-			continue
-		}
-		if reUntrustedEventField.MatchString(ln) {
-			if inEnvBlock && reYAMLEnvKeyAssign.MatchString(ln) {
-				continue
-			}
-			return true
-		}
-	}
-	return false
+	_, _, ok := sourcemask.FindUnsafeGHAEventInterpolation(maskedYAML)
+	return ok
 }
 
 // IsSafeNonAIWorkflow returns true for benign non-AI GitHub Actions workflows that safely pass
 // PR metadata via `env:` or run narrow-permission `pull_request_target` linters without head checkout.
 func IsSafeNonAIWorkflow(content string) bool {
 	masked := MaskYAMLComments(content)
+	if sourcemask.AllGHAJobsDisabled(masked) {
+		return true
+	}
 	if reStrictAIAgentHint.MatchString(masked) {
 		return false
 	}
@@ -118,6 +97,10 @@ func IsSafeNonAIWorkflow(content string) bool {
 	// 2. Narrow-permission pull_request_target workflow (e.g., PR title linter or base-branch notifier) with
 	// no write-all/contents:write, no untrusted PR head checkout, and no direct shell/prompt interpolation.
 	if hasPRTarget && !hasHighWritePerm && !hasUntrustedCheckout && !hasUnsafeInterp {
+		return true
+	}
+	// 3. Strict numeric author-ID allowlisted pull_request_target workflow without untrusted head checkout or write-all.
+	if hasPRTarget && sourcemask.HasGHANumericAuthorIDAllowlist(masked) && !hasUntrustedCheckout && !hasHighWritePerm {
 		return true
 	}
 	return false
@@ -153,7 +136,9 @@ func (a CICDAdapter) Discover(ctx Context) ([]model.Asset, error) {
 					reCICDReadOnlyAgent.MatchString(masked) &&
 					!reCICDUntrustedHeadRef.MatchString(masked) &&
 					!reCICDWriteRiskPerm.MatchString(masked)
-				hasMaintainerGate := reCICDMaintainerGate.MatchString(masked) || hasUpstreamGateReadOnly
+				hasMaintainerGate := reCICDMaintainerGate.MatchString(masked) ||
+					hasUpstreamGateReadOnly ||
+					(sourcemask.HasGHANumericAuthorIDAllowlist(masked) && !reCICDUntrustedHeadRef.MatchString(masked) && !reCICDWriteRiskPerm.MatchString(masked))
 				hasUntrustedPayload := HasUnsafeEventInterpolation(masked)
 				hasUngatedPRTarget := reCICDPRTargetActive.MatchString(masked) && !hasMaintainerGate
 				if hasUntrustedPayload || hasUngatedPRTarget {

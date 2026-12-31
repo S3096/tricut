@@ -94,6 +94,7 @@ hardening plan with cryptographic lockfiles, rollback-safe autofix, and a biling
 		newAuditVerifyCmd(),
 		newRedTeamCmd(),
 		newSandboxCmd(),
+		newPolicyCmd(),
 		newPolicyGenCmd(),
 		newComplianceCmd(),
 		newBomCmd(),

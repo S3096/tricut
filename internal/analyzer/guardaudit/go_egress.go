@@ -23,6 +23,8 @@ var (
 	reGoVendorSDKPath   = regexp.MustCompile(`(?i)/(?:providers?|sdk|llm|openai|anthropic|gemini|bedrock|azure|vertex|ollama|qwen|deepseek|hunyuan)/`)
 	reGoSDKCtorOrMethod = regexp.MustCompile(`^(?:New[A-Z][A-Za-z0-9_]*(?:Client|Provider|Model|SDK|Adapter)|createChatCompletion|CreateChatCompletion|GenerateContent|Embed|Embedding|InvokeModel|Stream)$`)
 	reGoUserURLCue      = regexp.MustCompile(`(?i)(?:req\.|body\.|payload\.|input\.|params\.|webhook|probe|health|fetch|crawl|scrape|download|callback|target_?url|user_?url|mcp_?url|remote_?url)`)
+	reGoStartupOIDCCue  = regexp.MustCompile(`(?i)(?:well-known/openid-configuration|well-known/jwks\.json|oidc\.NewProvider|fetchJWKS|loadJWKS|discoverOIDC|initOIDC)`)
+	reGoReqInputOnlyCue = regexp.MustCompile(`(?i)(?:req\.|body\.|payload\.|input\.|params\.|target_?url|user_?url|mcp_?url|remote_?url)`)
 )
 
 type goGuardOracle struct {
@@ -237,10 +239,14 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 				continue
 			}
 			// Down-weight fixed vendor/LLM SDK provider client wrappers (configured by operator base URL)
-			// unless they live in the guard package, are HTTP handlers, or reference user-supplied URL/probe fields.
-			if isVendorSDKPath && !samePkgAsGuard && !isGoHandlerSignature(fd) {
-				fnSrc := astExprSnippet(pf.asset.Content, pf.fset, fd)
-				if !reGoUserURLCue.MatchString(fnSrc) {
+			// and startup-only OIDC/JWKS discovery helpers unless they live in the guard package, are HTTP handlers,
+			// or reference user-supplied URL/probe fields.
+			fnSrc := astExprSnippet(pf.asset.Content, pf.fset, fd)
+			if !samePkgAsGuard && !isGoHandlerSignature(fd) {
+				if isVendorSDKPath && !reGoUserURLCue.MatchString(fnSrc) {
+					continue
+				}
+				if reGoStartupOIDCCue.MatchString(fnSrc) && !reGoReqInputOnlyCue.MatchString(fnSrc) {
 					continue
 				}
 			}
@@ -458,6 +464,10 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 			if line <= 0 {
 				line = 1
 			}
+			cvss := 7.7
+			if repGuard.isDialerPinning && samePkgAsGuard {
+				cvss = 8.2
+			}
 			out = append(out, model.Finding{
 				ID:            fmt.Sprintf("TRICUT-ASYM-012:%s:%d", pf.asset.ID, line),
 				RuleID:        "TRICUT-ASYM-012",
@@ -466,7 +476,7 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 				Description:   fmt.Sprintf("Sibling Go module `%s` implements an SSRF/egress guard (`%s`), yet `%s()` issues an outbound HTTP request via `%s` with a dynamic URL and default redirect-following without private-IP dialer pinning or redirect validation.", repGuard.file, repGuard.name, fnName, sinkDesc),
 				DescriptionZH: fmt.Sprintf("同仓 `%s` 已实现 Go 出站 SSRF/私有网段防护（`%s`），但 `%s()` 直接通过未加固的 `%s` 请求动态 URL 并默认跟随 3xx 重定向，绕过了连接期 IP 校验与重定向拦截。", repGuard.file, repGuard.name, fnName, sinkDesc),
 				Severity:      model.SeverityHigh,
-				CVSS:          7.7,
+				CVSS:          cvss,
 				OWASPASI:      []string{"ASI02"},
 				CWE:           []string{"CWE-918"},
 				Adapter:       pf.asset.Adapter,
@@ -487,14 +497,21 @@ func checkGoEgressClientAsymmetry(group []model.Asset) []model.Finding {
 
 func isGoNonServerToolPath(p string, importsWebFW bool) bool {
 	norm := "/" + strings.ToLower(filepath.ToSlash(strings.ReplaceAll(p, `\`, "/")))
-	if strings.Contains(norm, "/.github/") || strings.Contains(norm, "/tools/") ||
-		strings.Contains(norm, "/scripts/") || strings.Contains(norm, "/hack/") ||
-		strings.Contains(norm, "/benchmarks/") {
+	base := filepath.Base(norm)
+	if strings.HasSuffix(base, "_test.go") {
 		return true
+	}
+	for _, seg := range []string{
+		"/.github/", "/tools/", "/scripts/", "/hack/", "/bench/", "/benchmarks/",
+		"/test/", "/tests/", "/testutil/", "/testutils/", "/testing/",
+		"/e2e/", "/integration/", "/fixtures/", "/mock/", "/mocks/", "/examples/",
+	} {
+		if strings.Contains(norm, seg) {
+			return true
+		}
 	}
 	// Standalone CLI entrypoints under cmd/ without web framework imports are operator diagnostics, not HTTP servers.
 	if !importsWebFW && strings.Contains(norm, "/cmd/") {
-		base := strings.ToLower(filepath.Base(norm))
 		if strings.Contains(base, "doctor") || strings.Contains(base, "cli") || strings.Contains(base, "diag") || strings.Contains(base, "check") {
 			return true
 		}
@@ -810,6 +827,16 @@ func isStaticGoHostPrefix(expr ast.Expr, staticStrs, staticFns map[string]bool) 
 			return true
 		}
 	}
+	if call, ok := expr.(*ast.CallExpr); ok {
+		if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
+			if (sel.Sel.Name == "TrimRight" || sel.Sel.Name == "TrimSuffix") && len(call.Args) >= 1 {
+				return isStaticGoHostPrefix(call.Args[0], staticStrs, staticFns)
+			}
+			if sel.Sel.Name == "JoinPath" && len(call.Args) >= 1 {
+				return isStaticGoHostPrefix(call.Args[0], staticStrs, staticFns)
+			}
+		}
+	}
 	if isStaticGoStringExpr(expr, staticStrs, staticFns) {
 		// Identifiers / static-URL functions resolved in this package pin the scheme+host.
 		if _, isLit := expr.(*ast.BasicLit); !isLit {
@@ -824,6 +851,9 @@ func isStaticGoHostPrefix(expr ast.Expr, staticStrs, staticFns map[string]bool) 
 
 func isDynamicGoURL(expr ast.Expr, staticStrs, staticFns map[string]bool) bool {
 	if isStaticGoStringExpr(expr, staticStrs, staticFns) {
+		return false
+	}
+	if isStaticGoHostPrefix(expr, staticStrs, staticFns) {
 		return false
 	}
 	switch e := expr.(type) {
@@ -843,7 +873,7 @@ func isDynamicGoURL(expr ast.Expr, staticStrs, staticFns map[string]bool) bool {
 					if reGoStaticHostURL.MatchString(v) || strings.HasPrefix(strings.ToLower(v), "http://127.0.0.1:") || strings.HasPrefix(strings.ToLower(v), "http://localhost:") {
 						return false
 					}
-					if strings.HasPrefix(v, "%s/") && len(e.Args) >= 2 && isStaticGoStringExpr(e.Args[1], staticStrs, staticFns) {
+					if strings.HasPrefix(v, "%s/") && len(e.Args) >= 2 && isStaticGoHostPrefix(e.Args[1], staticStrs, staticFns) {
 						return false
 					}
 				}

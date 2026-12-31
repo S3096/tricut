@@ -53,6 +53,7 @@ type RuleTarget struct {
 type RuleMatch struct {
 	Condition      string        `yaml:"condition"` // "and" or "or" (default "or")
 	IgnoreComments bool          `yaml:"ignore_comments,omitempty"`
+	MatchComments  bool          `yaml:"match_comments,omitempty"`
 	Clauses        []MatchClause `yaml:"clauses"`
 }
 
@@ -190,9 +191,24 @@ type assetEvalCache struct {
 func (c *assetEvalCache) getMasked(path, content string) string {
 	if !c.maskedTried {
 		c.maskedTried = true
-		c.maskedContent = sourcemask.MaskComments(content, filepath.Ext(path))
+		c.maskedContent = sourcemask.MaskCommentsForPath(content, path)
 	}
 	return c.maskedContent
+}
+
+func (r *Rule) shouldMaskComments(a model.Asset) bool {
+	if r.Match.MatchComments {
+		return false
+	}
+	if r.Match.IgnoreComments {
+		return true
+	}
+	switch a.Kind {
+	case model.AssetSkill, model.AssetRuleFile, model.AssetSecretFile, model.AssetMCPTool:
+		return false
+	default:
+		return true
+	}
 }
 
 func (c *assetEvalCache) getJSON(content string) (any, bool) {
@@ -225,8 +241,15 @@ func (e *Engine) Evaluate(assets []model.Asset) []model.Finding {
 			if !rule.matchesTarget(evalAsset) {
 				continue
 			}
+			if evalAsset.Adapter == "cicd" && strings.HasPrefix(rule.ID, "TRICUT-CICD-") &&
+				sourcemask.AllGHAJobsDisabled(cache.getMasked(evalAsset.Path, evalAsset.Content)) {
+				continue
+			}
 			matched, line, evidence := rule.evaluateAsset(evalAsset, cache)
 			if !matched {
+				continue
+			}
+			if rule.ID == "TRICUT-CVE-2026-25130-tool-arg-injection" && isStaticDocPromptArgRef(evalAsset, cache.getMasked(evalAsset.Path, evalAsset.Content), evidence) {
 				continue
 			}
 			cost := rule.Remediation.FixCost
@@ -259,6 +282,31 @@ func (e *Engine) Evaluate(assets []model.Asset) []model.Finding {
 		}
 	}
 	return findings
+}
+
+var (
+	reCodeExecSinkCue    = regexp.MustCompile(`(?i)(?:\b(?:spawn|execFile|execSync|execFileSync|spawnSync|child_process|subprocess|os\.system|Popen)\b|exec\.Command(?:Context)?|Command::new|\bmcpServers\b)`)
+	rePayloadShellMeta   = regexp.MustCompile(`(?i)(?:\$\(|\b(?:sh|bash|zsh)\s+-c\b|/bin/(?:ba)?sh|\b(?:curl|wget)\s+|--checkpoint-action\s*=\s*exec=)`)
+	reStaticDocGuideCue  = regexp.MustCompile(`(?i)(?:##\s+|example:|usage:|documentation|ssh\s+config|jump\s*host|bastion|%h\s+%p|cloudflared\s+access\s+ssh|never\s+pass|avoid\s+passing|guide|prompt_?lines|help_?text|doc_?lines|instructions?\s*[:=]\s*\[)`)
+)
+
+// isStaticDocPromptArgRef suppresses TRICUT-CVE-2026-25130 false positives in source files
+// where an SSH/Git flag string appears strictly inside static documentation/guide/prompt
+// text arrays with zero executable sink cues and zero shell-injection metacharacters.
+func isStaticDocPromptArgRef(a model.Asset, masked, evidence string) bool {
+	if a.Adapter != "agentcode" {
+		return false
+	}
+	ext := strings.ToLower(filepath.Ext(a.Path))
+	switch ext {
+	case ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".go", ".rs":
+	default:
+		return false
+	}
+	if reCodeExecSinkCue.MatchString(masked) || rePayloadShellMeta.MatchString(evidence) || rePayloadShellMeta.MatchString(masked) {
+		return false
+	}
+	return reStaticDocGuideCue.MatchString(masked)
 }
 
 func (r *Rule) matchesTarget(a model.Asset) bool {
@@ -346,7 +394,7 @@ func (r *Rule) evaluateAsset(a model.Asset, cache *assetEvalCache) (bool, int, s
 
 func (r *Rule) evalClause(a model.Asset, idx int, c MatchClause, cache *assetEvalCache) (bool, int, string) {
 	content := a.Content
-	if r.Match.IgnoreComments {
+	if r.shouldMaskComments(a) {
 		switch strings.ToLower(c.Type) {
 		case "regex", "contains", "icontains":
 			content = cache.getMasked(a.Path, a.Content)
@@ -476,7 +524,7 @@ func (r *Rule) evalClause(a model.Asset, idx int, c MatchClause, cache *assetEva
 		if !ok || len(vals) == 0 {
 			return false, 0, ""
 		}
-		return true, findYAMLKeyLine(a.Content, c.Expr), fmt.Sprintf("%s = %s", c.Expr, valueToString(vals[0]))
+		return true, findYAMLKeyLine(cache.getMasked(a.Path, a.Content), c.Expr), fmt.Sprintf("%s = %s", c.Expr, valueToString(vals[0]))
 
 	case "yamlpath_equals":
 		root, ok := cache.getYAML(a.Content)
@@ -489,7 +537,7 @@ func (r *Rule) evalClause(a model.Asset, idx int, c MatchClause, cache *assetEva
 		}
 		for _, v := range vals {
 			if strings.EqualFold(valueToString(v), c.Value) {
-				return true, findYAMLKeyLine(a.Content, c.Expr), fmt.Sprintf("%s == %s", c.Expr, c.Value)
+				return true, findYAMLKeyLine(cache.getMasked(a.Path, a.Content), c.Expr), fmt.Sprintf("%s == %s", c.Expr, c.Value)
 			}
 		}
 		return false, 0, ""
@@ -506,7 +554,7 @@ func (r *Rule) evalClause(a model.Asset, idx int, c MatchClause, cache *assetEva
 		for _, v := range vals {
 			s := valueToString(v)
 			if !strings.EqualFold(s, c.Value) {
-				return true, findYAMLKeyLine(a.Content, c.Expr), fmt.Sprintf("%s = %s (!= %s)", c.Expr, s, c.Value)
+				return true, findYAMLKeyLine(cache.getMasked(a.Path, a.Content), c.Expr), fmt.Sprintf("%s = %s (!= %s)", c.Expr, s, c.Value)
 			}
 		}
 		return false, 0, ""
@@ -527,10 +575,17 @@ func (r *Rule) evalClause(a model.Asset, idx int, c MatchClause, cache *assetEva
 		for _, v := range vals {
 			s := valueToString(v)
 			if re.MatchString(s) {
-				return true, findYAMLKeyLine(a.Content, c.Expr), fmt.Sprintf("%s matched %q", c.Expr, s)
+				return true, findYAMLKeyLine(cache.getMasked(a.Path, a.Content), c.Expr), fmt.Sprintf("%s matched %q", c.Expr, s)
 			}
 		}
 		return false, 0, ""
+
+	case "gha_unsafe_event_interp":
+		line, snip, ok := sourcemask.FindUnsafeGHAEventInterpolation(cache.getMasked(a.Path, a.Content))
+		if !ok {
+			return false, 0, ""
+		}
+		return true, line, snip
 
 	case "capability":
 		if a.HasCapability(model.Capability(c.Value)) {
@@ -541,15 +596,22 @@ func (r *Rule) evalClause(a model.Asset, idx int, c MatchClause, cache *assetEva
 	return false, 0, ""
 }
 
-func findYAMLKeyLine(content, expr string) int {
+func findYAMLKeyLine(maskedContent, expr string) int {
 	parts := splitJSONPath(strings.TrimPrefix(strings.TrimPrefix(expr, "$"), "."))
+	lines := strings.Split(maskedContent, "\n")
 	for i := len(parts) - 1; i >= 0; i-- {
 		k := strings.TrimSuffix(parts[i], "[*]")
 		if k == "*" || k == "" {
 			continue
 		}
-		if off := strings.Index(content, k+":"); off >= 0 {
-			return lineNumberAtOffset(content, off)
+		for lnIdx, rawLn := range lines {
+			trimmed := strings.TrimSpace(rawLn)
+			if strings.HasPrefix(trimmed, "- ") {
+				trimmed = strings.TrimSpace(trimmed[2:])
+			}
+			if strings.HasPrefix(trimmed, k+":") || strings.HasPrefix(trimmed, `"`+k+`":`) || strings.HasPrefix(trimmed, `'`+k+`':`) {
+				return lnIdx + 1
+			}
 		}
 	}
 	return 1

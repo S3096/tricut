@@ -202,7 +202,7 @@ func EvalHookPayloadWithOptions(raw []byte, opts EvalHookOptions) HookVerdict {
 		}
 	}
 
-	persistSession := sessionID != "" && !(cfg.DisableTaint && cfg.DisableIFC)
+	persistSession := sessionID != "" && (!(cfg.DisableTaint && cfg.DisableIFC) || cfg.PrivilegePolicy != nil)
 	eng := proxy.NewPolicyEngine(cfg)
 	if persistSession {
 		if snap, ok := loadHookSessionState(opts.StateDir, sessionID); ok {
@@ -246,7 +246,7 @@ func EvalHookPayloadWithOptions(raw []byte, opts EvalHookOptions) HookVerdict {
 		}
 	default: // "pre"
 		toolName, toolInput, readContent := extractPreToolEvent(client, eventName, payload)
-		ruleID, reason := eng.CheckHookToolCall(toolName, toolInput)
+		ruleID, reason, needsApproval, hardDeny := eng.CheckHookToolCallDetailed(toolName, toolInput)
 		verdict = HookVerdict{
 			Allowed:   true,
 			Decision:  "allow",
@@ -257,12 +257,12 @@ func EvalHookPayloadWithOptions(raw []byte, opts EvalHookOptions) HookVerdict {
 		}
 		if ruleID != "" {
 			verdict.RuleID = ruleID
-			switch policy {
-			case HookPolicyAudit:
+			switch {
+			case policy == HookPolicyAudit:
 				verdict.Allowed = true
 				verdict.Decision = "audit"
 				verdict.Reason = fmt.Sprintf("[Tricut PreToolUse Audit %s] Would block unsafe %q call: %s", ruleID, toolName, reason)
-			case HookPolicyAsk:
+			case !hardDeny && (policy == HookPolicyAsk || needsApproval):
 				verdict.Allowed = false
 				verdict.Decision = "ask"
 				verdict.Reason = fmt.Sprintf("[Tricut PreToolUse Guard %s] Confirmation required for %q: %s", ruleID, toolName, reason)

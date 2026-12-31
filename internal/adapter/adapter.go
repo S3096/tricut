@@ -16,7 +16,11 @@ import (
 	"github.com/S3096/tricut/internal/model"
 )
 
-const maxReadBytes = 2 * 1024 * 1024 // 2 MiB hard cap per text config/skill file
+const (
+	maxReadBytes           = 2 * 1024 * 1024 // 2 MiB hard cap per text config/skill file
+	maxStaticDataBytes     = 1024 * 1024     // 1 MiB cap for static .json/.geojson/.topojson/.map data assets
+	maxMinifiedBundleBytes = 512 * 1024      // 512 KiB threshold for minified JS/TS bundle short-circuit
+)
 
 // Context configures a discovery run across host and/or repository scopes.
 type Context struct {
@@ -38,10 +42,16 @@ func HashString(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// ReadTextFile reads a UTF-8 config/markdown/script file safely within size bounds.
+// ReadTextFile reads a UTF-8 config/markdown/script file safely within size bounds,
+// automatically skipping oversized static data blobs (>1 MiB .json/.geojson/.map outside
+// manifests/.devcontainer/CI) and oversized minified JS/TS bundles to prevent >60s stalls.
 func ReadTextFile(path string) (string, string, bool) {
 	info, err := os.Stat(path)
 	if err != nil || info.IsDir() || info.Size() > maxReadBytes {
+		return "", "", false
+	}
+	ext := strings.ToLower(filepath.Ext(path))
+	if info.Size() > maxStaticDataBytes && isOversizedStaticDataFile(path, ext) {
 		return "", "", false
 	}
 	b, err := os.ReadFile(path)
@@ -54,8 +64,53 @@ func ReadTextFile(path string) (string, string, bool) {
 			return "", "", false
 		}
 	}
+	if len(b) > maxMinifiedBundleBytes && isMinifiedJSBundle(ext, b) {
+		return "", "", false
+	}
 	content := string(b)
 	return content, HashString(content), true
+}
+
+func isOversizedStaticDataFile(path, ext string) bool {
+	switch ext {
+	case ".geojson", ".topojson", ".map", ".svg", ".ndjson", ".jsonl":
+		return true
+	case ".json":
+		norm := "/" + strings.ToLower(filepath.ToSlash(strings.ReplaceAll(path, `\`, "/")))
+		if strings.Contains(norm, "/.devcontainer/") || strings.Contains(norm, "/.github/workflows/") {
+			return false
+		}
+		base := strings.ToLower(filepath.Base(norm))
+		switch base {
+		case "devcontainer.json", ".devcontainer.json", "package.json", "mcp.json", "mcp_config.json",
+			"settings.json", "openclaw.json", "opencode.json", "cc-switch.json", "manifest.json",
+			"claude_desktop_config.json", "agent.json", "agents.json", "agent-card.json":
+			return false
+		}
+		return true
+	default:
+		return false
+	}
+}
+
+func isMinifiedJSBundle(ext string, b []byte) bool {
+	switch ext {
+	case ".js", ".mjs", ".cjs", ".ts", ".jsx", ".tsx":
+	default:
+		return false
+	}
+	sample := len(b)
+	if sample > 16384 {
+		sample = 16384
+	}
+	newlines := 0
+	for i := 0; i < sample; i++ {
+		if b[i] == '\n' {
+			newlines++
+		}
+	}
+	// Average line length > 2048 bytes in the first 16 KiB of a >512 KiB JS/TS file => minified bundle.
+	return newlines < 8
 }
 
 // SafeID builds a deterministic, clean asset identifier.

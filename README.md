@@ -78,7 +78,7 @@ AI coding assistants (**Claude Code, Cursor, Windsurf, OpenCode, DeepSeek, WorkB
 
 | Layer | Command | What It Does |
 | :--- | :--- | :--- |
-| **Static Audit** | `tricut scan` | Zero-execution scan across **19+ AI ecosystems** (160 detectors) with exact `11.5 µs` **Min-Cut** hardening. |
+| **Static Audit** | `tricut scan` | Zero-execution scan across **19+ AI ecosystems** (166 detectors) with exact `11.5 µs` **Min-Cut** hardening. |
 | **Native Hooks** | `tricut hook` | One-line **Claude Code & Cursor** hooks (`<5 ms`) with zero-plaintext SHA-256 cross-turn taint (`7/7` tests). |
 | **Vet & Fix** | `tricut vet` · `fix` | `SAFE / REVIEW / BLOCK` pre-install gate, **22 rollback-safe patches**, and Ed25519 lockfiles. |
 | **Runtime Shield** | `tricut proxy` · `run` | Layer-7 MCP/LLM firewall (IFC, slow-drip, canaries, HITL approvals) + OS sandboxes (**80/80** red-team). |
@@ -218,7 +218,7 @@ One zero-CGO binary closes the full **Discover → Detect → Graph & Min-Cut �
       <sub><code>tricut scan</code> · Zero-execution discovery before you trust a repo or host.</sub>
       <ul>
         <li>Scans <strong>19+ AI ecosystems</strong> across repos, hosts, or PR diffs without executing code.</li>
-        <li><strong>160 detectors</strong> (75 bilingual YAML rules + 85 deep analyzers) covering 2025–2026 CVEs, self-derived Guard Consistency, broken SSRF/IMDS guards &amp; Go AST route-auth/egress/CORS/WS/<code>os.OpenRoot</code> asymmetries, FastAPI direct-call dependency bypass, HTTP tunnel double-<code>unquote</code> traversal, non-admin <code>stdio</code> &amp; pre-confirm MCP RCE, regex-only SQL read-only bypass, Rust/Node/Go local bridge, PowerShell <code>QuoteState</code> / Windows <code>cmd /c start</code>, <code>tmux</code> PTY &amp; browser subframe/DNR/<code>file://</code> guards, container privesc &amp; <code>trust_remote_code</code>, JVM/Deno/Python AST sandbox escapes, OAuth 2.1 DCR XSS, HITL Shadow DOM breakouts, CI-Agent taint chains, RAG, and MCP stdio/HTTP bridges.</li>
+        <li><strong>166 detectors</strong> (75 bilingual YAML rules + 91 deep analyzers) covering 2025–2026 CVEs, self-derived Guard Consistency, loopback self-hop &amp; scoped-role RPC auth bypass, Go OAuth2 <code>token_uri</code> SSRF &amp; <code>RoundTripper</code> credential leaks, broken SSRF/IMDS guards &amp; Go AST route-auth/egress/CORS/WS/<code>os.OpenRoot</code> asymmetries, FastAPI direct-call dependency bypass, HTTP tunnel double-<code>unquote</code> traversal, non-admin <code>stdio</code> &amp; pre-confirm MCP RCE, regex-only SQL read-only bypass, Electron preload/<code>ipcMain</code>/CORS isolation, Mermaid/Webview/live-DOM XSS, Rust/Node/Go local bridge &amp; auth-injecting proxy guards, PowerShell <code>QuoteState</code> / Windows <code>cmd /c start</code>, <code>tmux</code> PTY &amp; browser subframe/DNR/<code>file://</code> guards, container privesc &amp; <code>trust_remote_code</code>, JVM/Deno/Python AST sandbox escapes, OAuth 2.1 DCR XSS, HITL Shadow DOM breakouts, CI-Agent taint chains, RAG, and programmable <code>tricut policy</code> privilege compilation.</li>
         <li><strong>4-hop static de-obfuscation</strong> &amp; reflection across 5 languages, elevating hidden sinks straight into the attack graph.</li>
         <li>Wild-repo resilient: UTF-8 BOM, CRLF, JSONC, explicit parse warnings, and custom corporate CAs.</li>
       </ul>

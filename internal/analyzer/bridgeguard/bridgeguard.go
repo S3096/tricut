@@ -16,9 +16,11 @@ var (
 	reWSServerCtx = regexp.MustCompile(`(?i)(?:tokio_tungstenite|accept_hdr_async|accept_async|WebSocketUpgrade|new\s+WebSocketServer|ws::WebSocket|gorilla/websocket|websocket\.Upgrader|websockets\.serve|@app\.websocket|LocalAuthMode|AuthMode|browser[_-]?bridge|local[_-]?ws)`)
 	reHostLaunch  = regexp.MustCompile(`(?i)(?:Command::new\s*\(|tokio::process::Command::new\s*\(|std::process::Command::new\s*\(|\b(?:relaunch|launch_browser|spawn_browser|spawn_process)\s*\(|\bchild_process\b|\bexecFile(?:Sync)?\s*\(|\bspawn(?:Sync)?\s*\(|exec\.Command(?:Context)?\s*\()`)
 
-	// Permissive / warn-only local auth mode defaults or active bypasses
-	reRustDefaultPermissiveAuth = regexp.MustCompile(`(?is)(?:impl\s+Default\s+for\s+[A-Za-z0-9_]*AuthMode\s*\{[\s\S]{0,320}::(?:Warn|None|Permissive|Disabled|Off|AllowAll)\b|#\[\s*default\s*\](?:\s*#\[[^\]]*\])*\s*(?:Warn|None|Permissive|Disabled|Off)\b|unwrap_or\s*\(\s*[A-Za-z0-9_:]*AuthMode::(?:Warn|None|Permissive|Disabled)\s*\)|(?:local_?auth_?mode|auth_?mode)\s*[:=]\s*[A-Za-z0-9_:]*AuthMode::(?:Warn|None|Permissive|Disabled)\b|\ballow_unauthenticated\s*:\s*true\b)`)
-	reRustDefaultEnforceAuth    = regexp.MustCompile(`(?is)(?:impl\s+Default\s+for\s+[A-Za-z0-9_]*AuthMode\s*\{[\s\S]{0,320}::(?:Enforce|Strict|Required|Mandatory)\b|#\[\s*default\s*\](?:\s*#\[[^\]]*\])*\s*(?:Enforce|Strict|Required|Mandatory)\b)`)
+	// Permissive / warn-only local auth mode defaults or active bypasses.
+	// Strictly anchor `#[default]` matches to enclosing *Auth* enums so unrelated Rust enums
+	// (e.g., `enum CompressionMode { #[default] Off }` or `enum StorageBackend { #[default] None }`) never FP.
+	reRustDefaultPermissiveAuth = regexp.MustCompile(`(?is)(?:impl\s+Default\s+for\s+[A-Za-z0-9_]*AuthMode\s*\{[\s\S]{0,320}::(?:Warn|None|Permissive|Disabled|Off|AllowAll)\b|enum\s+[A-Za-z0-9_]*(?:Auth|Security|BridgeAuth|TokenAuth)[A-Za-z0-9_]*\s*\{[^{}]{0,420}#\[\s*default\s*\](?:\s*#\[[^\]]*\])*\s*(?:Warn|None|Permissive|Disabled|Off)\b|unwrap_or\s*\(\s*[A-Za-z0-9_:]*AuthMode::(?:Warn|None|Permissive|Disabled)\s*\)|(?:local_?auth_?mode|auth_?mode)\s*[:=]\s*[A-Za-z0-9_:]*AuthMode::(?:Warn|None|Permissive|Disabled)\b|\ballow_unauthenticated\s*:\s*true\b)`)
+	reRustDefaultEnforceAuth    = regexp.MustCompile(`(?is)(?:impl\s+Default\s+for\s+[A-Za-z0-9_]*AuthMode\s*\{[\s\S]{0,320}::(?:Enforce|Strict|Required|Mandatory)\b|enum\s+[A-Za-z0-9_]*(?:Auth|Security|BridgeAuth|TokenAuth)[A-Za-z0-9_]*\s*\{[^{}]{0,420}#\[\s*default\s*\](?:\s*#\[[^\]]*\])*\s*(?:Enforce|Strict|Required|Mandatory)\b)`)
 	reRustWarnArmStart          = regexp.MustCompile(`(?is)(?:(?:LocalAuthMode|AuthMode|Self)::Warn\b[^=\n]{0,60}=>\s*)`)
 	reGenericPermissiveAuth     = regexp.MustCompile(`(?i)(?:\b(?:localAuthMode|local_auth_mode|authMode|auth_mode)\s*(?:=|:|\?\?|\|\|)\s*["'](?:warn|none|permissive|disabled|off)["']|\ballowUnauthenticated\s*:\s*true\b|\ballow_unauthenticated\s*=\s*True\b)`)
 	reBridgeAuthEnforced        = regexp.MustCompile(`(?i)(?:x-auth-token|verify_?token|check_?auth|validate_?token|constant_?time_?eq|ConstantTimeEq|require_?auth|requireAuth|validate_?origin|check_?origin|CheckOrigin|AuthMode::Enforce|AuthMode::Strict|AuthMode::Required|LocalAuthMode::Enforce|LocalAuthMode::Strict|LocalAuthMode::Required)`)
@@ -151,6 +153,7 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 		out = append(out, checkTmuxSendKeysInjection(a, m)...)
 		out = append(out, checkBrowserSubframeDNRAndFileInitiator(a, m, ext)...)
 	}
+	out = append(out, checkLoopbackAuthProxyAsymmetry(group, maskedByIdx)...)
 	return out
 }
 

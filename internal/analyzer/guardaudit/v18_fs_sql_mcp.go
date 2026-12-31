@@ -14,15 +14,19 @@ import (
 
 var (
 	// --- TRICUT-FS-005: Archive Extraction & Untrusted Rootfs Symlink / Deferred-chmod Escape ---
-	reArchiveExtractCtx    = regexp.MustCompile(`(?i)(?:untar|extract|archive|tarfile|tar\.x|rootfs|unpack|unzip|collector)`)
-	reArchiveRootfsCtx     = regexp.MustCompile(`(?i)(?:untar|extract|archive|tarfile|tar\.x|rootfs|sandbox|workspace|collector|export_?dir|artifact)`)
+	reArchiveExtractCtx    = regexp.MustCompile(`(?i)(?:untar|tarfile|tar\.x|zipfile|unzip|rootfs|unpack|archive|extract_?(?:tar|zip|archive|bundle|package|rootfs|entry|entries|file|files|all)|extractAll|extractTo|collectArchive)`)
+	reArchiveRootfsCtx     = regexp.MustCompile(`(?i)(?:untar|tarfile|tar\.x|zipfile|unzip|rootfs|unpack|archive|sandbox|workspace|export_?dir|artifact|extract_?(?:tar|zip|archive|bundle|rootfs|entry|all)|collectArchive)`)
 	reDeferredChmodCall    = regexp.MustCompile(`\b(?:fs\.chmodSync|fs\.promises\.chmod|fsp\.chmod|os\.chmod)\s*\(`)
 	reSymlinkSafeGuard     = regexp.MustCompile(`(?i)(?:O_NOFOLLOW|lstatSync|lstat\s*\(|isSymbolicLink|is_symlink|follow_symlinks\s*=\s*False|os\.OpenRoot|openat)`)
 	reSelfBinarySHA256Ctx  = regexp.MustCompile(`(?i)(?:createHash\s*\(\s*["']sha256["']\s*\)|checksums?\.txt|verifySha256|sha256sum|expectedSha256)`)
 	rePrivateTempChmodMode = regexp.MustCompile(`(?i)(?:0o?[67]00|0x1[8c]0)`)
-	reTempFileCtx          = regexp.MustCompile(`(?i)(?:mkdtemp|mkstemp|NamedTemporaryFile|tmpdir|os\.tmpdir|tempfile)`)
+	reTempFileCtx          = regexp.MustCompile(`(?i)(?:mkdtemp|mkstemp|NamedTemporaryFile|tmpdir|os\.tmpdir|tempfile|os\.replace\s*\(|os\.rename\s*\(|fs\.renameSync\s*\(|fs\.promises\.rename\s*\(|fsp\.rename\s*\(|atomic_?write|atomicWrite|\.tmp\b)`)
+	reLocalFileWriteCue    = regexp.MustCompile(`(?i)(?:write_text\s*\(|write_bytes\s*\(|writeFileSync\s*\(|promises\.writeFile\s*\(|open\s*\([^)\n]*["']w)`)
+	reStrictArchiveUnpack  = regexp.MustCompile(`(?i)(?:untar|tarfile|tar\.x|zipfile|unzip|unpack|extract_?(?:tar|zip|archive|rootfs|all)|extractAll|extractTo)`)
 	reDirnameRelRootBug    = regexp.MustCompile(`(?i)path\.relative\s*\(\s*([a-zA-Z0-9_.]+)\s*,\s*(?:path\.)?dirname\s*\(\s*([a-zA-Z0-9_.]+)\s*\)\s*\)`)
-	reGoUntrustedFSCue     = regexp.MustCompile(`(?i)(?:filepath\.Join|path\.Join|sandbox|rootfs|workspace|archive|untar|extract|entry|relPath|subpath|targetPath|destPath)`)
+	reGoUntrustedFSCue     = regexp.MustCompile(`(?i)(?:sandbox|rootfs|workspace|archive|untar|extract|entry|relPath|subpath|targetPath|destPath|export|artifact|collector|mount|container|unpack|unzip|tarball|/tmp/)`)
+	reGoLocalCLICfgCue     = regexp.MustCompile(`(?i)(?:UserConfigDir|UserHomeDir|UserCacheDir|configDir|cacheDir|homeDir|lockFile|pidFile|tokenFile|credFile|historyFile|settingsPath|configPath)`)
+	reGoAtomicSwapCue      = regexp.MustCompile(`(?i)(?:os\.CreateTemp|os\.MkdirTemp|\.tmp\b)`)
 
 	// --- TRICUT-MCP-014: Non-Admin stdio MCP Spawn & Pre-Confirm Config/Build Execution ---
 	reStdioMCPSpawnSink = regexp.MustCompile(`\b(?:StdioServerParameters|StdioClientTransport|stdio_client)\s*\(`)
@@ -75,7 +79,7 @@ func checkFSArchiveSymlinkAndOpenRootAsymmetry(group []model.Asset, maskedByIdx 
 	openRootPkgFile := map[string]string{}
 
 	for _, a := range group {
-		if !strings.EqualFold(filepath.Ext(a.Path), ".go") {
+		if !strings.EqualFold(filepath.Ext(a.Path), ".go") || isNonProdFSPath(a.Path) {
 			continue
 		}
 		fset := token.NewFileSet()
@@ -113,12 +117,17 @@ func checkFSArchiveSymlinkAndOpenRootAsymmetry(group []model.Asset, maskedByIdx 
 					strings.Contains(fnSrc, "EvalSymlinks") || strings.Contains(fnSrc, "Lstat") {
 					continue
 				}
-				if !reGoUntrustedFSCue.MatchString(fnSrc) {
+				if !reGoUntrustedFSCue.MatchString(fnSrc) && !reGoUntrustedFSCue.MatchString(pf.asset.Path) {
+					continue
+				}
+				// Skip ordinary CLI config/cache/home/lock helpers that are not operating on archive/sandbox/rootfs trees.
+				if reGoLocalCLICfgCue.MatchString(fnSrc) && !reStrictArchiveUnpack.MatchString(fnSrc) && !strings.Contains(strings.ToLower(fnSrc), "sandbox") && !strings.Contains(strings.ToLower(fnSrc), "rootfs") {
 					continue
 				}
 				// Collect local variables initialized from os.MkdirTemp/os.CreateTemp/os.TempDir
 				// so benign temporary-directory lifecycle helpers are not flagged.
 				tempVars := collectGoTempPathVars(fd.Body)
+				isAtomicSwapFn := reGoAtomicSwapCue.MatchString(fnSrc) && strings.Contains(fnSrc, "os.Rename(")
 				var hitPos token.Pos
 				hitOp := ""
 				ast.Inspect(fd.Body, func(n ast.Node) bool {
@@ -144,6 +153,13 @@ func checkFSArchiveSymlinkAndOpenRootAsymmetry(group []model.Asset, maskedByIdx 
 							return true
 						}
 						if exprUsesTempVar(call.Args[0], tempVars) {
+							return true
+						}
+						// Suppress permission tightening (0o600 / 0o700) on private files and atomic temp-file swap chains.
+						if sel.Sel.Name == "Chmod" && len(call.Args) >= 2 && isPrivateGoFileModeExpr(call.Args[1]) {
+							return true
+						}
+						if isAtomicSwapFn && (sel.Sel.Name == "Rename" || sel.Sel.Name == "Chmod" || sel.Sel.Name == "Remove") {
 							return true
 						}
 						hitPos = call.Pos()
@@ -185,6 +201,9 @@ func checkFSArchiveSymlinkAndOpenRootAsymmetry(group []model.Asset, maskedByIdx 
 
 	// 5B: JS/TS/Python sandbox/archive symlink-following chmod or dirname(root) boundary bug.
 	for i, a := range group {
+		if isNonProdFSPath(a.Path) {
+			continue
+		}
 		ext := strings.ToLower(filepath.Ext(a.Path))
 		if ext != ".ts" && ext != ".tsx" && ext != ".js" && ext != ".jsx" && ext != ".mjs" && ext != ".py" {
 			continue
@@ -195,7 +214,8 @@ func checkFSArchiveSymlinkAndOpenRootAsymmetry(group []model.Asset, maskedByIdx 
 		}
 
 		// 5B-1: Deferred chmodSync/os.chmod on archive/extract/rootfs path without lstat/O_NOFOLLOW check.
-		// Skip SHA-256-verified self-binary installers and 0o600/0o700 temp-file permission tightening.
+		// Skip SHA-256-verified self-binary installers, atomic rename/replace + 0o600/0o700 permission tightening,
+		// and local non-archive config/secret write + 0o600 tightening.
 		if reArchiveExtractCtx.MatchString(m) && !reSymlinkSafeGuard.MatchString(m) && !reSelfBinarySHA256Ctx.MatchString(m) {
 			for _, loc := range reDeferredChmodCall.FindAllStringIndex(m, -1) {
 				callParen := strings.IndexByte(m[loc[0]:], '(')
@@ -203,8 +223,11 @@ func checkFSArchiveSymlinkAndOpenRootAsymmetry(group []model.Asset, maskedByIdx 
 				if callParen >= 0 {
 					callSnippet = extractBalancedParens(m, loc[0]+callParen, 220)
 				}
-				if rePrivateTempChmodMode.MatchString(callSnippet) && reTempFileCtx.MatchString(m[maxInt(0, loc[0]-260):minInt(len(m), loc[1]+120)]) {
-					continue
+				nearWin := m[maxInt(0, loc[0]-360):minInt(len(m), loc[1]+160)]
+				if rePrivateTempChmodMode.MatchString(callSnippet) {
+					if reTempFileCtx.MatchString(nearWin) || (reLocalFileWriteCue.MatchString(nearWin) && !reStrictArchiveUnpack.MatchString(nearWin)) {
+						continue
+					}
 				}
 				line := lineNumber(a.Content, loc[0])
 				ev := compactSnippet(m[loc[0]:minInt(len(m), loc[0]+96)])
@@ -361,6 +384,35 @@ func hasExplicitRootEntryEqCheck(m, rootVar, entryVar string) bool {
 	eQ := regexp.QuoteMeta(entryVar)
 	pat := regexp.MustCompile(`(?:\b` + eQ + `\s*(?:===?|!==?)\s*` + rQ + `\b|\b` + rQ + `\s*(?:===?|!==?)\s*` + eQ + `\b)`)
 	return pat.MatchString(m)
+}
+
+func isNonProdFSPath(p string) bool {
+	norm := "/" + strings.ToLower(filepath.ToSlash(strings.ReplaceAll(p, `\`, "/")))
+	base := filepath.Base(norm)
+	if strings.HasSuffix(base, "_test.go") || strings.HasSuffix(base, ".test.ts") ||
+		strings.HasSuffix(base, ".test.js") || strings.HasSuffix(base, ".spec.ts") ||
+		strings.HasSuffix(base, "_test.py") {
+		return true
+	}
+	for _, seg := range []string{"/test/", "/tests/", "/__tests__/", "/testutil/", "/testutils/", "/fixtures/", "/bench/", "/benchmarks/"} {
+		if strings.Contains(norm, seg) {
+			return true
+		}
+	}
+	return false
+}
+
+func isPrivateGoFileModeExpr(e ast.Expr) bool {
+	switch v := e.(type) {
+	case *ast.BasicLit:
+		raw := strings.ToLower(strings.TrimSpace(v.Value))
+		return raw == "0o600" || raw == "0600" || raw == "0o700" || raw == "0700" || raw == "0x180" || raw == "0x1c0"
+	case *ast.CallExpr:
+		if len(v.Args) == 1 {
+			return isPrivateGoFileModeExpr(v.Args[0])
+		}
+	}
+	return false
 }
 
 // checkNonAdminStdioAndPreConfirmExec detects TRICUT-MCP-014:

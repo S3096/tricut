@@ -81,7 +81,9 @@ func AnalyzeAssets(assets []model.Asset) []model.Finding {
 	}
 	var out []model.Finding
 	for _, a := range assets {
-		out = append(out, analyzeAssetWithSanitizers(a, sanitizingByRepo[xssRepoScopeKey(a)])...)
+		sf := sanitizingByRepo[xssRepoScopeKey(a)]
+		out = append(out, analyzeAssetWithSanitizers(a, sf)...)
+		out = append(out, checkWebviewDiagramAndLiveDOMXSS(a, sf)...)
 	}
 	return out
 }

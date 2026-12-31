@@ -200,16 +200,16 @@ func (b *graphBuilder) bestAutoFix(assetID string) (string, string, string, int)
 func (b *graphBuilder) findingDerivedCapabilities(assetID string) (hasExec, hasExfil, hasPriv bool) {
 	for _, f := range b.findingByA[assetID] {
 		switch {
-		case f.RuleID == "TRICUT-ASYM-001" || f.RuleID == "TRICUT-ASYM-004" || f.RuleID == "TRICUT-ASYM-005" || f.RuleID == "TRICUT-ASYM-012" || f.RuleID == "TRICUT-ASYM-013" || f.RuleID == "TRICUT-SSRF-004" || f.RuleID == "TRICUT-SQL-001":
+		case f.RuleID == "TRICUT-ASYM-001" || f.RuleID == "TRICUT-ASYM-004" || f.RuleID == "TRICUT-ASYM-005" || f.RuleID == "TRICUT-ASYM-012" || f.RuleID == "TRICUT-ASYM-013" || f.RuleID == "TRICUT-ASYM-014" || f.RuleID == "TRICUT-SSRF-004" || f.RuleID == "TRICUT-SQL-001":
 			hasExfil = true
 			hasPriv = true
 			continue
-		case f.RuleID == "TRICUT-ASYM-002" || f.RuleID == "TRICUT-TRANS-001" || f.RuleID == "TRICUT-TRANS-004" || f.RuleID == "TRICUT-TRANS-006" || f.RuleID == "TRICUT-AUTH-002" || f.RuleID == "TRICUT-AUTH-003" || f.RuleID == "TRICUT-PROXY-001" || f.RuleID == "TRICUT-BRIDGE-003" || f.RuleID == "TRICUT-BRIDGE-005":
+		case f.RuleID == "TRICUT-ASYM-002" || f.RuleID == "TRICUT-TRANS-001" || f.RuleID == "TRICUT-TRANS-004" || f.RuleID == "TRICUT-TRANS-006" || f.RuleID == "TRICUT-AUTH-002" || f.RuleID == "TRICUT-AUTH-003" || f.RuleID == "TRICUT-AUTH-004" || f.RuleID == "TRICUT-PROXY-001" || f.RuleID == "TRICUT-BRIDGE-003" || f.RuleID == "TRICUT-BRIDGE-005" || f.RuleID == "TRICUT-BRIDGE-006":
 			hasExfil = true
 			hasPriv = true
 			continue
 		case f.RuleID == "TRICUT-ASYM-003" || f.RuleID == "TRICUT-ASYM-006" || f.RuleID == "TRICUT-ASYM-008" || f.RuleID == "TRICUT-ASYM-009" || f.RuleID == "TRICUT-ASYM-010" || f.RuleID == "TRICUT-ASYM-011" ||
-			f.RuleID == "TRICUT-XSS-002" || f.RuleID == "TRICUT-SANDBOX-001" || f.RuleID == "TRICUT-SANDBOX-002" || f.RuleID == "TRICUT-SANDBOX-003" || f.RuleID == "TRICUT-SANDBOX-004" || f.RuleID == "TRICUT-SANDBOX-005" ||
+			f.RuleID == "TRICUT-XSS-002" || f.RuleID == "TRICUT-XSS-004" || f.RuleID == "TRICUT-ELECTRON-004" || f.RuleID == "TRICUT-SANDBOX-001" || f.RuleID == "TRICUT-SANDBOX-002" || f.RuleID == "TRICUT-SANDBOX-003" || f.RuleID == "TRICUT-SANDBOX-004" || f.RuleID == "TRICUT-SANDBOX-005" ||
 			f.RuleID == "TRICUT-BRIDGE-001" || f.RuleID == "TRICUT-BRIDGE-002" || f.RuleID == "TRICUT-BRIDGE-004" || f.RuleID == "TRICUT-FS-005" || f.RuleID == "TRICUT-MCP-014":
 			hasExec = true
 			continue

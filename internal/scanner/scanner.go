@@ -3,7 +3,10 @@ package scanner
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -186,6 +189,7 @@ func Run(opts Options) (model.ScanResult, error) {
 		findings = append(findings, guardaudit.AnalyzeAssets(scanAssets)...)
 		findings = append(findings, authsurface.AnalyzeAssets(scanAssets)...)
 		findings = append(findings, bridgeguard.AnalyzeAssets(scanAssets)...)
+		findings = append(findings, browsersec.AnalyzeAssets(scanAssets)...)
 	}
 	if opts.GitHistory > 0 {
 		for _, repo := range opts.RepoDirs {
@@ -199,6 +203,7 @@ func Run(opts Options) (model.ScanResult, error) {
 		findings = append(findings, llmjudge.Analyze(context.Background(), opts.LLMJudge, assets)...)
 	}
 	findings = deduplicateFindings(findings)
+	findings = filterTestOnlyDeadCodeASYM001(findings, opts.RepoDirs)
 	findings = pol.FilterFindings(findings)
 
 	gOut := graph.Analyze(assets, findings)
@@ -270,6 +275,110 @@ func deduplicateFindings(in []model.Finding) []model.Finding {
 			continue
 		}
 		seen[key] = true
+		out = append(out, f)
+	}
+	return out
+}
+
+// filterTestOnlyDeadCodeASYM001 suppresses TRICUT-ASYM-001 hits on JS/TS helper modules that
+// are imported exclusively by test/spec/fixture files (testImporters >= 1 AND prodImporters == 0),
+// while preserving findings on synthetic minimal repos with zero test importers.
+func filterTestOnlyDeadCodeASYM001(in []model.Finding, repoDirs []string) []model.Finding {
+	if len(in) == 0 || len(repoDirs) == 0 {
+		return in
+	}
+	hasCandidate := false
+	for _, f := range in {
+		if f.RuleID == "TRICUT-ASYM-001" {
+			ext := strings.ToLower(filepath.Ext(f.FilePath))
+			if ext == ".ts" || ext == ".tsx" || ext == ".js" || ext == ".jsx" || ext == ".mjs" || ext == ".cjs" {
+				hasCandidate = true
+				break
+			}
+		}
+	}
+	if !hasCandidate {
+		return in
+	}
+
+	cache := map[string]bool{}
+	isDeadTestOnly := func(targetPath string) bool {
+		cleanTarget := filepath.Clean(targetPath)
+		if v, ok := cache[cleanTarget]; ok {
+			return v
+		}
+		ext := strings.ToLower(filepath.Ext(cleanTarget))
+		if ext != ".ts" && ext != ".tsx" && ext != ".js" && ext != ".jsx" && ext != ".mjs" && ext != ".cjs" {
+			cache[cleanTarget] = false
+			return false
+		}
+		base := filepath.Base(cleanTarget)
+		stem := strings.ToLower(strings.TrimSuffix(base, filepath.Ext(base)))
+		// Never treat framework route files, API endpoints, or app entrypoints as dead code.
+		switch stem {
+		case "", "index", "route", "page", "layout", "middleware", "server", "main", "app", "cli", "handler", "worker":
+			cache[cleanTarget] = false
+			return false
+		}
+		slashTarget := "/" + strings.ToLower(filepath.ToSlash(cleanTarget))
+		for _, seg := range []string{"/api/", "/routes/", "/pages/", "/endpoints/", "/handlers/", "/controllers/"} {
+			if strings.Contains(slashTarget, seg) {
+				cache[cleanTarget] = false
+				return false
+			}
+		}
+		repoRoot := ""
+		for _, rd := range repoDirs {
+			cleanRD := filepath.Clean(rd)
+			if strings.HasPrefix(cleanTarget, cleanRD+string(filepath.Separator)) || cleanTarget == cleanRD {
+				repoRoot = cleanRD
+				break
+			}
+		}
+		if repoRoot == "" {
+			cache[cleanTarget] = false
+			return false
+		}
+		origStem := strings.TrimSuffix(base, filepath.Ext(base))
+		qStem := regexp.QuoteMeta(origStem)
+		impRe := regexp.MustCompile(`(?:(?:from|import)\s+["'][^"']*/` + qStem + `(?:['"]|\.(?:[cm]?[jt]sx?)['"])|require\s*\(\s*["'][^"']*/` + qStem + `(?:['"]|\.(?:[cm]?[jt]sx?)['"])\s*\)|import\s*\(\s*["'][^"']*/` + qStem + `(?:['"]|\.(?:[cm]?[jt]sx?)['"])\s*\))`)
+		prodImporters := 0
+		testImporters := 0
+		_ = adapter.WalkFiltered(repoRoot, func(path, rel string, d fs.DirEntry) error {
+			if prodImporters > 0 || d.IsDir() {
+				return nil
+			}
+			if filepath.Clean(path) == cleanTarget {
+				return nil
+			}
+			ext := strings.ToLower(filepath.Ext(d.Name()))
+			if ext != ".ts" && ext != ".tsx" && ext != ".js" && ext != ".jsx" && ext != ".mjs" && ext != ".cjs" {
+				return nil
+			}
+			content, _, ok := adapter.ReadTextFile(path)
+			if !ok || !strings.Contains(content, stem) {
+				return nil
+			}
+			if !impRe.MatchString(content) {
+				return nil
+			}
+			if adapter.IsTestCodePath(rel, strings.ToLower(d.Name())) {
+				testImporters++
+			} else {
+				prodImporters++
+			}
+			return nil
+		})
+		dead := testImporters > 0 && prodImporters == 0
+		cache[cleanTarget] = dead
+		return dead
+	}
+
+	out := make([]model.Finding, 0, len(in))
+	for _, f := range in {
+		if f.RuleID == "TRICUT-ASYM-001" && isDeadTestOnly(f.FilePath) {
+			continue
+		}
 		out = append(out, f)
 	}
 	return out

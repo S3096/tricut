@@ -32,8 +32,9 @@ var (
 	reRawHTTPFetchJS = regexp.MustCompile(`\b(?:fetch|axios\.(?:get|post|put|patch|delete|request)|undici\.request)\s*\(`)
 	reRawHTTPFetchPy = regexp.MustCompile(`\b(?:requests\.(?:get|post|put|patch|delete|head|request)|httpx\.(?:get|post|put|patch|delete|head|request)|urllib\.request\.urlopen)\s*\(`)
 
-	// Safe exemptions for ASYM-001: redirect-disabled wrappers, static/relative/constant-origin URLs, pinned agents
+	// Safe exemptions for ASYM-001: redirect-disabled wrappers, static/relative/constant-origin URLs, pinned agents, loopback host allowlists
 	reRedirectDisabled  = regexp.MustCompile(`(?i)(?:redirect\s*:\s*["']manual["']|allow_redirects\s*=\s*False|follow_redirects\s*=\s*False|maxRedirections\s*:\s*0)`)
+	reLoopbackHostGuard = regexp.MustCompile(`(?i)(?:\bLOOPBACK_HOSTS\b|\bisLoopbackHost\b|\bis_loopback_host\b|\bisLoopbackUrl\b|\ballowedLoopbackHosts\b|getAll\s*\(\s*["']redirect_uri["']\s*\)\.length\s*===?\s*1)`)
 	rePinnedAgentOption = regexp.MustCompile(`(?i)(?:\b(?:httpAgent|httpsAgent|dispatcher|transport)\s*[:=])`)
 	reStaticSafeURL     = regexp.MustCompile(`^\s*(?:url\s*=\s*)?(?:["'](?:https?://(?:127\.0\.0\.1|localhost|\[::1\]|[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})(?::\d+)?(?:/[^"'${}]*)?|/[^"'${}]*)["']|\x60(?:https?://(?:127\.0\.0\.1|localhost|\[::1\]|[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})(?::\d+)?(?:/[^` + "`" + `${}]*)?|/[^` + "`" + `]*|\$\{[A-Z][A-Z0-9_]{2,}\}/[^` + "`" + `]*)\x60)\s*(?:,|\))`)
 	reMethodDefPrefix   = regexp.MustCompile(`(?i)(?:async|function|def|get|set|static|public|private|protected)\s+$`)
@@ -57,10 +58,12 @@ var (
 	reWindowOpenHandler  = regexp.MustCompile(`\bsetWindowOpenHandler\s*\(`)
 	reShellOpenExternal  = regexp.MustCompile(`\bshell\.openExternal\s*\(`)
 	reSafeExternalGuard  = regexp.MustCompile(`(?i)\b(?:openSafeExternal|open_safe_external|safeOpenExternal|ALLOWED_EXTERNAL_PROTOCOLS|ALLOWED_PROTOCOLS|isSafeExternalUrl|isAllowedProtocol|isSafeUrl|parseSafeUrl|parseAllowedExternalUrl|isWebUrl)\b`)
-	reInlineProtoCheck   = regexp.MustCompile(`(?i)(?:\.protocol\b|ALLOWED_.*PROTOCOL|EXTERNAL_SCHEME|openSafeExternal|safeOpenExternal|isSafe(?:External)?Url|isAllowed(?:External)?(?:Url|Protocol)|isHttp(?:s)?Url|isWebUrl|validate(?:External|Safe)?Url|parse(?:Safe|Allowed)(?:External)?Url|sanitize(?:External)?Url|normalize(?:External)?Url|startsWith\s*\(\s*["']https?://["']|\^\s*https\?:)`)
+	reInlineProtoCheck   = regexp.MustCompile(`(?i)(?:\.protocol\b|ALLOWED_.*PROTOCOL|EXTERNAL_SCHEME|openSafeExternal|safeOpenExternal|isSafe[A-Za-z0-9_]*(?:Url|Link|Uri)|isAllowed[A-Za-z0-9_]*(?:Url|Link|Uri|Protocol)|isHttp(?:s)?Url|isWebUrl|validate[A-Za-z0-9_]*(?:External|Safe|Allowed|Http|Link)?Url|parse(?:Safe|Allowed)[A-Za-z0-9_]*Url|sanitize[A-Za-z0-9_]*Url|normalize[A-Za-z0-9_]*Url|startsWith\s*\(\s*["']https?://["']|\^\s*https\?:)`)
 	reExternalProtoAllow = regexp.MustCompile(`(?i)(?:["']https?:["'][\s\S]{0,120}shell\.openExternal|shell\.openExternal[\s\S]{0,120}["']https?:["'])`)
 	reStaticHTTPExternal = regexp.MustCompile(`^\(\s*["']https?://[^"'${}\s]+["']\s*[,)]`)
-	reHelperAssignOpen   = regexp.MustCompile(`(?is)\b(?:const|let|var)\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*[a-zA-Z0-9_$.]*(?:safe|allow|valid|parse|sanitiz|check|filter|clean|http|web)[a-zA-Z0-9_]*\s*\([^)\n]*\burl\b[^)\n]*\)`)
+	reHelperAssignOpen   = regexp.MustCompile(`(?is)\b(?:const|let|var)\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*[a-zA-Z0-9_$.]*(?:safe|allow|valid|parse|sanitiz|normaliz|check|filter|clean|http|web)[a-zA-Z0-9_]*\s*\([^)\n]*\burl\b[^)\n]*\)`)
+	reCalledJSIdent      = regexp.MustCompile(`\b([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(`)
+	reExternalHelperBody = regexp.MustCompile(`(?i)(?:\.protocol\b|ALLOWED_.*PROTOCOL|startsWith\s*\(\s*["']https?://["']|\^\s*https\?:)[\s\S]{0,240}(?:https?:|mailto:|ALLOWED_.*PROTOCOL)|(?:https?:|mailto:|ALLOWED_.*PROTOCOL)[\s\S]{0,240}(?:\.protocol\b|startsWith\s*\(\s*["']https?://["'])`)
 	reIframeAllowPopups  = regexp.MustCompile(`(?is)<iframe\b[^>]*\bsandbox\s*=\s*["'{][^"'}]*\ballow-popups\b`)
 
 	// --- Pattern 1: Client-Controllable SSRF Override & Browser Context Dict Merge (TRICUT-ASYM-004) ---
@@ -331,7 +334,7 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 
 			// Check 3: TRICUT-ASYM-003 (Electron setWindowOpenHandler unvalidated shell.openExternal + iframe allow-popups)
 			if isJS && reWindowOpenHandler.MatchString(masked) {
-				out = append(out, checkElectronWindowOpenBypass(a, masked, hasExternalGuard, externalGuards, allowPopupsFile)...)
+				out = append(out, checkElectronWindowOpenBypass(a, masked, hasExternalGuard, externalGuards, allowPopupsFile, repoFnBodyJS)...)
 			}
 
 			// Check 4: TRICUT-ASYM-004 (Client-controllable SSRF override params & unfiltered browser-context dict merge)
@@ -379,6 +382,8 @@ func analyzeRepoGroup(group []model.Asset) []model.Finding {
 	out = append(out, checkAsymmetricGitHardening(group, maskedByIdx)...)
 	// Check 12: TRICUT-ASYM-012 (Go asymmetric egress / SSRF dialer guard bypass)
 	out = append(out, checkGoEgressClientAsymmetry(group)...)
+	// Check 12b: TRICUT-ASYM-014 (Go OAuth2 service-account untrusted token_uri SSRF & http.RoundTripper redirect credential re-injection)
+	out = append(out, checkGoOAuth2AndRoundTripperAsymmetry(group)...)
 	// Check 13: TRICUT-TRANS-006 (Go default wildcard CORS else-fallback & intra-repo WebSocket CheckOrigin asymmetry)
 	out = append(out, checkGoCORSFallbackAndWSAsymmetry(group)...)
 	// Check 14: TRICUT-ASYM-013 (Python same-file LLM follow_redirects=False & intra-repo CDP webSocketDebuggerUrl SSRF asymmetry)
@@ -475,8 +480,12 @@ func checkSSRFGuardConsistency(a model.Asset, masked string, isPy bool, repoGuar
 		if functionCallsAnyGuard(fn.body, repoGuards) || reSSRFMetadataLiteral.MatchString(fn.body) {
 			continue
 		}
-		// Skip redirect-safe guard factory wrappers (e.g., `createRedirectSafeFetch(validateUrl)` calling `fetch(..., { redirect: "manual" })`).
-		if reRedirectDisabled.MatchString(fn.body) && (reSSRFGuardIdent.MatchString(fn.body) || strings.Contains(strings.ToLower(fn.body), "validateurl")) {
+		// Skip redirect-safe guard factory wrappers (e.g., `createRedirectSafeFetch(validateUrl)` calling `fetch(..., { redirect: "manual" })`)
+		// and loopback-pinned OAuth/callback helpers enforcing `LOOPBACK_HOSTS` + `redirect: "manual"`.
+		if reRedirectDisabled.MatchString(fn.body) && (reSSRFGuardIdent.MatchString(fn.body) ||
+			strings.Contains(strings.ToLower(fn.body), "validateurl") ||
+			reLoopbackHostGuard.MatchString(fn.body) ||
+			reLoopbackHostGuard.MatchString(masked)) {
 			continue
 		}
 		locs := reSink.FindAllStringIndex(fn.body, -1)
@@ -595,7 +604,7 @@ func checkTransportGuardBypass(a model.Asset, masked string, transportGuards map
 	return nil
 }
 
-func checkElectronWindowOpenBypass(a model.Asset, masked string, hasExternalGuard bool, externalGuards map[string]guardInfo, allowPopupsFile string) []model.Finding {
+func checkElectronWindowOpenBypass(a model.Asset, masked string, hasExternalGuard bool, externalGuards map[string]guardInfo, allowPopupsFile string, repoFnBodyJS map[string]string) []model.Finding {
 	locs := reWindowOpenHandler.FindAllStringIndex(masked, -1)
 	if len(locs) == 0 {
 		return nil
@@ -615,12 +624,8 @@ func checkElectronWindowOpenBypass(a model.Asset, masked string, hasExternalGuar
 		if reStaticHTTPExternal.MatchString(extArgs) {
 			continue
 		}
-		// Skip callbacks validating URL protocol inline or via safe helper (FP 2 fix).
-		if reInlineProtoCheck.MatchString(handlerSlice) {
-			continue
-		}
-		// Skip callbacks where `const allowed = parseSafeUrl(url); if (allowed) shell.openExternal(allowed)` is used.
-		if m := reHelperAssignOpen.FindStringSubmatch(handlerSlice); len(m) >= 2 && strings.Contains(extArgs, m[1]) {
+		// Skip callbacks validating URL protocol inline or via verified 1-hop URL normalizer/validator helper.
+		if hasVerifiedExternalURLGuard(handlerSlice, extArgs, repoFnBodyJS) {
 			continue
 		}
 		line := lineNumber(a.Content, loc[0])
@@ -661,6 +666,57 @@ func checkElectronWindowOpenBypass(a model.Asset, masked string, hasExternalGuar
 // checkMCPToolGuardOverride detects TRICUT-ASYM-004:
 // 1. Caller-controllable `follow_redirects` parameter overriding active private-IP SSRF protection in MCP tools;
 // 2. Unfiltered user dict merged into headless browser context options without a key allowlist (exposing storage_state/record_har_path).
+func hasVerifiedExternalURLGuard(handlerSlice, extArgs string, repoFnBodyJS map[string]string) bool {
+	// 1-hop check: if a called helper IS defined in the repo, verify its body actually validates URL protocols
+	// (so a weak `normalizeUrl` that only trims whitespace does NOT suppress a real finding, while a real
+	// `normalizeLinkUrl` / custom helper enforcing `https:`/`http:`/`mailto:` cleanly suppresses FPs).
+	weakHelpers := map[string]bool{}
+	for _, cm := range reCalledJSIdent.FindAllStringSubmatch(handlerSlice, -1) {
+		if len(cm) < 2 {
+			continue
+		}
+		callee := cm[1]
+		low := strings.ToLower(callee)
+		if low == "openexternal" || low == "setwindowopenhandler" || low == "if" || low == "return" || low == "url" {
+			continue
+		}
+		if body, defined := repoFnBodyJS[low]; defined {
+			if reExternalHelperBody.MatchString(body) {
+				return true
+			}
+			weakHelpers[low] = true
+		}
+	}
+	// If handlerSlice itself explicitly checks `.protocol` / `startsWith("https://")` / `ALLOWED_*PROTOCOL`,
+	// that inline check protects shell.openExternal even if a separate weak helper was also called.
+	if strings.Contains(strings.ToLower(handlerSlice), ".protocol") ||
+		strings.Contains(strings.ToLower(handlerSlice), "allowed_") ||
+		strings.Contains(strings.ToLower(handlerSlice), "startswith") {
+		return true
+	}
+	if len(weakHelpers) > 0 {
+		// Check whether reInlineProtoCheck matched only a known-weak helper name.
+		matchedNonWeak := false
+		for _, m := range reInlineProtoCheck.FindAllString(handlerSlice, -1) {
+			if !weakHelpers[strings.ToLower(strings.TrimSpace(m))] {
+				matchedNonWeak = true
+				break
+			}
+		}
+		if matchedNonWeak {
+			return true
+		}
+		return false
+	}
+	if reInlineProtoCheck.MatchString(handlerSlice) {
+		return true
+	}
+	if m := reHelperAssignOpen.FindStringSubmatch(handlerSlice); len(m) >= 2 && strings.Contains(extArgs, m[1]) {
+		return true
+	}
+	return false
+}
+
 func checkMCPToolGuardOverride(a model.Asset, masked string, isPy bool, repoGuards map[string]guardInfo) []model.Finding {
 	if !reMCPContextCue.MatchString(masked) {
 		return nil

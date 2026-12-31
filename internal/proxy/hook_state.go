@@ -26,6 +26,8 @@ type SessionStateSnapshot struct {
 	Integ            IntegLevel        `json:"integ"`
 	SecretHashes     map[string]string `json:"secret_hashes,omitempty"`
 	Shingles         map[string]string `json:"shingles,omitempty"`
+	RuleCallCounts   map[string]int    `json:"rule_call_counts,omitempty"`
+	RuleCallDeltas   map[string]int    `json:"-"`
 }
 
 // ExportSessionState extracts a bounded, zero-plaintext state snapshot from PolicyEngine.
@@ -70,6 +72,14 @@ func (p *PolicyEngine) ExportSessionState() SessionStateSnapshot {
 		snap.Shingles = make(map[string]string, len(p.ifc.shingles))
 		for k, v := range p.ifc.shingles {
 			snap.Shingles[k] = v
+		}
+	}
+	if p.privEval != nil {
+		if counts := p.privEval.ExportCallCounts(); len(counts) > 0 {
+			snap.RuleCallCounts = counts
+		}
+		if deltas := p.privEval.ExportCallDeltas(); len(deltas) > 0 {
+			snap.RuleCallDeltas = deltas
 		}
 	}
 	return snap
@@ -122,6 +132,9 @@ func (p *PolicyEngine) ImportSessionState(snap SessionStateSnapshot) {
 		if k != "" && v != "" {
 			p.ifc.shingles[k] = v
 		}
+	}
+	if p.privEval != nil && len(snap.RuleCallCounts) > 0 {
+		p.privEval.ImportCallCounts(snap.RuleCallCounts)
 	}
 }
 
@@ -197,23 +210,48 @@ func MergeSessionStates(existing, incoming SessionStateSnapshot) SessionStateSna
 			}
 		}
 	}
+	if len(existing.RuleCallCounts) > 0 || len(incoming.RuleCallCounts) > 0 || len(incoming.RuleCallDeltas) > 0 {
+		out.RuleCallCounts = make(map[string]int, len(existing.RuleCallCounts)+len(incoming.RuleCallCounts)+len(incoming.RuleCallDeltas))
+		for k, v := range existing.RuleCallCounts {
+			out.RuleCallCounts[k] = v
+		}
+		for k, delta := range incoming.RuleCallDeltas {
+			if delta > 0 {
+				out.RuleCallCounts[k] = existing.RuleCallCounts[k] + delta
+			}
+		}
+		for k, v := range incoming.RuleCallCounts {
+			if v > out.RuleCallCounts[k] {
+				out.RuleCallCounts[k] = v
+			}
+		}
+	}
 	return out
 }
 
 // CheckHookToolCall evaluates a pre-execution IDE hook tool invocation against all
-// client-side runtime guards (static argument rules, workspace confinement, cross-call
-// Lethal Trifecta taint, and dual-label IFC smuggling/recipient/domain guards), and
+// client-side runtime guards (static argument rules, Progent privilege DSL, workspace confinement,
+// cross-call Lethal Trifecta taint, and dual-label IFC smuggling/recipient/domain guards), and
 // records the call's taint footprint when allowed so subsequent hook calls inherit it.
 func (p *PolicyEngine) CheckHookToolCall(toolName string, args any) (ruleID, reason string) {
+	rid, rsn, _, _ := p.CheckHookToolCallDetailed(toolName, args)
+	return rid, rsn
+}
+
+// CheckHookToolCallDetailed returns ruleID, reason, whether a Progent privilege rule
+// explicitly requested interactive human confirmation (`effect: ask` or `fallback: ask`),
+// and whether the decision is a hard deny that must never be downgraded to `ask`.
+func (p *PolicyEngine) CheckHookToolCallDetailed(toolName string, args any) (ruleID, reason string, needsApproval, hardDeny bool) {
 	argBytes, _ := json.Marshal(args)
 	argStr := string(argBytes)
 
-	if rid, rsn := p.checkToolCall(toolName, args); rid != "" {
-		return rid, rsn
+	rid, rsn, ask, hard, matchedPrivRule := p.checkToolCallWithApproval(toolName, args)
+	if rid != "" {
+		return rid, rsn, ask, hard
 	}
 	if !p.cfg.DisableTaint {
 		if rid, rsn := p.checkCrossCallTaint(toolName, argStr); rid != "" {
-			return rid, rsn
+			return rid, rsn, false, false
 		}
 	}
 	if !p.cfg.DisableIFC {
@@ -221,12 +259,13 @@ func (p *PolicyEngine) CheckHookToolCall(toolName string, args any) (ruleID, rea
 		rid, rsn := p.ifc.checkOutbound(toolName, argStr)
 		p.mu.Unlock()
 		if rid != "" {
-			return rid, rsn
+			return rid, rsn, false, false
 		}
 	}
-	// Allowed: update taint/IFC session state for subsequent tool invocations.
+	// Allowed: commit Progent quota counter and update taint/IFC session state.
+	p.commitPrivilegeRuleCall(matchedPrivRule)
 	p.recordForwardedCallState(nil, toolName, argStr)
-	return "", ""
+	return "", "", false, false
 }
 
 // InspectHookToolOutput evaluates a PostToolUse / afterMCPExecution tool output string

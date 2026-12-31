@@ -2,6 +2,33 @@
 
 All notable changes to **Tricut** are documented in this file.
 
+## [2.1.0] — Guard-Asymmetry Wave 2 Detectors (+5 Rule IDs → 166 Total), Pure-Syntax Denoiser & Field Precision Tuning
+
+### New Source-Level Deep Analyzers (+5 Rule IDs → 166 Total)
+- **Loopback Self-Hop & Scoped-Role RPC Auth Asymmetry (`internal/analyzer/authsurface/v21_auth_tier_rpc.go`)**:
+  - **`TRICUT-AUTH-004`**: Detects same-language loopback self-hop routes stripping `X-Forwarded-For`/`X-Real-IP` while proxying caller-supplied paths to own-origin/loopback (spoofing sibling loopback trust checks), optional-field authorization short-circuits (`params.target && await enforceRoleLimit(...)`), immediate-execution `runNow`/`rerun` methods omitting sibling lifecycle auth guards, and untyped peer-mail reply fast-paths skipping conversation existence checks.
+- **Go OAuth2 Service-Account `token_uri` SSRF & `http.RoundTripper` Redirect Credential Re-Injection (`internal/analyzer/guardaudit/go_oauth_rt.go`)**:
+  - **`TRICUT-ASYM-014`**: Pure-Go `go/ast` detector for `JWTConfigFromJSON`/`CredentialsFromJSON*` calls on dynamic caller JSON without `TokenURL` allowlisting or SSRF-pinned `oauth2.HTTPClient` transport binding, plus custom `RoundTrip(*http.Request)` implementations injecting `Authorization`/API-key headers on every hop without `URL.Host`/`Scheme` pinning or package `CheckRedirect`.
+- **Loopback Auth-Injecting Proxy & Dev-Server Host/Origin Asymmetry (`internal/analyzer/bridgeguard/v21_loopback_proxy.go`)**:
+  - **`TRICUT-BRIDGE-006`**: Flags dev servers enabling `allowedHosts: true`/`disableHostCheck: true` alongside embedded session API key variables, loopback auth-injecting proxies lacking `Host`/`Origin`/`Sec-Fetch-Site` or caller auth, and polarity-aware wildcard bind (`0.0.0.0`/`::`) short-circuits inside loopback Origin guards.
+- **Electron Preload Isolation, `ipcMain` Sender-Trust & Global `defaultSession` CORS (`internal/analyzer/browsersec/electron_ipc.go`)**:
+  - **`TRICUT-ELECTRON-004`**: Cross-file Electron analyzer detecting top-level `ipcRenderer` bindings omitting prior `process.contextIsolated` checks (exempting `contextBridge`-only preloads), high-risk `ipcMain.handle`/`on` channels (including named handlers) omitting repo sender-trust predicates, and unscoped `defaultSession.webRequest.onHeadersReceived` wildcard `Access-Control-Allow-Origin: *` injection.
+- **Diagram `securityLevel: 'loose'`, No-CSP Command-URI Webview, Live-DOM `innerHTML` & `marked` HTML Export (`internal/analyzer/agentxss/v21_webview_dom_xss.go`)**:
+  - **`TRICUT-XSS-004`**: Flags Mermaid/diagram `securityLevel: 'loose'` without sanitization, IDE Webviews enabling `enableCommandUris: true` without CSP, live-document `createElement(...).innerHTML` dynamic parsing (exempting static multi-line templates and `escapeHtml`/sanitizer-wrapped interpolations), and unsanitized `marked` standalone HTML exports.
+
+### Pure-Syntax Denoiser, Field Precision Fixes & Scan Speedups
+- **Comment-Masked Evaluation & Exact YAML Line Numbers (`internal/sourcemask/`, `internal/analyzer/ruleengine/engine.go`, `internal/adapter/`)**: Extended `MaskCommentsForPath` to `Dockerfile*`, `.toml`, YAML/Compose, and code assets; shared `FindUnsafeGHAEventInterpolation` skipping `concurrency:`/`group:` and safe `env:` pass-through; fixed YAML key line reporting on comment-masked lines; skipped `examples/`/`example/` container/K8s manifests.
+- **7 High-Impact Field Precision & Performance Upgrades**:
+  - Narrowed `TRICUT-FS-005` (suppressing ordinary CLI config/cache I/O, atomic `os.replace`/`os.Rename` + `0o600`/`0o700` permission tightening, and non-archive helpers), `TRICUT-ASYM-010` (exempting read-only git inspection and defensive arg wrappers; enforcing `core.bare=false` in Variant 10B), `TRICUT-BRIDGE-001` (anchoring Rust `#[default] Off/None` strictly to `*Auth*` enums and skipping `/admin/status`), and `TRICUT-ASYM-012` (excluding `testutil/`/`bench/` and startup OIDC/JWKS clients; expanding constant vendor host prefix tracking).
+  - Hardened `TRICUT-ASYM-001` (`LOOPBACK_HOSTS` + `redirect: 'manual'` guard and CLI test-only dead-code filter preserving framework routes/entrypoints), `TRICUT-ASYM-003` (verified 1-hop URL normalizer body checks), `TRICUT-CVE-2026-25130` (suppressing static SSH/Git guide text arrays), `TRICUT-CICD-002`/`CIAGENT` (job-level `if: false` workflow skip and strict numeric author-ID allowlists), and downranked `.devcontainer/**` `TRICUT-DEVCON-001` to Low.
+  - Added fast-path skips in `adapter.ReadTextFile` for `> 1 MiB` static `.json`/`.geojson`/`.topojson`/`.map` data blobs outside manifests and `> 512 KiB` single-line minified JS/TS bundles.
+
+## [2.0.0] — Programmable Argument-Level Privilege Policy Compiler (`tricut policy`, `TRICUT-RT-025`)
+
+- **Progent-Style Deterministic Privilege Policy Engine (`internal/privpolicy/`, `internal/policygen/progent.go`, `cmd/tricut/cmd_policy.go`)**:
+  - Added `tricut.privilege/v2` argument-level policy schema, deterministic compiler (`tricut policy compile --repo . --emit-dir ...`), strict monotonic confinement checker (`tricut policy check --base ... --candidate ...` preventing priority inversion, quota amplification, and rename resets), dry-run simulator (`tricut policy sim`), and single-call evaluator (`tricut policy eval`).
+  - Integrated runtime enforcement with `TRICUT-RT-025` into both `tricut proxy --policy-file` and native `tricut hook eval --policy-file` (including polarity-aware multi-value evaluation, URL/IP/path/recipient/shell/SQL bypass defenses, `POL-DENY-SSRF-PRIVATE`, hard-deny non-downgrading, additive parallel hook call quotas, and WASM `tricutCompilePolicy`).
+
 ## [1.8.0] — Broken SSRF/Proxy/SQL/FS/MCP Guards, FastAPI Dependency Bypass, Windows/Node/Go Bridge Hardening & 6 Precision Fixes
 
 ### New Source-Level Deep Analyzers (+6 Rule IDs & 2 Expanded Checks → 160 Total)

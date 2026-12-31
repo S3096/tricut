@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/S3096/tricut/internal/model"
+	"github.com/S3096/tricut/internal/sourcemask"
 )
 
 var (
@@ -55,7 +56,9 @@ func AnalyzeAssets(assets []model.Asset) []model.Finding {
 			continue
 		}
 		ext := strings.ToLower(filepath.Ext(a.Path))
-		if ext != ".py" && ext != ".java" && ext != ".kt" && ext != ".go" {
+		switch ext {
+		case ".py", ".java", ".kt", ".go", ".ts", ".tsx", ".js", ".jsx", ".mjs":
+		default:
 			continue
 		}
 		key := repoScopeKey(a)
@@ -71,14 +74,15 @@ func AnalyzeAssets(assets []model.Asset) []model.Finding {
 		g := groups[key]
 		maskedByIdx := make([]string, len(g))
 		for i, a := range g {
-			isPy := strings.EqualFold(filepath.Ext(a.Path), ".py")
-			maskedByIdx[i] = maskComments(a.Content, isPy)
+			ext := strings.ToLower(filepath.Ext(a.Path))
+			maskedByIdx[i] = sourcemask.MaskComments(a.Content, ext)
 		}
 		out = append(out, checkFastAPIRawHeaderBypass(g, maskedByIdx)...)
 		out = append(out, checkFastAPIDirectCallDependencyBypass(g, maskedByIdx)...)
 		out = append(out, checkSpringPartialInterceptorGap(g, maskedByIdx)...)
 		out = append(out, checkGoProxyWasmFailOpen(g, maskedByIdx)...)
 		out = append(out, checkGoWebAuthConsistency(g)...)
+		out = append(out, checkLoopbackSelfHopAndRPCAuthAsymmetry(g, maskedByIdx)...)
 	}
 	return out
 }

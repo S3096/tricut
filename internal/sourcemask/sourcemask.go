@@ -259,11 +259,172 @@ func MaskComments(s, ext string) string {
 		return maskCStyleComments(s, false)
 	case ".py":
 		return maskPyComments(s)
-	case ".yml", ".yaml", ".sh", ".bash", ".zsh":
+	case ".yml", ".yaml", ".toml", ".sh", ".bash", ".zsh":
 		return maskHashLineComments(s)
 	default:
 		return s
 	}
+}
+
+// MaskCommentsForPath masks language comments based on full file path, including extensionless
+// hash-comment files such as Dockerfile and Dockerfile.* while leaving Markdown/JSON/.env intact.
+func MaskCommentsForPath(s, path string) string {
+	base := strings.ToLower(filepath.Base(strings.ReplaceAll(path, `\`, "/")))
+	if base == "dockerfile" || strings.HasPrefix(base, "dockerfile.") {
+		return maskHashLineComments(s)
+	}
+	return MaskComments(s, filepath.Ext(base))
+}
+
+var (
+	reGHAUntrustedEvent = regexp.MustCompile(`(?i)\$\{\{\s*github\.event\.(?:issue|pull_request|comment|discussion|review)\.(?:title|body|head\.ref)\b[^}]*\}\}`)
+	reGHAEnvBlockStart  = regexp.MustCompile(`^([ \t]*(?:-[ \t]+)?)env\s*:\s*$`)
+	reGHAEnvKeyAssign   = regexp.MustCompile(`^[ \t]*[A-Za-z_][A-Za-z0-9_]*\s*:`)
+	reGHAConcBlockStart = regexp.MustCompile(`^([ \t]*(?:-[ \t]+)?)concurrency\s*:\s*$`)
+	reGHAConcInline     = regexp.MustCompile(`^[ \t]*concurrency\s*:\s*\S`)
+	reGHAGroupKeyAssign = regexp.MustCompile(`^[ \t]*group\s*:`)
+	reGHAJobKeyLine     = regexp.MustCompile(`^([ \t]+)(?:["'][^"'\n]+["']|[A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(?:&[A-Za-z0-9_-]+\s*)?$`)
+	reGHAJobIfFalse     = regexp.MustCompile(`(?i)^([ \t]+)if\s*:\s*["']?(?:\$\{\{\s*)?false(?:\s*\}\})?["']?\s*$`)
+	reGHANumericIDGate  = regexp.MustCompile(`(?i)(?:contains\s*\(\s*fromJSON\s*\(\s*["']\[\s*\d+(?:\s*,\s*\d+)*\s*\]["']\s*\)\s*,\s*github\.(?:event\.pull_request\.user\.id|actor_id)\s*\)|github\.(?:event\.pull_request\.user\.id|actor_id)\s*==\s*["']?\d+["']?)`)
+)
+
+// AllGHAJobsDisabled returns true when comment-masked GitHub Actions YAML defines one or more
+// jobs under top-level `jobs:` and every job explicitly carries a job-level `if: false` guard.
+func AllGHAJobsDisabled(maskedYAML string) bool {
+	lines := strings.Split(maskedYAML, "\n")
+	inJobs := false
+	jobIndent := -1
+	jobPropIndent := -1
+	inSteps := false
+	stepsIndent := -1
+	jobCount := 0
+	disabledCount := 0
+	curJobDisabled := false
+
+	for _, ln := range lines {
+		trimmed := strings.TrimSpace(ln)
+		if trimmed == "" {
+			continue
+		}
+		indent := len(ln) - len(strings.TrimLeft(ln, " \t"))
+		if !inJobs {
+			if indent == 0 && (trimmed == "jobs:" || strings.HasPrefix(trimmed, "jobs: ")) {
+				inJobs = true
+			}
+			continue
+		}
+		if indent == 0 {
+			// Left top-level jobs: block.
+			break
+		}
+		if jobIndent < 0 {
+			if reGHAJobKeyLine.MatchString(ln) {
+				jobIndent = indent
+				jobPropIndent = -1
+				jobCount = 1
+				curJobDisabled = false
+				inSteps = false
+				stepsIndent = -1
+			}
+			continue
+		}
+		if indent == jobIndent && reGHAJobKeyLine.MatchString(ln) {
+			if curJobDisabled {
+				disabledCount++
+			}
+			jobCount++
+			jobPropIndent = -1
+			curJobDisabled = false
+			inSteps = false
+			stepsIndent = -1
+			continue
+		}
+		if indent > jobIndent {
+			if jobPropIndent < 0 {
+				jobPropIndent = indent
+			}
+			if inSteps {
+				// Valid 0-offset YAML sequences (`steps:\n    - name: ...`) share `stepsIndent` on `-` items.
+				if indent < stepsIndent || (indent == stepsIndent && !strings.HasPrefix(trimmed, "-")) {
+					inSteps = false
+					stepsIndent = -1
+				}
+			}
+			if !inSteps && indent == jobPropIndent && (trimmed == "steps:" || strings.HasPrefix(trimmed, "steps: ")) {
+				inSteps = true
+				stepsIndent = indent
+				continue
+			}
+			// Only accept a direct job-level `if: false` property (never nested inside steps: or with:).
+			if !inSteps && indent == jobPropIndent && reGHAJobIfFalse.MatchString(ln) {
+				curJobDisabled = true
+			}
+		}
+	}
+	if jobCount > 0 && curJobDisabled {
+		disabledCount++
+	}
+	return jobCount > 0 && disabledCount == jobCount
+}
+
+// HasGHANumericAuthorIDAllowlist returns true when comment-masked workflow YAML restricts
+// execution to an explicit numeric GitHub user/actor ID allowlist.
+func HasGHANumericAuthorIDAllowlist(maskedYAML string) bool {
+	return reGHANumericIDGate.MatchString(maskedYAML)
+}
+
+// FindUnsafeGHAEventInterpolation inspects comment-masked GitHub Actions YAML and returns
+// the first 1-based line number and snippet where an untrusted github.event.* field is
+// interpolated outside safe `env:` key-value assignments and `concurrency:` / `group:` keys.
+func FindUnsafeGHAEventInterpolation(maskedYAML string) (line int, snippet string, ok bool) {
+	lines := strings.Split(maskedYAML, "\n")
+	inEnvBlock := false
+	envIndent := -1
+	inConcBlock := false
+	concIndent := -1
+
+	for i, ln := range lines {
+		trimmed := strings.TrimSpace(ln)
+		if trimmed == "" {
+			continue
+		}
+		indent := len(ln) - len(strings.TrimLeft(ln, " \t"))
+		if inEnvBlock && indent <= envIndent {
+			inEnvBlock = false
+			envIndent = -1
+		}
+		if inConcBlock && indent <= concIndent {
+			inConcBlock = false
+			concIndent = -1
+		}
+		if m := reGHAEnvBlockStart.FindStringSubmatch(ln); len(m) >= 2 {
+			inEnvBlock = true
+			envIndent = len(m[1])
+			continue
+		}
+		if m := reGHAConcBlockStart.FindStringSubmatch(ln); len(m) >= 2 {
+			inConcBlock = true
+			concIndent = len(m[1])
+			continue
+		}
+		if reGHAConcInline.MatchString(ln) {
+			continue
+		}
+		if reGHAUntrustedEvent.MatchString(ln) {
+			if inEnvBlock && reGHAEnvKeyAssign.MatchString(ln) {
+				continue
+			}
+			if inConcBlock && reGHAGroupKeyAssign.MatchString(ln) {
+				continue
+			}
+			snip := trimmed
+			if len(snip) > 120 {
+				snip = snip[:120] + "..."
+			}
+			return i + 1, snip, true
+		}
+	}
+	return 0, "", false
 }
 
 // MaskRustPath returns MaskRustTestBlocks(content) when path has a `.rs` extension.
