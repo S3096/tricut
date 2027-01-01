@@ -12,7 +12,7 @@
 
 **帮 Claude Code、Cursor 与 MCP 防住“跨工具泄密”与“运行时劫持”的开源安全工具。**
 
-<sub>零 CGO 纯 Go 单二进制（<code>v1.8.0</code>）· 仅 2 个直接依赖 · 0 遥测 · 0 外链 CDN</sub>
+<sub>零 CGO 纯 Go 单二进制（<code>v2.1.0</code>）· 仅 2 个直接依赖 · 0 遥测 · 0 外链 CDN</sub>
 
 <p>
   <a href="https://s3096.github.io/tricut/playground/"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF_WASM_%E9%9D%B6%E5%9C%BA-7C3AED?style=for-the-badge&logo=webassembly&logoColor=white" alt="浏览器 WASM 在线靶场" /></a>
@@ -22,7 +22,7 @@
 
 <p>
   <a href="https://github.com/S3096/tricut/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/S3096/tricut/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI 状态" /></a>
-  <a href="https://github.com/S3096/tricut/releases/tag/v1.8.0"><img src="https://img.shields.io/badge/release-v1.8.0-3B82F6?style=flat-square" alt="版本 v1.8.0" /></a>
+  <a href="https://github.com/S3096/tricut/releases/tag/v2.1.0"><img src="https://img.shields.io/badge/release-v2.1.0-3B82F6?style=flat-square" alt="版本 v2.1.0" /></a>
   <a href="https://www.npmjs.com/package/tricut"><img src="https://img.shields.io/npm/v/tricut?style=flat-square&color=CB3837&logo=npm&logoColor=white" alt="npm tricut" /></a>
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 协议" /></a>
@@ -103,7 +103,7 @@
 | **Homebrew** | `brew install S3096/tap/tricut` | macOS & Linux |
 | **一键安装脚本** | `curl -fsSL https://raw.githubusercontent.com/S3096/tricut/main/scripts/install.sh \| sh` | 单二进制 · SHA-256 校验 |
 | **Docker** | `docker run --rm -v "$PWD":/repo ghcr.io/s3096/tricut scan --repo /repo` | 多架构 `scratch` · 零系统 CVE |
-| **Go / CI / 预编译包** | `go install github.com/S3096/tricut/cmd/tricut@latest` | Go 1.24+ · `uses: S3096/tricut@v1` · [Releases 与 `.vsix`](https://github.com/S3096/tricut/releases/tag/v1.8.0) |
+| **Go / CI / 预编译包** | `go install github.com/S3096/tricut/cmd/tricut@latest` | Go 1.24+ · `uses: S3096/tricut@v1` · [Releases 与 `.vsix`](https://github.com/S3096/tricut/releases/tag/v2.1.0) |
 
 ### 10 秒上手
 
