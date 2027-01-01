@@ -27,7 +27,7 @@
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 协议" /></a>
   <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.S3096/tricut"><img src="https://img.shields.io/badge/Official%20MCP%20Registry-active-10B981?style=flat-square" alt="Official MCP Registry 官方收录" /></a>
-  <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama_TDQS-A_(4.6%2F5.0)-10B981?style=flat-square" alt="Glama TDQS A 级 (4.6/5.0)" /></a>
+  <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama_TDQS-Grade_A-10B981?style=flat-square" alt="Glama TDQS A 级" /></a>
   <a href="https://www.tensorblock.co/mcp/servers/github-s3096-tricut-c4615aed"><img src="https://img.shields.io/badge/TensorBlock-MCP%20Index-6366F1?style=flat-square" alt="Indexed on TensorBlock MCP Index" /></a>
 </p>
 
@@ -74,14 +74,15 @@
 > [!IMPORTANT]
 > 即便每个配置文件单扫都是 **0 漏洞**，一条藏在文档或 Issue 里的间接提示词注入，也能顺手把这些合法工具串起来静默偷走本机密钥。
 
-**Tricut** 是一个默认离线、零遥测的纯 Go 单文件安全工具，分五层守住你的 AI 智能体工作流：
+**Tricut** 是一个默认离线、零遥测的纯 Go 单文件安全工具，分六层守住你的 AI 智能体工作流：
 
 | 防线层级 | 核心命令 | 解决什么问题 |
 | :--- | :--- | :--- |
-| **静态体检** | `tricut scan` | 零执行扫描 **19+ 国内外 AI 生态**（166 项检测），`11.5 µs` 精确**最小割**直指 1–2 处最小改法。 |
-| **原生 Hooks** | `tricut hook` | 一行接管 **Claude Code & Cursor** 原生 Hook（`<5 ms`），零明文 SHA-256 跨轮次污点拦断（`7/7` 自测）。 |
+| **静态体检** | `tricut scan` | 零执行扫描 **19+ 国内外 AI 生态**（**166 项检测** + 纯语法去噪），`11.5 µs` 精确**最小割**直指 1–2 处最小改法。 |
+| **权限策略编译** | `tricut policy` | Progent 风格确定性**参数级权限策略编译器**（`tricut.privilege/v2`），形式化校验单调收缩（`candidate ⊑ base`）与攻防模拟。 |
+| **原生 Hooks** | `tricut hook` | 一行接管 **Claude Code & Cursor** 原生 Hook（`<5 ms`），零明文 SHA-256 跨轮次污点与策略拦截（`7/7` 自测）。 |
 | **准入修复** | `tricut vet` · `fix` | 安装前 `SAFE / REVIEW / BLOCK` 裁决、**22 项快照可回滚修复**与 Ed25519 签名锁。 |
-| **实时护盾** | `tricut proxy` · `run` | 七层 MCP/LLM 防火墙（IFC 编码走私、慢速滴漏、蜜罐、HITL 审批）+ OS 内核沙箱（**80/80** 红队）。 |
+| **实时护盾** | `tricut proxy` · `run` | 七层 MCP/LLM 防火墙（IFC 编码走私、慢速滴漏、蜜罐、HITL、`RT-025`）+ OS 内核沙箱（**80/80** 红队）。 |
 | **舰队控制面** | `tricut up` · `hub` | 零 CGO 控制面（纯 Go **ACID WAL**、RBAC、影子 MCP 盘点、签名策略），内置 `/#hub` 或独立部署。 |
 
 <p align="center">
@@ -108,11 +109,12 @@
 ### 10 秒上手
 
 ```bash
-tricut scan --host                    # 只读体检本机所有 AI 助手与 MCP 配置
-tricut hook install --all --apply     # 一行接管 Claude Code & Cursor 原生 Hooks（零代理包装实时拦截）
-tricut hook test                      # 演练 7 组原生 Hook 攻防（含跨轮次致命三角与 Base64 走私）
-tricut up --demo --lang zh            # 打开本地控制台（按 F 全屏攻击图，按 T 切主题）
-tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试（<20 ms）
+tricut scan --host                                        # 只读体检本机所有 AI 助手与 MCP 配置
+tricut policy compile --repo . --emit-dir .tricut/policy  # 确定性编译参数级最小权限策略包（tricut.privilege/v2）
+tricut hook install --all --apply                         # 一行接管 Claude Code & Cursor 原生 Hooks（零代理包装实时拦截）
+tricut hook test                                          # 演练 7 组原生 Hook 攻防（含跨轮次致命三角与 Base64 走私）
+tricut up --demo --lang zh                                # 打开本地控制台（按 F 全屏攻击图，按 T 切主题）
+tricut redteam --lang zh                                  # 内存演练 80 组零风险攻防测试（<20 ms）
 ```
 
 > [!NOTE]
@@ -218,9 +220,9 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
       <sub><code>tricut scan</code> · 信任任何仓库或本机配置前的零执行全景体检。</sub>
       <ul>
         <li>覆盖 <strong>19+ 国内外 AI 生态</strong>，支持整仓、本机与 PR 增量扫描，绝不执行不可信代码。</li>
-        <li><strong>166 项检测能力</strong>（75 条双语 YAML 规则 + 91 项深度引擎），直击 2025–2026 CVE、同仓防线旁路、环回自跳与 RPC 可选字段授权短路、Go OAuth2 <code>token_uri</code> SSRF 与 <code>RoundTripper</code> 凭据泄露、破损 SSRF/IMDS 防护、FastAPI 跨路由直接调用绕过 <code>Depends()</code>、HTTP 代理双次 <code>unquote()</code> 路径穿越、非管理员 <code>stdio</code> 与确认前 MCP RCE、正则假只读 SQL 绕过、Electron Preload/<code>ipcMain</code>/CORS 隔离、图表/Webview/活跃 DOM XSS、Go AST 跨路由鉴权/出站 SSRF/CORS/WS/<code>os.OpenRoot</code> 不对称、Rust/Node/Go 本地桥接与鉴权注入代理 / PowerShell <code>QuoteState</code> / Windows <code>cmd /c start</code> / <code>tmux</code> PTY 与浏览器子帧/DNR/<code>file://</code> 缺口、容器特权注入与 <code>trust_remote_code</code>、JVM/Deno/Python AST 沙箱逃逸、OAuth 2.1 DCR XSS、HITL Shadow DOM 劫持、CI-Agent 污点链、RAG 与可编程 <code>tricut policy</code> 权限策略编译。</li>
+        <li><strong>166 项检测能力</strong>（75 条双语 YAML 规则 + 91 项深度源码分析器），全面覆盖 2025–2026 CVE、<strong>同仓防线不对称</strong>、跨语言 AST 鉴权/SSRF/SQL/FS/MCP 审计、容器/JVM/Deno/Python 沙箱逃逸、本地桥接/Electron/浏览器/XSS 隔离，并内置<strong>纯语法注释去噪器</strong>。</li>
         <li><strong>4 跳静态反混淆与反射还原</strong>，跨五语言把隐蔽 Sink 直接反哺回攻击图。</li>
-        <li>高容错解析：兼容 BOM / CRLF / JSONC，显式告警防静默漏检，原生支持企业私有 CA。</li>
+        <li>高容错解析：兼容 BOM / CRLF / JSONC，自动跳过超大静态数据与压缩包，显式告警防静默漏检，原生支持企业私有 CA。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -258,9 +260,9 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
   </tr>
 </table>
 
-### 原生 IDE Hooks 与运行时护盾（`hook` · `proxy` · `run` · `redteam`）
+### 原生 IDE Hooks、权限策略与运行时护盾（`hook` · `policy` · `proxy` · `run` · `redteam`）
 
-静态扫描负责开工前体检；**原生 Hooks 与运行时护盾**直接驻守编辑器生命周期与 MCP/大模型协议边界，毫秒级拦截越权与泄密。
+静态扫描负责开工前体检；**权限策略编译器、原生 Hooks 与运行时护盾**直接驻守编辑器生命周期与 MCP/大模型协议边界，毫秒级拦截越权与泄密。
 
 <p align="center">
   <img src="docs/runtime-shield-zh.svg" alt="Tricut 零信任运行时护盾架构" width="100%" />
@@ -268,7 +270,8 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
 
 | 防护层 | 核心机制 | 拦截目标 |
 | :--- | :--- | :--- |
-| **原生 IDE Hooks** | `tricut hook`（`<5 ms`）· `.tricut.bak` 原子安装 | 接管 Claude Code & Cursor 生命周期，**零明文 SHA-256 跨轮次污点**拦截（`7/7` 自测）。 |
+| **参数级权限策略** | `tricut policy`（`tricut.privilege/v2`）· `candidate ⊑ base` | 确定性编译参数级放行/拒绝/审批策略（`TRICUT-RT-025`），单调收缩校验杜绝提示注入提权，支持多目标下发。 |
+| **原生 IDE Hooks** | `tricut hook`（`<5 ms`）· `.tricut.bak` 原子安装 | 接管 Claude Code & Cursor 生命周期，**零明文 SHA-256 跨轮次污点**与 `--policy-file` 拦截（`7/7` 自测）。 |
 | **双标签 IFC** | 原文、Base64、Hex、URL、反转与 6-Word 切片 | 即使走**已放行工具**（发邮件/HTTP）偷运密钥也能当场拦截，并锁死域名/收件人。 |
 | **慢速滴漏 & DNS** | 分通道滑动窗口重组 | 拦断跨 4–8 次调用的碎片化窃密与高熵子域名隐写隧道。 |
 | **主动欺骗防御** | 蜜罐诱饵 · 零密钥凭证代理 · 意图对齐 | `0600` 诱饵文件（0% 误报熔断）、`tricut://secret/*` 出站注入句柄与任务意图劫持。 |
@@ -276,13 +279,14 @@ tricut redteam --lang zh              # 内存演练 80 组零风险攻防测试
 | **隔离与存证** | OS 沙箱 · HITL 审批 · 策略学习 · 红队靶场 | Seatbelt / `bwrap` / `winjob` / Docker、网页审批、LLM SSE 脱敏、Ed25519 回执与 **80/80** 自测。 |
 
 <details>
-<summary><strong>展开技术细节索引</strong>（2025–2026 CVE、规则编号、Hook 事件与运维诊断命令）</summary>
+<summary><strong>展开技术细节索引</strong>（166 项检测家族、2025–2026 CVE、Hook 事件与运行时规则编号）</summary>
 
 | 维度 | 详细覆盖 |
 | :--- | :--- |
-| **2025–2026 CVE 与检测** | `CVE-2025-54135`、`CVE-2025-59536`、`CVE-2026-25130`、`CVE-2026-25253`、`CVE-2026-35603`、`CVE-2026-41948`；`TRICUT-AGENT-018/019`（Zed、Continue.dev、Codex CLI & Gemini CLI）；`TRICUT-MCP-012`（TLS 校验绕过）；`TRICUT-DEOBF-001/002`（五语言反射）；不可见 Unicode、Browser Cookie 窃取、工具仿冒与记忆投毒。 |
+| **2025–2026 CVE 与基础规则** | `CVE-2025-54135`、`CVE-2025-59536`、`CVE-2026-25130`、`CVE-2026-25253`、`CVE-2026-35603`、`CVE-2026-41948`；`TRICUT-AGENT-018/019`（Zed、Continue.dev、Codex CLI & Gemini CLI）；`TRICUT-MCP-012/014`（TLS 绕过、非管理员 `stdio` 与确认前 RCE）；`TRICUT-DEOBF-001/002`（五语言反射）；`TRICUT-CICD-001–003` 与 `CIAGENT-*`；不可见 Unicode、工具仿冒与记忆投毒。 |
+| **深度源码分析器家族** | `TRICUT-AUTH-001–004`（FastAPI `Depends()` 绕过、Spring/Go AST 跨路由鉴权、环回自跳与 RPC 可选字段授权）；`TRICUT-ASYM-001–014`（同仓 SSRF/出站/OAuth2 `token_uri`/`RoundTripper`/Git/CLI/加解密/浏览器守卫旁路）；`TRICUT-SSRF-004` · `PROXY-001` · `FS-005`（`os.OpenRoot`/符号链接）· `SQL-001`；`TRICUT-BRIDGE-001–006`（Rust/Node/Go 本地桥接与鉴权注入代理、PowerShell `QuoteState`、`cmd /c start`、`tmux` PTY、DNR/子帧/`file://`）；`TRICUT-SANDBOX-001–005`（Python AST/JVM/Deno、容器提权、`trust_remote_code`）；`TRICUT-ELECTRON-004` · `XSS-001–004` · `TRANS-005/006`。 |
 | **原生 Hook 事件** | Claude Code（`PreToolUse`、`PostToolUse`、`UserPromptSubmit`；放行返回 `{}` 绝不打断原生弹窗）· Cursor（`hooks.json v1`：`beforeShellExecution`、`beforeMCPExecution`、`beforeReadFile`、`afterMCPExecution`、`failClosed: true`）· 完整保留用户原有 Hook。 |
-| **运行时规则编号** | `TRICUT-RT-009/015–018`（TOFU、ANSI、参数注入、跨调用污点）、`RT-019`（蜜罐）、`RT-020`（零密钥代理）、`RT-021`（意图对齐）、`RT-022`（双标签 IFC）、`RT-023`（慢速滴漏 & DNS）、`RT-024`（防投毒学习 `--policy-file`）。 |
+| **运行时规则编号** | `TRICUT-RT-009/015–018`（TOFU、ANSI、参数注入、跨调用污点）、`RT-019`（蜜罐）、`RT-020`（零密钥代理）、`RT-021`（意图对齐）、`RT-022`（双标签 IFC）、`RT-023`（慢速滴漏 & DNS）、`RT-024`（防投毒学习白名单）、`RT-025`（Progent 参数级权限策略编译与单调收缩执行）。 |
 | **持续监控与诊断** | `tricut redteam`（80 组纯内存自测 + 网页实时改包沙箱）、`tricut watch` / `probe` / `top`（漂移守望 + 飞书/钉钉/企微/Slack 告警 + ANSI 大屏）、`tricut doctor`（`TRICUT_CA_BUNDLE`）、`tricut explain` 与只读 `tricut mcp-server`。 |
 
 </details>
@@ -345,7 +349,21 @@ tricut scan --repo . --staged --fail-on high --lang zh
 tricut scan --repo . --since origin/main --sarif pr.sarif --fail-on high
 ```
 
-### 3. 运行时防火墙、内核沙箱与 HITL 审批台（`wrap` · `run` · `up`）
+### 3. 编译并执行参数级最小权限策略（`tricut policy`）
+
+```bash
+# 将仓库扫描结果与最小割方案确定性编译为 tricut.privilege/v2 策略包
+tricut policy compile --repo . --emit-dir .tricut/policy
+
+# 形式化校验单调收缩（candidate ⊑ base），并离线回放对抗攻击套件
+tricut policy check --base .tricut/policy/privilege-policy.yaml --candidate .tricut/policy/candidate.yaml
+tricut policy sim --policy-file .tricut/policy/privilege-policy.yaml
+
+# 挂载到 MCP 代理或原生 IDE Hooks 实时拦截（TRICUT-RT-025）
+tricut proxy --policy-file .tricut/policy/privilege-policy.yaml -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
+```
+
+### 4. 运行时防火墙、内核沙箱与 HITL 审批台（`wrap` · `run` · `up`）
 
 ```bash
 # 一键托管 stdio MCP 并启动实时审批控制台（随时可 `tricut unwrap --apply` 还原）
@@ -418,37 +436,37 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 
 ## 真实世界实测与基准
 
-严格零执行实扫 **50 个 GitHub 高星 AI Agent / MCP 开源仓库**（**360 万+ Stars · 10,690 项生产资产**），本地运行 `make all && make bench` 即可复现：
+严格零执行实扫 **50 个 GitHub 高星 AI Agent / MCP 开源仓库**（**361 万+ Stars · 15,486 项生产资产 · `tricut v2.1.0`**），每周自动刷新，本地运行 `make all && make bench` 即可复现：
 
 <table>
   <tr>
     <td width="25%" align="center" valign="top">
       <h3>0 崩溃</h3>
-      <sub>10,690 项资产中位 <code>1,497 ms</code>（4 万文件 <code>n8n</code> 仅 8.6 s）</sub>
+      <sub>50 仓 <code>15,486</code> 资产（<code>361 万+ ★</code>）稳定通扫，内置纯语法去噪</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <h3>0.0% 误报</h3>
-      <sub>47 项良性基线 · 自扫 <code>100/100 A</code> · 6 个干净旗舰仓</sub>
+      <h3>0.0% 基线误报</h3>
+      <sub>31 项良性基线 · 自扫 <code>100/100 A</code> · <strong>5 个 <code>100/100 A</code></strong> 旗舰仓</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <h3>5 / 50 (10%)</h3>
-      <sub>单文件 0 漏洞却存在跨工具致命链（<code>cc-switch</code>、<code>goose</code>…）</sub>
+      <h3>43 / 50 (86%)</h3>
+      <sub>1,429 条致命链 → 收敛至 <strong>49 处最小割</strong>（2 仓 0 单点漏洞却含 40 条链）</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <h3>81.5% 覆盖率</h3>
-      <sub>53 个 Go 包 · 33 Fuzzer（0 崩溃）· 80/80 红队 · 7/7 Hooks</sub>
+      <h3>60 包 · 40 Fuzzer</h3>
+      <sub>全量 <code>-race</code> 通过（0 崩溃）· 80/80 红队 · 7/7 原生 Hooks</sub>
     </td>
   </tr>
 </table>
 
-| 典型仓库（50 仓节选） | Stars | 耗时 | 资产 | 漏洞 | 致命链 | 最小割 | 评分 | 关键洞察 |
-| :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :--- |
-| `NousResearch/hermes-agent` | 276k | 6.7 s | 280 | 25 | 40 | 1 | 9 (F) | Skill `curl \| bash`、skip-perms、宿主机网络 |
-| `n8n-io/n8n` *（40,330 文件）* | 215k | 8.6 s | 1,025 | 80 | 40 | 1 | 1 (F) | Webhook RCE、`privileged: true`、GHA 注入 |
-| `anthropics/skills` | 212k | 482 ms | 22 | **0** | 0 | 0 | **100 (A)** | 零误报通过（`0.0% FPR`） |
-| `farion1231/cc-switch` | 164k | 2.4 s | 60 | **0** | 5 | 1 | 70 (C) | **单文件 0 漏洞**，架构级跨工具致命链 |
-| `langgenius/dify` | 164k | 4.4 s | 157 | 11 | 40 | 1 | 29 (F) | `CVE-2026-41948`、未鉴权 Milvus、`DOCKER-001` |
-| `langchain-ai/langchain` | 151k | 5.0 s | 1,642 | 1 | 20 | 1 | 51 (D) | 1,642 项资产中精准定位 1 处 GHA PR 注入 |
+| 典型仓库（50 仓节选 · 实时 `v2.1.0`） | Stars | 资产 | 漏洞 | 致命链 | 最小割 | 评分 | 关键洞察 |
+| :--- | ---: | ---: | ---: | ---: | :---: | :---: | :--- |
+| `NousResearch/hermes-agent` | 276k | 280 | 25 | 40 | 1 | 9 (F) | Skill `curl \| bash`（`SKILL-002`）、skip-perms、宿主机网络 |
+| `n8n-io/n8n` | 215k | 1,651 | 102 | 40 | 1 | 1 (F) | `CVE-2025-59536`、`BROWSER-002`、`CICD-001`、`DOCKER-001` |
+| `langgenius/dify` | 164k | 196 | 10 | 40 | 1 | 31 (F) | `CVE-2026-41948`、`DOCKER-001`、`RAG-001`、`CICD-002` |
+| `langchain-ai/langchain` | 151k | 1,629 | 4 | 35 | 1 | 45 (D) | 1,629 项资产中精准定位 4 处 `CICD-001/002` 风险 |
+| `upstash/context7` | 67k | 77 | **0** | 40 | 1 | 55 (D) | **单文件 0 漏洞**，架构级跨工具致命三角暴露 |
+| `Aider-AI/aider` | 51k | 17 | **0** | 0 | 0 | **100 (A)** | 零误报通过（`0.0% FPR` · 同级还有 `Qwen-Agent`、`fastmcp`…） |
 
 > 在线交互榜单：**[50 仓实时 MCP 安全雷达榜](https://s3096.github.io/tricut/radar/)** · 完整 50 仓库榜单（含 Commit SHA）：**[docs/STATE_OF_MCP_SECURITY_CN.md](docs/STATE_OF_MCP_SECURITY_CN.md)** · 详细基准报告：**[docs/BENCHMARK_REPORT_CN.md](docs/BENCHMARK_REPORT_CN.md)**。
 
@@ -474,6 +492,7 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 | :--- | :---: | :---: | :---: |
 | 19+ 全球、2026 CLI 与国产 AI 生态 | 部分 | 仅 MCP | **原生全覆盖** |
 | 五层能力攻击图与精确最小割（`11.5 µs`） | ❌ | ❌ | **✅（20:1 降噪）** |
+| 确定性参数级权限策略编译与单调收缩验证 | ❌ | ❌ | **✅（`tricut policy` · `candidate ⊑ base` · `RT-025`）** |
 | 一行接管 Claude Code / Cursor 原生 Hooks（跨轮次污点） | ❌ | 需手动套代理 | **✅（`<5 ms` · 零明文 SHA-256）** |
 | 4 跳静态反混淆与动态反射反哺攻击图 | 部分 | ❌ | **✅（五语言）** |
 | 运行时双标签 IFC 编码走私与慢速滴漏重组 | ❌ | ❌ | **✅（`RT-022/023`）** |
@@ -485,18 +504,19 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 
 ## 命令速查
 
-日常只需掌握这 **10 个核心命令**：
+日常只需掌握这 **11 个核心命令**：
 
 | 抓手 | 命令 | 用途 |
 | :--- | :--- | :--- |
 | **扫描与图** | `tricut scan` | 零执行审计（`--repo` / `--host` / `--staged` / `--since`），输出 JSON / SARIF / HTML / Mermaid / AI-BOM |
 | **扫描与图** | `tricut up` | 单端口 6 主题控制台（`--demo`）：全屏攻击图、热力矩阵、合规、实时防线与舰队大屏 |
 | **扫描与图** | `tricut explain` | 离线双语速查任意规则的 CVE、OWASP ASI、MITRE ATLAS™ 与修复指引 |
-| **准入加固** | `tricut vet` | 安装前准入检查（`SAFE / REVIEW / BLOCK`），支持本地 Skill 与远程 HTTP MCP |
-| **准入加固** | `tricut fix` / `restore` | 22 项自动修复（含 `--min-cut`），Diff 预览并支持字节级快照回滚 |
-| **准入加固** | `tricut lock` / `verify` | Ed25519 签名 SHA-256 + 能力锁文件，拦截 MCP 静默 Rug-Pull |
+| **策略与准入** | `tricut policy` | 编译（`compile`）、单调收缩校验（`check`）、对抗模拟（`sim`）与单次判定（`eval`）`tricut.privilege/v2` 策略 |
+| **策略与准入** | `tricut vet` | 安装前准入检查（`SAFE / REVIEW / BLOCK`），支持本地 Skill 与远程 HTTP MCP |
+| **策略与准入** | `tricut fix` / `restore` | 22 项自动修复（含 `--min-cut`），Diff 预览并支持字节级快照回滚 |
+| **策略与准入** | `tricut lock` / `verify` | Ed25519 签名 SHA-256 + 能力锁文件，拦截 MCP 静默 Rug-Pull |
 | **实时防线** | `tricut hook` | 一行接管 Claude Code & Cursor 原生 Hooks（`install`/`uninstall`/`status`/`eval`/`test`），跨轮次零明文污点拦截（`<5 ms`） |
-| **实时防线** | `tricut proxy` / `wrap` | `stdio` / HTTP 零信任防火墙（IFC、慢速滴漏、蜜罐、零密钥、意图对齐、HITL、回执） |
+| **实时防线** | `tricut proxy` / `wrap` | `stdio` / HTTP 零信任防火墙（IFC、慢速滴漏、蜜罐、零密钥、意图对齐、HITL、`RT-025`、回执） |
 | **实时防线** | `tricut run` | 一条命令同时套上 Seatbelt / `bwrap` / Windows `winjob` / Docker 沙箱与七层 `tricut proxy` |
 | **实时防线** | `tricut redteam` | 内存演练 80 组全栈攻防载荷，自证静态、运行时与 Hub 防线（`80/80`） |
 
@@ -579,6 +599,9 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
     </td>
     <td align="center" width="115">
       <a href="https://github.com/AuArNo"><img src="https://avatars.githubusercontent.com/u/179805206?v=4&amp;s=112" width="56" height="56" alt="AuArNo" /><br /><sub><b>AuArNo</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/XuanShangZZZ"><img src="https://avatars.githubusercontent.com/u/167295701?v=4&amp;s=112" width="56" height="56" alt="XuanShangZZZ" /><br /><sub><b>XuanShangZZZ</b></sub></a>
     </td>
     <td align="center" width="115">
       <a href="https://github.com/Byforacle"><img src="https://avatars.githubusercontent.com/u/132767562?v=4&amp;s=112" width="56" height="56" alt="Byforacle" /><br /><sub><b>Byforacle</b></sub></a>

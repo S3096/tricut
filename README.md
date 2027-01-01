@@ -27,7 +27,7 @@
   <img src="https://img.shields.io/badge/Go-1.24%2B-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24+" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-10B981?style=flat-square" alt="Apache-2.0 License" /></a>
   <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.S3096/tricut"><img src="https://img.shields.io/badge/Official%20MCP%20Registry-active-10B981?style=flat-square" alt="Official MCP Registry" /></a>
-  <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama_TDQS-A_(4.6%2F5.0)-10B981?style=flat-square" alt="Glama TDQS Grade A (4.6/5.0)" /></a>
+  <a href="https://glama.ai/mcp/servers/S3096/tricut"><img src="https://img.shields.io/badge/Glama_TDQS-Grade_A-10B981?style=flat-square" alt="Glama TDQS Grade A" /></a>
   <a href="https://www.tensorblock.co/mcp/servers/github-s3096-tricut-c4615aed"><img src="https://img.shields.io/badge/TensorBlock-MCP%20Index-6366F1?style=flat-square" alt="Indexed on TensorBlock MCP Index" /></a>
 </p>
 
@@ -74,14 +74,15 @@ AI coding assistants (**Claude Code, Cursor, Windsurf, OpenCode, DeepSeek, WorkB
 > [!IMPORTANT]
 > Even when every file passes traditional scanning with **0 CVEs**, a single indirect prompt injection can chain these tools together to quietly steal your credentials.
 
-**Tricut** is an offline-first, zero-telemetry Go binary that secures your AI agent stack across five layers:
+**Tricut** is an offline-first, zero-telemetry Go binary that secures your AI agent stack across six layers:
 
 | Layer | Command | What It Does |
 | :--- | :--- | :--- |
-| **Static Audit** | `tricut scan` | Zero-execution scan across **19+ AI ecosystems** (166 detectors) with exact `11.5 µs` **Min-Cut** hardening. |
-| **Native Hooks** | `tricut hook` | One-line **Claude Code & Cursor** hooks (`<5 ms`) with zero-plaintext SHA-256 cross-turn taint (`7/7` tests). |
+| **Static Audit** | `tricut scan` | Zero-execution scan across **19+ AI ecosystems** (**166 detectors** + pure-syntax denoiser) with exact `11.5 µs` **Min-Cut** hardening. |
+| **Privilege Policy** | `tricut policy` | Progent-style deterministic **argument-level policy compiler** (`tricut.privilege/v2`), monotonic confinement checker (`candidate ⊑ base`), and simulator. |
+| **Native Hooks** | `tricut hook` | One-line **Claude Code & Cursor** hooks (`<5 ms`) with zero-plaintext SHA-256 cross-turn taint & live policy enforcement (`7/7` tests). |
 | **Vet & Fix** | `tricut vet` · `fix` | `SAFE / REVIEW / BLOCK` pre-install gate, **22 rollback-safe patches**, and Ed25519 lockfiles. |
-| **Runtime Shield** | `tricut proxy` · `run` | Layer-7 MCP/LLM firewall (IFC, slow-drip, canaries, HITL approvals) + OS sandboxes (**80/80** red-team). |
+| **Runtime Shield** | `tricut proxy` · `run` | Layer-7 MCP/LLM firewall (IFC, slow-drip, canaries, HITL, `RT-025`) + OS sandboxes (**80/80** red-team). |
 | **Fleet Hub** | `tricut up` · `hub` | Zero-CGO control plane (**ACID WAL**, RBAC, Shadow MCP inventory, signed policies) in `/#hub` or standalone. |
 
 <p align="center">
@@ -108,11 +109,12 @@ AI coding assistants (**Claude Code, Cursor, Windsurf, OpenCode, DeepSeek, WorkB
 ### Run in 10 Seconds
 
 ```bash
-tricut scan --host                    # Read-only audit of your local AI agents & MCP configs
-tricut hook install --all --apply     # One-line native hooks for Claude Code & Cursor (zero proxy wrapping)
-tricut hook test                      # Verify 7 live hook defenses incl. cross-turn Lethal Trifecta (<20 ms)
-tricut up --demo                      # Launch local web console (press F for fullscreen graph, T for themes)
-tricut redteam                        # Run 80 zero-risk in-memory attacks (<20 ms)
+tricut scan --host                              # Read-only audit of your local AI agents & MCP configs
+tricut policy compile --repo . --emit-dir .tricut/policy  # Compile deterministic argument-level privilege policy (v2)
+tricut hook install --all --apply               # One-line native hooks for Claude Code & Cursor (zero proxy wrapping)
+tricut hook test                                # Verify 7 live hook defenses incl. cross-turn Lethal Trifecta (<20 ms)
+tricut up --demo                                # Launch local web console (press F for fullscreen graph, T for themes)
+tricut redteam                                  # Run 80 zero-risk in-memory attacks (<20 ms)
 ```
 
 > [!NOTE]
@@ -218,9 +220,9 @@ One zero-CGO binary closes the full **Discover → Detect → Graph & Min-Cut �
       <sub><code>tricut scan</code> · Zero-execution discovery before you trust a repo or host.</sub>
       <ul>
         <li>Scans <strong>19+ AI ecosystems</strong> across repos, hosts, or PR diffs without executing code.</li>
-        <li><strong>166 detectors</strong> (75 bilingual YAML rules + 91 deep analyzers) covering 2025–2026 CVEs, self-derived Guard Consistency, loopback self-hop &amp; scoped-role RPC auth bypass, Go OAuth2 <code>token_uri</code> SSRF &amp; <code>RoundTripper</code> credential leaks, broken SSRF/IMDS guards &amp; Go AST route-auth/egress/CORS/WS/<code>os.OpenRoot</code> asymmetries, FastAPI direct-call dependency bypass, HTTP tunnel double-<code>unquote</code> traversal, non-admin <code>stdio</code> &amp; pre-confirm MCP RCE, regex-only SQL read-only bypass, Electron preload/<code>ipcMain</code>/CORS isolation, Mermaid/Webview/live-DOM XSS, Rust/Node/Go local bridge &amp; auth-injecting proxy guards, PowerShell <code>QuoteState</code> / Windows <code>cmd /c start</code>, <code>tmux</code> PTY &amp; browser subframe/DNR/<code>file://</code> guards, container privesc &amp; <code>trust_remote_code</code>, JVM/Deno/Python AST sandbox escapes, OAuth 2.1 DCR XSS, HITL Shadow DOM breakouts, CI-Agent taint chains, RAG, and programmable <code>tricut policy</code> privilege compilation.</li>
+        <li><strong>166 detectors</strong> (75 bilingual YAML rules + 91 deep analyzers) covering 2025–2026 CVEs, <strong>Self-Derived Guard Consistency</strong>, cross-language AST auth/SSRF/SQL/FS/MCP audits, container/JVM/Deno/Python sandbox escapes, local bridge/Electron/browser/XSS isolation, and a <strong>pure-syntax comment denoiser</strong>.</li>
         <li><strong>4-hop static de-obfuscation</strong> &amp; reflection across 5 languages, elevating hidden sinks straight into the attack graph.</li>
-        <li>Wild-repo resilient: UTF-8 BOM, CRLF, JSONC, explicit parse warnings, and custom corporate CAs.</li>
+        <li>Wild-repo resilient: UTF-8 BOM, CRLF, JSONC, fast-path skips for huge data/minified blobs, explicit parse warnings, and custom corporate CAs.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -258,9 +260,9 @@ One zero-CGO binary closes the full **Discover → Detect → Graph & Min-Cut �
   </tr>
 </table>
 
-### Native IDE Hooks & Runtime Shield (`hook` · `proxy` · `run` · `redteam`)
+### Native IDE Hooks, Privilege Policies & Runtime Shield (`hook` · `policy` · `proxy` · `run` · `redteam`)
 
-Static audits secure your setup before you start; **Native Hooks & Runtime Shield** enforce zero-trust guardrails live inside your IDE lifecycle and MCP/LLM protocol boundary.
+Static audits secure your setup before you start; **Privilege Policies, Native Hooks & Runtime Shield** enforce deterministic zero-trust guardrails live inside your IDE lifecycle and MCP/LLM protocol boundary.
 
 <p align="center">
   <img src="docs/runtime-shield-en.svg" alt="Tricut Zero-Trust Runtime Shield" width="100%" />
@@ -268,7 +270,8 @@ Static audits secure your setup before you start; **Native Hooks & Runtime Shiel
 
 | Defense Layer | Mechanism | What It Stops |
 | :--- | :--- | :--- |
-| **Native IDE Hooks** | `tricut hook` (`<5 ms`) · atomic `.tricut.bak` installer | Claude Code & Cursor lifecycle guardrails with **zero-plaintext SHA-256 cross-turn taint** (`7/7` self-tests). |
+| **Privilege Policy** | `tricut policy` (`tricut.privilege/v2`) · `candidate ⊑ base` | Deterministic argument-level allow/deny/ask rules (`TRICUT-RT-025`), monotonic confinement preventing prompt-injected privilege widening, and multi-target emission. |
+| **Native IDE Hooks** | `tricut hook` (`<5 ms`) · atomic `.tricut.bak` installer | Claude Code & Cursor lifecycle guardrails with **zero-plaintext SHA-256 cross-turn taint** & `--policy-file` enforcement (`7/7` self-tests). |
 | **Dual-Label IFC** | Raw, Base64, Hex, URL, reversed & 6-word shingles | Secret smuggling even through *allowed* tools (`send_email`, `http_post`) + domain/recipient pinning. |
 | **Slow-Drip & DNS** | Per-channel sliding-window reassembly | Multi-call chunked exfiltration and high-entropy DNS subdomain tunneling bursts. |
 | **Active Deception** | Canary traps · Zero-secret broker · Intent guard | `0600` honey-tokens (0% FPR), `tricut://secret/*` outbound-only handles, and task-intent hijacks. |
@@ -276,13 +279,14 @@ Static audits secure your setup before you start; **Native Hooks & Runtime Shiel
 | **Isolation & Proof** | OS sandbox · HITL · Policy learning · Red-Team | Seatbelt / `bwrap` / `winjob` / Docker, 1-click web approvals, LLM SSE DLP, Ed25519 receipts & **80/80** Arena. |
 
 <details>
-<summary><strong>Deep technical reference</strong> (2025–2026 CVEs, rule IDs, hook events &amp; ops commands)</summary>
+<summary><strong>Deep technical reference</strong> (166-detector families, 2025–2026 CVEs, hook events &amp; runtime rule IDs)</summary>
 
 | Area | Exact Coverage |
 | :--- | :--- |
-| **2025–2026 CVEs & Detectors** | `CVE-2025-54135`, `CVE-2025-59536`, `CVE-2026-25130`, `CVE-2026-25253`, `CVE-2026-35603`, `CVE-2026-41948`; `TRICUT-AGENT-018/019` (Zed, Continue.dev, Codex CLI & Gemini CLI); `TRICUT-MCP-012` (TLS bypass); `TRICUT-DEOBF-001/002` (5-lang reflection); invisible Unicode, browser cookie theft, tool squatting & memory poisoning. |
+| **2025–2026 CVEs & Core Rules** | `CVE-2025-54135`, `CVE-2025-59536`, `CVE-2026-25130`, `CVE-2026-25253`, `CVE-2026-35603`, `CVE-2026-41948`; `TRICUT-AGENT-018/019` (Zed, Continue.dev, Codex CLI & Gemini CLI); `TRICUT-MCP-012/014` (TLS bypass, non-admin `stdio` & pre-confirm RCE); `TRICUT-DEOBF-001/002` (5-lang reflection); `TRICUT-CICD-001–003` & `CIAGENT-*`; invisible Unicode, tool squatting & memory poisoning. |
+| **Deep Source Analyzers** | `TRICUT-AUTH-001–004` (FastAPI `Depends()` bypass, Spring/Go AST route-auth, loopback self-hop & RPC optional-field auth); `TRICUT-ASYM-001–014` (self-derived SSRF/egress/OAuth2 `token_uri`/`RoundTripper`/Git/CLI/crypto/browser guards); `TRICUT-SSRF-004` · `PROXY-001` · `FS-005` (`os.OpenRoot`/symlink) · `SQL-001`; `TRICUT-BRIDGE-001–006` (Rust/Node/Go local bridge & auth-injecting proxy, PowerShell `QuoteState`, `cmd /c start`, `tmux` PTY, DNR/subframe/`file://`); `TRICUT-SANDBOX-001–005` (Python AST/JVM/Deno, container privesc, `trust_remote_code`); `TRICUT-ELECTRON-004` · `XSS-001–004` · `TRANS-005/006`. |
 | **Native Hook Events** | Claude Code (`PreToolUse`, `PostToolUse`, `UserPromptSubmit`; emits `{}` on allow so native prompts never break) · Cursor (`hooks.json v1`: `beforeShellExecution`, `beforeMCPExecution`, `beforeReadFile`, `afterMCPExecution`, `failClosed: true`) · preserves all user-authored hooks. |
-| **Runtime Rule IDs** | `TRICUT-RT-009/015–018` (TOFU, ANSI, arg-injection, cross-call taint), `RT-019` (Canary), `RT-020` (Zero-Secret Broker), `RT-021` (Intent Guard), `RT-022` (Dual-Label IFC), `RT-023` (Slow-Drip & DNS), `RT-024` (poison-resistant learned `--policy-file`). |
+| **Runtime Rule IDs** | `TRICUT-RT-009/015–018` (TOFU, ANSI, arg-injection, cross-call taint), `RT-019` (Canary), `RT-020` (Zero-Secret Broker), `RT-021` (Intent Guard), `RT-022` (Dual-Label IFC), `RT-023` (Slow-Drip & DNS), `RT-024` (poison-resistant learned allowlist), `RT-025` (Progent argument-level privilege policy compiler & monotonic confinement). |
 | **Monitoring & Diagnostics** | `tricut redteam` (80 in-memory attacks + live Go-WASM/API frame sandbox), `tricut watch` / `probe` / `top` (rug-pull daemon with Slack/Feishu/DingTalk/WeCom alerts + ANSI TUI), `tricut doctor` (`TRICUT_CA_BUNDLE`), `tricut explain`, and read-only `tricut mcp-server`. |
 
 </details>
@@ -345,7 +349,21 @@ tricut scan --repo . --staged --fail-on high
 tricut scan --repo . --since origin/main --sarif pr.sarif --fail-on high
 ```
 
-### 3. Live Runtime Shield, OS Sandbox & HITL Console (`wrap` · `run` · `up`)
+### 3. Compile & Enforce Argument-Level Privilege Policies (`tricut policy`)
+
+```bash
+# Deterministically compile repo scan + Min-Cut into a tricut.privilege/v2 bundle
+tricut policy compile --repo . --emit-dir .tricut/policy
+
+# Formally verify monotonic confinement (candidate ⊑ base) & dry-run adversarial suite
+tricut policy check --base .tricut/policy/privilege-policy.yaml --candidate .tricut/policy/candidate.yaml
+tricut policy sim --policy-file .tricut/policy/privilege-policy.yaml
+
+# Enforce live on any stdio MCP server or native IDE hook (TRICUT-RT-025)
+tricut proxy --policy-file .tricut/policy/privilege-policy.yaml -- npx -y @modelcontextprotocol/server-filesystem@1.0.0 .
+```
+
+### 4. Live Runtime Shield, OS Sandbox & HITL Console (`wrap` · `run` · `up`)
 
 ```bash
 # Wrap stdio MCP servers behind HITL approvals & launch live web console (revert via `tricut unwrap --apply`)
@@ -418,37 +436,37 @@ tricut hub pull-policy --hub http://hub-host:8787 --pubkey .tricut/keys/hub.pub 
 
 ## Real-World Benchmarks
 
-Zero-execution empirical audit across **50 flagship GitHub AI Agent & MCP repositories** (**3.6M+ stars · 10,690 production assets**), locally reproducible via `make all && make bench`:
+Zero-execution empirical audit across **50 flagship GitHub AI Agent & MCP repositories** (**3.61M+ stars · 15,486 production assets · `tricut v2.1.0`**), live-refreshed weekly and reproducible via `make all && make bench`:
 
 <table>
   <tr>
     <td width="25%" align="center" valign="top">
       <h3>0 Crashes</h3>
-      <sub><code>1,497 ms</code> median across 10,690 assets (40k-file <code>n8n</code> in 8.6 s)</sub>
+      <sub><code>15,486</code> assets across 50 flagship repos (<code>3.61M+ ★</code>) with pure-syntax denoising</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <h3>0.0% FPR</h3>
-      <sub>47 benign fixtures · self-scan <code>100/100 A</code> · 6 clean flagship repos</sub>
+      <h3>0.0% FPR Baseline</h3>
+      <sub>31 benign fixtures · self-scan <code>100/100 A</code> · <strong>5 clean <code>100/100 A</code></strong> flagship repos</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <h3>5 / 50 (10%)</h3>
-      <sub>0-CVE repos with active cross-tool Trifecta chains (<code>cc-switch</code>, <code>goose</code>…)</sub>
+      <h3>43 / 50 (86%)</h3>
+      <sub>1,429 Lethal Trifecta chains → <strong>49 Min-Cut edits</strong> (2 repos: 0 findings, 40 chains)</sub>
     </td>
     <td width="25%" align="center" valign="top">
-      <h3>81.5% Race Cov</h3>
-      <sub>53 Go pkgs · 33 fuzzers (0 crashes) · 80/80 Red-Team · 7/7 Hooks</sub>
+      <h3>60 Pkgs · 40 Fuzzers</h3>
+      <sub>Full <code>-race</code> suite (0 crashes) · 80/80 Red-Team · 7/7 Native Hooks</sub>
     </td>
   </tr>
 </table>
 
-| Highlighted Repo (of 50) | Stars | Time | Assets | Findings | Trifecta | Min-Cut | Score | Signal |
-| :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :--- |
-| `NousResearch/hermes-agent` | 276k | 6.7 s | 280 | 25 | 40 | 1 | 9 (F) | `curl \| bash` skills, skip-perms, host net |
-| `n8n-io/n8n` *(40,330 files)* | 215k | 8.6 s | 1,025 | 80 | 40 | 1 | 1 (F) | Webhook RCE templates, `privileged: true`, GHA |
-| `anthropics/skills` | 212k | 482 ms | 22 | **0** | 0 | 0 | **100 (A)** | Clean (`0.0% FPR`) |
-| `farion1231/cc-switch` | 164k | 2.4 s | 60 | **0** | 5 | 1 | 70 (C) | **0 single-file CVEs**, cross-tool Trifecta |
-| `langgenius/dify` | 164k | 4.4 s | 157 | 11 | 40 | 1 | 29 (F) | `CVE-2026-41948`, unauth Milvus, `DOCKER-001` |
-| `langchain-ai/langchain` | 151k | 5.0 s | 1,642 | 1 | 20 | 1 | 51 (D) | 1 real GHA PR-title injection across 1,642 assets |
+| Highlighted Repo (of 50 · Live `v2.1.0`) | Stars | Assets | Findings | Trifecta | Min-Cut | Score | Signal |
+| :--- | ---: | ---: | ---: | ---: | :---: | :---: | :--- |
+| `NousResearch/hermes-agent` | 276k | 280 | 25 | 40 | 1 | 9 (F) | `curl \| bash` skills (`SKILL-002`), skip-perms, host net |
+| `n8n-io/n8n` | 215k | 1,651 | 102 | 40 | 1 | 1 (F) | `CVE-2025-59536`, `BROWSER-002`, `CICD-001`, `DOCKER-001` |
+| `langgenius/dify` | 164k | 196 | 10 | 40 | 1 | 31 (F) | `CVE-2026-41948`, `DOCKER-001`, `RAG-001`, `CICD-002` |
+| `langchain-ai/langchain` | 151k | 1,629 | 4 | 35 | 1 | 45 (D) | 4 real `CICD-001/002` findings across 1,629 assets |
+| `upstash/context7` | 67k | 77 | **0** | 40 | 1 | 55 (D) | **0 single-file findings**, cross-tool Lethal Trifecta |
+| `Aider-AI/aider` | 51k | 17 | **0** | 0 | 0 | **100 (A)** | Clean (`0.0% FPR` · alongside `Qwen-Agent`, `fastmcp`…) |
 
 > Interactive leaderboard: **[Live 50-Repo MCP Security Radar](https://s3096.github.io/tricut/radar/)** · Full 50-repo table with exact Commit SHAs: **[docs/STATE_OF_MCP_SECURITY.md](docs/STATE_OF_MCP_SECURITY.md)** · Full benchmark suite: **[docs/BENCHMARK_REPORT.md](docs/BENCHMARK_REPORT.md)**.
 
@@ -474,6 +492,7 @@ Zero-execution empirical audit across **50 flagship GitHub AI Agent & MCP reposi
 | :--- | :---: | :---: | :---: |
 | 19+ Global, 2026 CLI & Chinese AI Ecosystems | Partial | MCP only | **Native** |
 | 5-Tier Attack Graph & Exact Min-Cut (`11.5 µs`) | ❌ | ❌ | **✅ (20:1 compression)** |
+| Deterministic Privilege Policy Compiler & Monotonic Confinement | ❌ | ❌ | **✅ (`tricut policy`, `candidate ⊑ base`, `RT-025`)** |
 | One-Line Claude Code & Cursor Native Hooks (Cross-Turn Taint) | ❌ | Manual wrappers | **✅ (`<5 ms`, zero-plaintext SHA-256)** |
 | 4-Hop De-Obfuscation & Reflection → Graph Elevation | Partial | ❌ | **✅ (5 languages)** |
 | Runtime IFC Anti-Smuggling & Slow-Drip Reassembly | ❌ | ❌ | **✅ (`RT-022/023`)** |
@@ -485,18 +504,19 @@ Zero-execution empirical audit across **50 flagship GitHub AI Agent & MCP reposi
 
 ## Command Reference
 
-Start with these **10 core commands**:
+Start with these **11 core commands**:
 
 | Pillar | Command | Purpose |
 | :--- | :--- | :--- |
 | **Scan & Graph** | `tricut scan` | Zero-execution audit (`--repo` / `--host` / `--staged` / `--since`); JSON, SARIF, HTML, Mermaid, DOT, AI-BOM |
 | **Scan & Graph** | `tricut up` | Single-port 6-theme web console (`--demo`): fullscreen graph, heatmap, compliance, live shield & hub |
 | **Scan & Graph** | `tricut explain` | Offline bilingual lookup for rule CVEs, OWASP ASI, MITRE ATLAS™ & remediations |
-| **Vet & Harden** | `tricut vet` | Pre-install `SAFE / REVIEW / BLOCK` gate for local skills or remote HTTP MCP servers |
-| **Vet & Harden** | `tricut fix` / `restore` | 22 deterministic autofixers (incl. `--min-cut`) with diff preview & byte-exact snapshot rollback |
-| **Vet & Harden** | `tricut lock` / `verify` | Ed25519-signed SHA-256 + capability lockfile catching silent MCP rug-pulls |
+| **Policy & Vet** | `tricut policy` | Compile (`compile`), verify monotonic confinement (`check`), simulate (`sim`) & evaluate (`eval`) `tricut.privilege/v2` policies |
+| **Policy & Vet** | `tricut vet` | Pre-install `SAFE / REVIEW / BLOCK` gate for local skills or remote HTTP MCP servers |
+| **Policy & Vet** | `tricut fix` / `restore` | 22 deterministic autofixers (incl. `--min-cut`) with diff preview & byte-exact snapshot rollback |
+| **Policy & Vet** | `tricut lock` / `verify` | Ed25519-signed SHA-256 + capability lockfile catching silent MCP rug-pulls |
 | **Defend Live** | `tricut hook` | One-line native Claude Code & Cursor hooks (`install`/`uninstall`/`status`/`eval`/`test`) with cross-turn taint (`<5 ms`) |
-| **Defend Live** | `tricut proxy` / `wrap` | Zero-trust stdio/HTTP MCP firewall (IFC, slow-drip, canary, zero-secret broker, intent, HITL, receipts) |
+| **Defend Live** | `tricut proxy` / `wrap` | Zero-trust stdio/HTTP MCP firewall (IFC, slow-drip, canary, zero-secret broker, intent, HITL, `RT-025`, receipts) |
 | **Defend Live** | `tricut run` | Launch any MCP server inside Seatbelt / `bwrap` / Windows `winjob` / Docker + Layer-7 `tricut proxy` |
 | **Defend Live** | `tricut redteam` | Run 80 zero-risk in-memory attacks across static, runtime & hub defenses (`80/80`) |
 
@@ -579,6 +599,9 @@ Thanks to everyone helping secure the AI agent & MCP ecosystem — new rules, ad
     </td>
     <td align="center" width="115">
       <a href="https://github.com/AuArNo"><img src="https://avatars.githubusercontent.com/u/179805206?v=4&amp;s=112" width="56" height="56" alt="AuArNo" /><br /><sub><b>AuArNo</b></sub></a>
+    </td>
+    <td align="center" width="115">
+      <a href="https://github.com/XuanShangZZZ"><img src="https://avatars.githubusercontent.com/u/167295701?v=4&amp;s=112" width="56" height="56" alt="XuanShangZZZ" /><br /><sub><b>XuanShangZZZ</b></sub></a>
     </td>
     <td align="center" width="115">
       <a href="https://github.com/Byforacle"><img src="https://avatars.githubusercontent.com/u/132767562?v=4&amp;s=112" width="56" height="56" alt="Byforacle" /><br /><sub><b>Byforacle</b></sub></a>
